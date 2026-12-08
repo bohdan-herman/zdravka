@@ -19,7 +19,9 @@ export function createAuth(prisma: PrismaClient, config: RuntimeConfig) {
     secret: config.BETTER_AUTH_SECRET,
     trustedOrigins: [config.PUBLIC_BASE_URL],
     database: prismaAdapter(prisma, { provider: 'postgresql' }),
-    plugins: [anonymous(), bearer()],
+    // Sessions are stored as raw tokens; requiring the HMAC-signed form means a
+    // copy of auth.sessions alone cannot be replayed as a bearer token (T-11).
+    plugins: [anonymous(), bearer({ requireSignature: true })],
     session: {
       expiresIn: 60 * DAY_SECONDS, // staff stay signed in through a two-week camp offline
       updateAge: DAY_SECONDS, // sliding: extended at most once a day

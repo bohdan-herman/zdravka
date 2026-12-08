@@ -47,6 +47,17 @@ describe('staff device auth', () => {
     expect(await getSession('forged-session-token.forged-signature')).toBeNull();
   });
 
+  it('rejects the raw session token as stored in the database (signature required)', async () => {
+    const { token, rawToken, user } = await signInAnonymously('198.51.100.4');
+    userIds.push(user.id);
+
+    const stored = await prisma.session.findFirstOrThrow({ where: { userId: user.id } });
+    expect(stored.token).toBe(rawToken);
+    expect(token).not.toBe(rawToken);
+    expect(await getSession(rawToken)).toBeNull();
+    expect((await getSession(token))?.user.id).toBe(user.id);
+  });
+
   it('invalidates the session on the server at sign-out', async () => {
     const { token, user } = await signInAnonymously('198.51.100.3');
     userIds.push(user.id);
