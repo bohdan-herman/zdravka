@@ -1,0 +1,37 @@
+{
+  "name": "zdravka",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.26.0",
+  "engines": {
+    "node": ">=24.11"
+  },
+  "scripts": {
+    "prepare": "prisma generate",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "prisma migrate deploy",
+    "db:check": "prisma migrate diff --from-migrations prisma/migrations --to-schema prisma/schema.prisma --exit-code",
+    "dev:api": "pnpm --filter @zdravka/web build && pnpm --filter @zdravka/api dev",
+    "dev:mobile": "pnpm --filter @zdravka/mobile start",
+    "build": "pnpm --filter @zdravka/web build && pnpm --filter @zdravka/api build",
+    "typecheck": "tsc -p tsconfig.json && pnpm -r --parallel typecheck",
+    "lint": "eslint . --max-warnings 0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run && pnpm -r --workspace-concurrency=1 test",
+    "test:integration": "pnpm --filter @zdravka/api test:integration",
+    "check:bundle-secrets": "node scripts/check-bundle-secrets.ts"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "24.19.4",
+    "eslint": "10.16.0",
+    "prettier": "3.10.2",
+    "prisma": "7.10.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vitest": "5.1.2"
+  }
+}
