@@ -1,0 +1,75 @@
+# ADR-0012: On-device protection — SQLCipher, Keychain/Keystore key, biometric gate, privacy cover, no backups
+
+- Status: **accepted** (2026-12-08) — confirmed by the author at the architecture gate
+- Deciders: author (at the architecture gate), idea-architect
+
+## Context
+
+The phone holds two weeks of health records of up to ~50 children and their
+documents. Phones get lost at camp. The data must be unreadable without the
+device unlock, must not leak through the app switcher, notifications or
+backups, and must leave the device when it is no longer needed.
+
+Facts (checked 2026-12-08):
+
+- `expo-sqlite` supports SQLCipher with the config plugin option
+  `useSQLCipher: true` on Android and iOS (not in Expo Go, not on web);
+  without it `PRAGMA key` silently does nothing, so check `PRAGMA cipher_version`
+  ([expo-sqlite](https://docs.expo.dev/versions/latest/sdk/sqlite/)).
+- `expo-secure-store` uses the iOS Keychain and Android Keystore-backed
+  encryption; `requireAuthentication` makes values unreadable after biometric
+  enrolment changes; values over ~2 KB can fail on some iOS versions
+  ([SecureStore](https://docs.expo.dev/versions/latest/sdk/securestore/)).
+- `expo-local-authentication` provides Face ID / Touch ID / fingerprint with
+  passcode fallback; Face ID needs `NSFaceIDUsageDescription`
+  ([LocalAuthentication](https://docs.expo.dev/versions/latest/sdk/local-authentication/)).
+- Guideline 5.1.3: personal health information must not be stored in iCloud
+  ([guidelines](https://developer.apple.com/app-store/review/guidelines/)).
+
+## Decision
+
+1. **Encrypted database.** On first launch the app generates a random 256-bit
+   key, stores it in SecureStore with `WHEN_UNLOCKED_THIS_DEVICE_ONLY`
+   (no iCloud Keychain sync, not restorable to another device), opens the DB
+   with SQLCipher and asserts `PRAGMA cipher_version` before any query; if the
+   assertion fails, the app refuses to start (no silent plaintext DB).
+2. **Key not bound to biometrics** (`requireAuthentication: false`): binding it
+   would make the DB — and any unsynced entries — unreadable after a
+   fingerprint is added. The biometric check gates the **UI** instead.
+3. **Biometric gate.** On cold start and after 5 minutes in the background:
+   `authenticateAsync` with device-passcode fallback. If the device has no
+   passcode at all, the app shows a blocking explanation (no health data on an
+   unlocked phone).
+4. **Privacy cover.** When the app goes to the background, a blurred cover
+   replaces the screen so the app switcher snapshot shows nothing. On Android,
+   screens with documents set `FLAG_SECURE` (expo-screen-capture) to block
+   screenshots and screen recording.
+5. **No backups.** Android `allowBackup: false`. On iOS the database file sits in
+   the app container; a device backup would contain only ciphertext whose key
+   never leaves the device's Keychain (`…THIS_DEVICE_ONLY`).
+6. **Documents** are BLOBs inside the encrypted DB, never plain files
+   ([ADR-0007](0007-file-storage-r2-through-worker.md)). Temporary images from
+   the camera are deleted after they are compressed into the DB.
+7. **Notifications** carry no names or health data
+   ([ADR-0009](0009-notifications-local-and-push.md)).
+8. **Wipe.** A camp's local data is deleted 14 days after `ends_on` if its
+   outbox is empty (otherwise the app nags to sync first); immediately on
+   `403` (revoked) or `410` (purged); on *Sign out* / *Delete account* the
+   whole DB and the key are destroyed.
+9. **Logs.** The app never logs entity contents; debug logging is compiled out
+   of release builds.
+
+## Consequences
+
+- Positive: a lost phone exposes nothing without the device passcode; a
+  reviewer can see each control in the threat model and in code.
+- Negative: SQLCipher prevents Expo Go and adds a native build step (already
+  needed for other modules).
+- Negative: if the OS keystore is reset (factory reset, some Android restores),
+  unsynced local data is lost. The sync banner and the 14-day wipe rule keep
+  that window small.
+- Out of scope: rooted / jailbroken devices.
+
+## Links
+
+- [Apple Data Protection capability (available to free accounts)](https://developer.apple.com/help/account/reference/supported-capabilities-ios)

@@ -1,0 +1,263 @@
+# Zdravka — roadmap
+
+> Stage: ARCHITECT · Date: 2026-12-08. Milestones are vertical slices, riskiest
+> first, each sized for one engineer session. Task ids (`M2.3`) are referenced
+> by the [threat model](security/threat-model.md). A milestone is done only when
+> its acceptance criteria, tests and performance checks pass (definition of done
+> in [`../CLAUDE.md`](../CLAUDE.md)).
+
+## Estimate and scope
+
+| Milestone | Days | Risk |
+|---|---|---|
+| M0 Foundation and spikes | 1.5 | High (Prisma 7 on Workers, SQLCipher, CPU) |
+| M1 Accounts, camps, invites, RLS baseline | 1.5 | Medium |
+| M2 Sync engine, children and plans | 3.0 | **Highest** |
+| M3 Medication rounds and reminders | 2.5 | High |
+| M4 Diary, ticks and body map | 1.5 | Medium |
+| M5 Parent web and inbox (+ Android push) | 2.5 | Medium |
+| M6 Documents, report, retention | 1.5 | Medium |
+| M7 Demo and store-ready | 1.0 | Low |
+| M8 Hardening and README | 1.5 | Low |
+| **Total (MVP, full scope approved 2026-12-08)** | **16.5 ≈ 3.5 weeks** | |
+| M9 Ship to TestFlight (optional) | 0.5 + Apple review time | Blocked by the paid Apple account |
+
+**What the own backend costs.** Compared with the original Supabase plan, own
+auth (+1 d), the server side of sync and change capture (+1 d), files through
+the Worker (+0.5 d) and the RLS request context (+0.5 d) add about **3 days**;
+dropping TestFlight / Play publication saves about **1.5 days**. Net **+1.5
+days**. At the gate the author kept the full scope (*«Оставить всё, ~3,5
+недели»*, 2026-12-08), so the MVP is about **16.5 engineer-days, roughly 3.5
+weeks**. If M2 overruns by more than two days, apply the
+[ADR-0008 fallback](adr/0008-offline-sync-protocol.md#fallback) (child and plan
+edits online-only), which saves about one day.
+
+Items an earlier draft proposed to postpone, **kept in the MVP by the author**:
+1. Offline copies of documents on medic devices — M6.3.
+2. `expo-background-task` extension of the reminder window — M3.5.
+3. Web-only demo of the parent form with Turnstile on the landing page — M7.2b.
+4. Configurable re-reminder interval (30 / 60 / 120 min) — M3.4b.
+5. Departure board (*Tabule odjezdu*) as its own screen — M5.5b.
+
+## Manual tasks that gate milestones
+
+Steps, links and checks for each task are kept in the author's private task
+list outside the repository; [`infra/cloudflare.md`](infra/cloudflare.md) has
+the Cloudflare part.
+
+| Needed for | Task (author) |
+|---|---|
+| M0 | Install Xcode components + iOS simulator; Expo account + `eas login`; Android phone (or Android Studio emulator) for the dev build |
+| M0 (deploy) | GitHub repository; **new** Neon project `zdravka` (Frankfurt) + `preview` branch; Hyperdrive configs; R2 enabled; `workers.dev` subdomain |
+| M1 | `zdravka_app` login + password in Neon; Worker secrets (`BETTER_AUTH_SECRET`, `LOG_HASH_SALT`) |
+| M5 | Firebase project + Android app + FCM V1 key uploaded to EAS; `EXPO_ACCESS_TOKEN` secret |
+| M7 | **Turnstile widget (required for M7.2b, the web-only demo form)**; keystore backup from EAS |
+| M8 | OK for the load test on preview; OK to publish the GitHub Release |
+| M9 | Apple Developer Program ($99/year) |
+
+---
+
+## M0 — Foundation and spikes
+
+**Goal:** an empty but real system end to end — monorepo, CI, local Postgres,
+a Worker serving a static page and `/api/v1/health` from a Cloudflare preview
+URL, and an Expo dev build that opens an encrypted DB — with the three riskiest
+technical assumptions proven or replaced.
+
+- [ ] M0.1 pnpm workspace (`apps/mobile`, `apps/web`, `apps/api`, `packages/contracts`, `packages/domain`, `packages/tokens`), TypeScript strict + `noUncheckedIndexedAccess`, ESLint (bans `$queryRawUnsafe`/`$executeRawUnsafe`, `dangerouslySetInnerHTML`), Prettier, Vitest; versions verified and pinned (Expo SDK 58, Next.js 16.5.x patched, Prisma `^7`, Hono, Better Auth 1.7.x, zod 4, wrangler ≥ 4.148)
+- [ ] M0.2 GitHub Actions: install with cache, typecheck, lint, unit tests, gitleaks, `npm audit --audit-level=high`; CodeQL workflow; Dependabot
+- [ ] M0.3 Docker Compose Postgres 17; `prisma7.config.ts`; first migration = `prisma/schema.prisma` + `db/rls.sql` §1–2 (schemas, roles, grants, constraints, counters); `prisma migrate diff` check in CI
+- [ ] M0.4 Worker skeleton: Hono router, `/api/v1/health`, error envelope, request id, structured logger (no PII), security-header middleware; `apps/web` static export with a placeholder landing; `_headers` generation with CSP script hashes
+- [ ] M0.5 **Spike A — data path:** Prisma 7 (`prisma-client`, `runtime = "workerd"`, `adapter-pg`) over Hyperdrive (caching off) from the deployed preview; interactive transaction with `set_config('app.user_id', …, true)`; prove a second request on a reused connection sees no actor; record CPU ms of a 50-row insert in Workers Logs
+- [ ] M0.6 **Spike B — device store:** Expo SDK 58 app with expo-router; dev build (Android via EAS, iOS simulator locally); `expo-sqlite` with `useSQLCipher`, key from SecureStore, `PRAGMA cipher_version` asserted; Drizzle migration runs; `allowBackup: false`
+- [ ] M0.7 **Spike C — auth:** Better Auth anonymous + bearer in the Worker with the Prisma adapter; sign in from the SDK 58 dev build; token in SecureStore
+- [ ] M0.8 Deploy to `zdravka-preview` (manual `wrangler deploy --env preview` with the author's yes); Neon `preview` branch migrated
+- [ ] M0.9 `packages/tokens`: placeholder `tokens.css` + generator to `dist/native.ts` (values come from the design-director)
+
+**Acceptance:** `pnpm test` and CI are green; the preview URL serves the
+landing placeholder and `/api/v1/health`; the dev build opens an encrypted DB;
+the three spikes have a written outcome (works / fallback chosen) appended to
+the relevant ADRs.
+**Tests:** unit (logger redaction, header middleware), integration (RLS context
+does not leak across pooled connections), CI gitleaks.
+**Closes:** T-01 (partly), T-05, T-28, T-29, T-31, T-32, T-39, T-40, T-41.
+**Performance checks:** Worker CPU per request recorded; cold-start of the
+empty dev build recorded as a baseline. **Decision point:** Workers Free vs
+Paid, reported to the author.
+
+## M1 — Accounts, camps, invites, RLS baseline
+
+**Goal:** a medic creates a camp without e-mail, invites a leader by QR, and
+every table is protected in the app layer and in Postgres.
+
+- [ ] M1.1 Better Auth config: anonymous + bearer, `generateId: "uuid"`, 60-day sliding sessions, cookie cache off, IP tracking off, DB rate-limit storage with `cf-connecting-ip`; profile trigger; `PUT /me/profile`; verify how session tokens are stored and document it
+- [ ] M1.2 `withRequestContext` + `server/auth/policies.ts` (deny by default) + all RLS policies and helper functions from `db/rls.sql` §3–8 as migrations; Prisma global `omit` for token hashes
+- [ ] M1.3 Camps (`app.create_camp`), invites (create, QR display, in-app scan, `app.redeem_invite`), members (list, role change, revoke → 403 path)
+- [ ] M1.4 **Tenant-isolation suite (mandatory):** for every endpoint and every table, A cannot list/read/write B's data — through the API and directly in Postgres as `zdravka_app` with each actor setting; leader vs medic; no-actor transactions see nothing
+- [ ] M1.5 App security shell: biometric gate (start + 5 min background), blurred privacy cover, passcode-required check, sign-out and *Delete account* (destroys DB + key), last-medic guard
+- [ ] M1.6 Rate-limit bindings on sign-in, invite redeem and all API routes
+
+**Acceptance:** US-01, US-02, US-20 (gate part), US-22 pass on Android and the
+iOS simulator; isolation suite green.
+**Tests:** integration (policies, RLS, functions), component (invite QR, gate),
+Maestro flow "create camp → invite → join" on Android.
+**Closes:** T-02, T-03 (cover), T-07, T-11, T-12, T-13, T-18 (auth part), T-19.
+**Performance:** sign-in and camp creation ≤ 300 ms p95 server time on preview.
+
+## M2 — Sync engine, children and plans
+
+**Goal:** two phones edit offline and converge; the medic manages children and
+medication plans.
+
+- [ ] M2.1 `packages/contracts`: entity DTOs, `Mutation`, `MutationResult`, `Change`, pull/push schemas (zod 4, `.strict()`)
+- [ ] M2.2 Change capture: counters, `app.capture_change` triggers, audience; `GET /sync/pull` (keyset, limit 500, audience filter, 403/409/410)
+- [ ] M2.3 `POST /sync/push`: one transaction, savepoint per mutation, `applied_mutations`, append-only inserts, versioned updates, `id_taken`, server-derived actor fields, body limits
+- [ ] M2.4 Device sync: outbox in the same SQLite transaction as the write, push loop with backoff, pull/apply per page, cursor, rebase rule, triggers (start, foreground, connectivity, after write, 15 s foreground, pull-to-refresh), wipe on 403/410
+- [ ] M2.5 Children list (FlashList), child card with critical strip, child and plan editors (medic), sync pill (offline / pending n / syncing / synced)
+- [ ] M2.6 *Sync problems* list (conflicts, rejections) and *Diagnostika* screen
+- [ ] M2.7 Property-based sync test (fast-check, two simulated devices, random failures incl. "committed but response lost") against the real API + Postgres; compaction unit test
+
+**Acceptance:** US-03, US-04 offline; the property test passes 1,000 runs with
+zero lost or duplicated entries; airplane-mode edits on two devices converge.
+**Tests:** unit (rebase, backoff), integration (push/pull, idempotency,
+conflict), property test, Maestro offline flow on Android.
+**Closes:** T-09, T-14, T-15, T-16, T-17, T-18.
+**Performance:** pull (empty) ≤ 150 ms p95, push of 50 mutations ≤ 300 ms p95
+on preview; initial sync of 2,000 changes ≤ 5 s on Wi-Fi; children list 60 fps.
+
+## M3 — Medication rounds and reminders
+
+**Goal:** the core loop — the right dose, on time, recorded with one swipe,
+even in airplane mode.
+
+- [ ] M3.1 `packages/domain`: `expandSlots` (camp time zone, DST), `groupIntoRounds`, `slotState` (latest wins, `possible_double_dose`) — unit + property tests including a DST weekend
+- [ ] M3.2 *Today*: rounds timeline, swipe given / refused / not here, haptics at thresholds, progress ring, 5 s undo, empty state; accessible actions for every swipe
+- [ ] M3.3 Local notification scheduler: rolling 48 h, deterministic ids, ≤ 48 rounds, safety-net notification, per-device reminder setting, `POST_NOTIFICATIONS` and `SCHEDULE_EXACT_ALARM` flows with a visible inexact warning, Android channel "Léky"; payload privacy test
+- [ ] M3.4 *Not here* → re-reminder (default 60 min); double-dose card + `dose_review` entry
+- [ ] M3.4b Re-reminder interval setting (30 / 60 / 120 min, per device); changing it reschedules pending re-reminders
+- [ ] M3.5 `expo-background-task`: extend the 48 h window and run one sync when the OS grants time (Android WorkManager ≥ 15 min; iOS BGTaskScheduler at the system's discretion, not available in the simulator)
+
+**Acceptance:** US-05 … US-08 on Android and the iOS simulator with airplane
+mode on; reminders reschedule after a synced dose from the other device; the
+re-reminder interval setting takes effect on pending re-reminders; on Android
+the background task extends the window without opening the app.
+**Tests:** domain property tests, scheduler unit tests with a fake notification
+API (70 rounds → 48 scheduled; interval change reschedules), unit test of the
+background-task body (window extension + one sync, idempotent), manual
+Android check by triggering the worker in a debug build, component tests for
+swipe rows, Maestro airplane-mode round on Android.
+**Closes:** T-04, T-10.
+**Performance:** notification tap → recorded dose ≤ 3 s; local write → UI ≤ 100 ms; swipe at 60 fps.
+
+## M4 — Diary, ticks and body map
+
+**Goal:** incidents and ticks in seconds, with automatic follow-ups.
+
+- [ ] M4.1 Entry composer (injury, illness, observation, PRN, parent contact), offline, ≤ 3 taps + text
+- [ ] M4.2 Body map (front/back SVG, long-press pin with spring, region lookup from `packages/domain`), tick entry
+- [ ] M4.3 Derived day-3 / day-14 checks in *Today* + `follow_up` entries + 09:00 notifications
+- [ ] M4.4 Corrections (`supersedes_id`, "corrected" marker) and the child timeline (keyset pagination)
+
+**Acceptance:** US-09 … US-12.
+**Tests:** domain (region lookup, follow-up dates incl. after camp end),
+component (body map gestures, composer validation), integration (same-camp
+trigger, append-only trigger).
+**Closes:** T-17 (corrections path).
+**Performance:** tick logged ≤ 10 s in a scripted run; timeline of 200 entries at 60 fps.
+
+## M5 — Parent web and inbox (+ Android push)
+
+**Goal:** parents submit from their phones; the medic triages in an inbox and
+Android buzzes.
+
+- [ ] M5.1 Parent links: create (online), share sheet, revoke/reissue; status in the app
+- [ ] M5.2 `/f` (Next.js static, mobile-first): context fetch with the fragment token, questionnaire with autosave (24 h `localStorage`, cleared on submit), photo compression + upload, slow-3G behaviour, one-handed layout
+- [ ] M5.3 Declaration: signature pad, typed name, statements, date rule from `packages/domain` enforced on server and client
+- [ ] M5.4 Parent API: `context`, `documents`, `submissions` with link auth, `RL_PARENT`, idempotency keys, uniform errors
+- [ ] M5.5 *Došlé* inbox: unread state, swipe accept / dismiss / flag, accept → prefilled child or plan editor
+- [ ] M5.5b *Tabule odjezdu* (departure board) screen: every child with declaration status for the departure day (valid / missing / too early, rule from `packages/domain`), missing first, count badge on the inbox tab, offline from the last sync
+- [ ] M5.6 Android push: device registration, Expo Push client with access token, `inbox.new` + throttled `sync.hint`, token cleanup on `DeviceNotRegistered`
+- [ ] M5.7 Playwright e2e on a phone profile for `/f` (+ axe, header and CSP assertions)
+
+**Acceptance:** US-13 … US-17; a submission appears in the inbox within 15 s
+with both apps foregrounded, and as an Android notification when online.
+**Tests:** Playwright + axe, API integration (date rule, scope, idempotency),
+domain unit tests for declaration status (camp time zone, day before, too
+early), component (inbox swipe, departure board ordering and badge), push
+client unit tests with a mocked Expo API.
+**Closes:** T-20, T-21, T-23, T-24, T-26, T-27, T-37, T-38.
+**Performance:** `/f` LCP ≤ 2.0 s (Lighthouse mobile), JS ≤ 130 KB gz, CLS ≤ 0.05; parent submit ≤ 300 ms p95.
+
+## M6 — Documents, report, retention
+
+**Goal:** documents in the child card, a report for every family, and data
+that disappears on time.
+
+- [ ] M6.1 `PUT/GET /files/{id}` through the R2 binding: policy, size, allowlist, magic bytes, SHA-256, audit event, safe download headers
+- [ ] M6.2 Camera capture → compress → stored in the encrypted DB → outbox → upload; documents drive in the child card; viewer with `FLAG_SECURE`
+- [ ] M6.3 Prefetch of the camp's documents to medic devices after sync (Wi-Fi or on request) as BLOBs in SQLCipher, with a storage counter and a per-camp cap (150 MB); offline viewer; never on leader devices
+- [ ] M6.4 Publish reports (camp update), `/r` page with birth-date check, print stylesheet, body-map rendering from coordinates
+- [ ] M6.5 Cron: `app.camps_due_for_purge` → R2 prefix delete → `app.purge_camp` → `app.housekeeping`; device wipe rules (14 days after end with empty outbox, 403, 410)
+
+**Acceptance:** US-18 (including offline viewing on a medic device in
+airplane mode), US-19, US-21.
+**Tests:** integration (upload validation matrix, audit row, purge idempotency
+and refusal for camps not due, leader pull never contains documents), unit
+tests for the prefetch queue (Wi-Fi only, cap, retry, wipe), e2e for `/r`,
+scheduled-handler test with `--test-scheduled`.
+**Closes:** T-06, T-08, T-22, T-25, T-34, T-35, T-36.
+**Performance:** upload of a 600 KB photo ≤ 2 s on 4G; `/r` LCP ≤ 2.0 s.
+
+## M7 — Demo and store-ready
+
+**Goal:** a reviewer gets in within a minute, and the pipeline is ready for the
+stores.
+
+- [ ] M7.1 Demo template generator in `packages/domain` (seeded, relative dates, 46 fictional children, five days of history) + `app.provision_demo_camp` + *Vyzkoušet demo* + daily cap + `RL_DEMO`
+- [ ] M7.2 Landing page `/`: video, APK download with SHA-256, iOS simulator instructions, privacy policy link
+- [ ] M7.2b Web-only demo: *Vyzkoušet formulář rodiče* → Turnstile (server-side `siteverify`) → `POST /api/v1/public/demo-parent-link` → a demo camp that expires after 24 h; `RL_DEMO` + daily cap
+- [ ] M7.3 EAS profiles `development`, `preview`, `apk`, `simulator`, `production` (store-ready, not built); app icon, splash, `targetSdkVersion` 36, version policy; keystore backup instructions
+- [ ] M7.4 `docs/store/`: privacy policy (also `/privacy`), App Store privacy label answers, Play Data safety + Health apps declaration answers, review notes, listing texts, screenshot list; `ios.privacyManifests` audit
+- [ ] M7.5 Build `apk` and `simulator`, attach both to a GitHub Release (with the author's yes)
+
+**Acceptance:** US-23 and US-24; a fresh Android phone installs the APK from
+the README and reaches the demo in under a minute; a browser reaches the demo
+parent form from the landing page without installing anything.
+**Tests:** integration (demo provisioning, cap, Turnstile `siteverify` failure
+and replay rejected), e2e landing → demo form with Cloudflare's Turnstile test
+keys + axe.
+**Closes:** T-33 (demo part), T-42, T-43, T-44.
+**Performance:** demo provisioning ≤ 5 s end to end; landing JS ≤ 90 KB gz.
+
+## M8 — Hardening, measurements, README
+
+**Goal:** prove the claims with numbers and make the repository reviewable in
+five minutes.
+
+- [ ] M8.1 Security pass: every threat-model item verified, `docs/security/checklist.md` (ASVS 5.0 L2) complete, dependency audit, secrets scan of history
+- [ ] M8.2 k6 load test on preview (with the author's OK): 50 virtual devices + departure spike, 20 req/s for 10 min, p95 ≤ 300 ms, errors < 0.5 %; results in `docs/perf/load-test.md`; Neon CU-hours checked after
+- [ ] M8.3 Accessibility: axe on all web pages, Lighthouse CI budgets, manual VoiceOver (simulator) and TalkBack pass on hero screens, dynamic type at 200 %, reduced motion
+- [ ] M8.4 Mobile performance: cold start (10 runs), 60 fps checks, bundle and APK size; results in `docs/perf/mobile.md`
+- [ ] M8.5 48 h airplane-mode reminder soak on Android + iOS simulator (scheduled vs fired log)
+- [ ] M8.6 README: hero GIF, 90 s video, APK + simulator links, problem and solution, architecture diagram, key ADRs, security and performance sections with measured numbers, local setup in ≤ 5 commands, tests, "How this was built" (agent pipeline and human gates), "How this maps to AWS", what's next
+
+**Acceptance:** all NFR targets met or honestly reported; no open high findings;
+README complete.
+**Closes:** remaining verification of all T-items; T-33.
+
+## M9 — Ship to TestFlight (optional, blocked)
+
+Runs only if the author buys the Apple Developer Program. App Store Connect
+record, `eas build -p ios --profile production`, `eas submit`, internal testers,
+APNs key via EAS (iOS remote push starts working), then external testing with a
+public link after the first beta review. Re-check guideline 5.1.1(ix)
+(healthcare apps from individuals) before external testing.
+
+## Later (not scheduled)
+
+English UI · CSV roster import and an organiser web view · e-mail OTP account
+linking and recovery · realtime via a
+Durable Object per camp · Sentry with PII scrubbing · iOS remote push (M9) ·
+document-scanner edge detection · Claude vision certificate pre-fill
+(opt-in, ADR-0011) · KHS inspection export · several camps per organisation ·
+phone-to-phone sync without internet.

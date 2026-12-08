@@ -1,0 +1,118 @@
+# ADR-0004: Prisma 7 over Hyperdrive; application authorisation first, RLS as the second line
+
+- Status: **accepted** (2026-12-08) — confirmed by the author at the architecture gate
+- Deciders: author (at the architecture gate), idea-architect
+
+## Context
+
+The Worker is the only database client. Mobile devices and browsers never talk
+to Postgres directly, and Neon's Data API is not enabled. The data is health
+records of minors (fictional here, but designed as if real), so a single
+missing `where camp_id = …` must not leak another camp's data.
+
+Facts (checked 2026-12-08):
+
+- **Prisma ORM 7** is the stable line (7.10.1). Prisma 8 is still a release
+  candidate, and several "current" docs pages (including the Cloudflare
+  Workers guide) already describe ORM 8 — use the `/v7/` doc paths and pin
+  `prisma@^7` ([release status](https://www.prisma.io/docs/orm/release-status?view=full)).
+- In v7 the Rust-free client is the default, `prisma-client` is the default
+  generator (with `runtime = "workerd"`), a driver adapter is required
+  (`@prisma/adapter-pg`), the datasource URL lives in the Prisma config file
+  (new projects since 7.10.0 get `prisma7.config.ts`), `directUrl` is gone, and
+  env vars are not auto-loaded
+  ([generators](https://www.prisma.io/docs/orm/prisma-schema/overview/generators),
+  [config reference](https://www.prisma.io/docs/orm/v7/reference/prisma-config-reference),
+  [7.10.0](https://github.com/prisma/orm/releases/tag/7.10.0),
+  [upgrade to v7](https://www.prisma.io/docs/guides/upgrade-prisma-orm/v7)).
+- On Workers the client must be created **per request** (global clients fail
+  with "Cannot perform I/O on behalf of a different request") and disconnected
+  in `waitUntil`; Hyperdrive needs `pg` ≥ 8.16.3
+  ([Prisma on Cloudflare, v7](https://www.prisma.io/docs/orm/v7/prisma-client/deployment/edge/deploy-to-cloudflare),
+  [Hyperdrive + node-postgres](https://developers.cloudflare.com/hyperdrive/examples/connect-to-postgres/postgres-drivers-and-libraries/node-postgres/)).
+- Hyperdrive pools in **transaction mode**; settings hold for the transaction
+  and connections are `RESET` before reuse
+  ([how Hyperdrive works](https://developers.cloudflare.com/hyperdrive/concepts/how-hyperdrive-works/)).
+  Its read cache (up to 60 s) is not invalidated on writes, so it is turned off.
+- Neon: `neon_superuser` (and roles created in the Console / API) have
+  **BYPASSRLS**; roles created with SQL `CREATE ROLE` do not. Neon's own guide
+  recommends a LOGIN role without BYPASSRLS and transaction-local
+  `set_config` with pooled connections
+  ([roles](https://neon.com/docs/manage/roles),
+  [RLS guide](https://neon.com/docs/guides/rls-query-execution)).
+- Prisma's official RLS example (a client extension that wraps each query in a
+  batch transaction after `set_config`) is labelled "example only"
+  ([example](https://github.com/prisma/prisma-client-extensions/tree/main/row-level-security)).
+
+## Considered options
+
+1. **Prisma as a bypass role, application authorisation only.** Simplest; one
+   missed filter leaks data.
+2. **Prisma's RLS client extension** (every query in its own batch transaction).
+   Extra round trip per query; awkward with multi-query handlers like sync push.
+3. **Explicit request transaction + RLS** (chosen): each request opens one
+   interactive transaction, sets the actor with `set_config(…, true)`, and the
+   data layer runs all queries on that transaction client.
+4. supabase-js / PostgREST-style access. Not applicable (no Supabase; Neon Data
+   API off).
+5. Neon `pg_session_jwt` (JWT verified inside Postgres). Its JWK mode needs the
+   unpooled connection, which conflicts with Hyperdrive pooling
+   ([pg_session_jwt](https://neon.com/docs/extensions/pg_session_jwt)).
+
+## Decision
+
+**Option 3.**
+
+- Runtime role **`zdravka_app`**: created with SQL (`CREATE ROLE … LOGIN
+  NOBYPASSRLS`), not a member of `neon_superuser`, owns nothing, has only DML
+  grants on `public` tables, `USAGE` on `auth` for Better Auth's tables, and
+  `EXECUTE` on the `app` helper functions. Its password is set by the author in
+  the Neon SQL editor and lives only inside the Hyperdrive config.
+- Owner role (`neondb_owner`): Prisma Migrate and seed scripts only, never at
+  runtime.
+- Every table in `public` has `ENABLE` **and** `FORCE ROW LEVEL SECURITY` and
+  per-operation policies (draft in [`db/rls.sql`](../../db/rls.sql)).
+- `server/db/withRequestContext(ctx, fn)`:
+  1. creates the Prisma client for this request (Hyperdrive connection string);
+  2. `$transaction(async (tx) => …)` with a 5 s timeout;
+  3. first statement: `select set_config('app.user_id', $1, true)` or
+     `set_config('app.parent_link_id', $1, true)` (tagged template, never
+     string concatenation);
+  4. runs the handler's data-layer calls with `tx`;
+  5. disconnects in `ctx.waitUntil`.
+- Application-layer policies in `server/auth/policies.ts` are the **primary**
+  guard and are tested on their own. RLS is the **second line** and is tested
+  with the same tenant-isolation suite run directly against Postgres as
+  `zdravka_app`.
+- Privileged operations (camp creation side effects, invite redemption, parent
+  link lookup, demo provisioning, purge, change capture) are `SECURITY DEFINER`
+  functions in schema `app` with `set search_path = ''`, owned by the owner
+  role, each doing exactly one thing.
+- `$queryRaw` only as tagged templates; `$queryRawUnsafe` is banned by lint.
+
+## Consequences
+
+- Positive: defence in depth for the most sensitive tables; the isolation
+  suite proves both layers.
+- Positive: plain Postgres features, portable to RDS / Aurora.
+- Negative: one interactive transaction per request costs a `BEGIN`/`COMMIT`
+  round trip; acceptable at this scale and measured in M0.
+- Negative, stated plainly: RLS here protects against **application bugs**,
+  not against a compromised Worker, because the Worker chooses the setting.
+  The threat model records this.
+- `auth` schema tables (Better Auth) do not use RLS: Better Auth must look up a
+  session before any actor is known. Only `zdravka_app` can reach them, and no
+  route exposes them except through Better Auth.
+
+## Fallback
+
+If interactive transactions over Hyperdrive misbehave in the M0 spike: use
+batch transactions per query (Prisma's extension pattern) for reads and keep
+one interactive transaction only for sync push. If CPU per request is too high
+on Workers Free: Workers Paid ($5/month per account, the author's decision).
+
+## Links
+
+- [Prisma v7 transactions](https://www.prisma.io/docs/orm/v7/prisma-client/queries/transactions)
+- [Prisma multiSchema GA (6.13.0)](https://www.prisma.io/changelog/2025-07-30)
+- [Hyperdrive limits](https://developers.cloudflare.com/hyperdrive/platform/limits/)

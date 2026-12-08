@@ -1,0 +1,707 @@
+// Zdravka — first version of the database schema (ARCHITECT draft, 2026-12-08).
+//
+// Prisma ORM 7 (pin "prisma@^7"): the datasource URL lives in the Prisma config
+// file (prisma7.config.ts), not here. Runtime access goes through
+// @prisma/adapter-pg over Cloudflare Hyperdrive as the role `zdravka_app`
+// (NOBYPASSRLS). Migrations run as the owner role. See docs/adr/0004 and 0005.
+//
+// Conventions
+// - snake_case tables and columns via @@map / @map; enums mapped to snake_case types.
+// - UUID primary keys everywhere. Rows created on a device carry a client-generated
+//   UUIDv7; server-created rows default to gen_random_uuid().
+// - Every user-data table has camp_id (the tenant). Required references to a child,
+//   plan, link or submission are COMPOSITE foreign keys (camp_id, x_id) so a row can
+//   never point at another camp's row. Optional references (supersedes_id,
+//   follow_up_of_id, resolves_dose_event_id, uploaded_by_parent_link_id) are single-
+//   column FKs because Prisma requires an optional relation's fields to be optional;
+//   the same-camp rule for them is a trigger (app.assert_same_camp, db/rls.sql).
+// - created_at / updated_at are timestamptz with a database default; updated_at is
+//   also @updatedAt for Prisma writes, and SQL functions set it explicitly.
+// - Append-only tables (dose_events, diary_entries, submission_reviews) have no
+//   updated_at: UPDATE is rejected by a trigger and DELETE only happens in the purge
+//   (db/rls.sql).
+// - "Who recorded it" on medical records is a historical fact: recorded_by_id is a
+//   plain UUID plus a name snapshot, deliberately without a foreign key, so deleting
+//   an account never deletes or blanks the legal record.
+// - Objects Prisma cannot express (RLS, FORCE RLS, roles, grants, SECURITY DEFINER
+//   functions, triggers, partial unique indexes, check constraints, the app schema
+//   with app.camp_sync_counters) are in db/rls.sql and become hand-written SQL in
+//   the migrations.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../apps/api/src/generated/prisma"
+  runtime  = "workerd"
+}
+
+datasource db {
+  provider = "postgresql"
+  schemas  = ["public", "auth"]
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// auth schema — Better Auth core tables (anonymous + bearer plugins).
+// The shape is indicative: at M1 the engineer regenerates it with the Better Auth
+// CLI for the pinned version and keeps the @@map / @map / @@schema conventions.
+// Only zdravka_app can reach this schema; RLS is not used here (see ADR-0004).
+// ─────────────────────────────────────────────────────────────────────────────
+
+model User {
+  id            String    @id @db.Uuid // Better Auth advanced.database.generateId = "uuid"
+  name          String
+  email         String    @unique // anonymous plugin generates a placeholder address
+  emailVerified Boolean   @default(false) @map("email_verified")
+  image         String?
+  isAnonymous   Boolean   @default(false) @map("is_anonymous")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  sessions      Session[]
+  accounts      Account[]
+  profile       Profile?
+
+  @@map("users")
+  @@schema("auth")
+}
+
+model Session {
+  id        String   @id @db.Uuid
+  token     String   @unique
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  ipAddress String?  @map("ip_address") // IP tracking disabled in config; column kept for the library
+  userAgent String?  @map("user_agent")
+  userId    String   @map("user_id") @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([userId])
+  @@index([expiresAt]) // pruning job
+  @@map("sessions")
+  @@schema("auth")
+}
+
+model Account {
+  id                    String    @id @db.Uuid
+  accountId             String    @map("account_id")
+  providerId            String    @map("provider_id")
+  userId                String    @map("user_id") @db.Uuid
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?   @map("access_token")
+  refreshToken          String?   @map("refresh_token")
+  idToken               String?   @map("id_token")
+  accessTokenExpiresAt  DateTime? @map("access_token_expires_at") @db.Timestamptz(6)
+  refreshTokenExpiresAt DateTime? @map("refresh_token_expires_at") @db.Timestamptz(6)
+  scope                 String?
+  password              String? // unused: no password sign-in (ADR-0006)
+  createdAt             DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([userId])
+  @@map("accounts")
+  @@schema("auth")
+}
+
+model Verification {
+  id         String   @id @db.Uuid
+  identifier String
+  value      String
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(6)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([identifier])
+  @@map("verifications")
+  @@schema("auth")
+}
+
+model RateLimit {
+  id          String @id @db.Uuid
+  key         String @unique
+  count       Int
+  lastRequest BigInt @map("last_request")
+
+  @@map("rate_limits")
+  @@schema("auth")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// public schema — application data. RLS is ENABLED and FORCED on every table.
+// ─────────────────────────────────────────────────────────────────────────────
+
+enum MemberRole {
+  medic
+  leader
+
+  @@map("member_role")
+  @@schema("public")
+}
+
+enum DevicePlatform {
+  ios
+  android
+
+  @@map("device_platform")
+  @@schema("public")
+}
+
+enum MedicationRoute {
+  oral
+  inhaled
+  topical
+  nasal
+  eye_ear
+  injection
+  other
+
+  @@map("medication_route")
+  @@schema("public")
+}
+
+enum DoseStatus {
+  given
+  refused
+  absent // "not here": non-final, the slot stays open
+  skipped // medic decided not to give it
+
+  @@map("dose_status")
+  @@schema("public")
+}
+
+enum DiaryEntryKind {
+  injury
+  illness
+  tick
+  prn_medication
+  follow_up // day-3 / day-14 tick check
+  dose_review // resolves a possible double dose
+  observation
+  parent_contact
+
+  @@map("diary_entry_kind")
+  @@schema("public")
+}
+
+enum BodyView {
+  front
+  back
+
+  @@map("body_view")
+  @@schema("public")
+}
+
+enum SubmissionKind {
+  questionnaire
+  declaration
+  update
+
+  @@map("submission_kind")
+  @@schema("public")
+}
+
+enum ReviewOutcome {
+  accepted
+  dismissed
+  flagged
+
+  @@map("review_outcome")
+  @@schema("public")
+}
+
+enum DocumentKind {
+  health_certificate
+  insurance_card
+  declaration_signature
+  prescription
+  other
+
+  @@map("document_kind")
+  @@schema("public")
+}
+
+enum DocumentStatus {
+  pending_upload
+  stored
+  rejected
+
+  @@map("document_status")
+  @@schema("public")
+}
+
+enum SyncEntity {
+  camp
+  camp_member
+  child
+  medication_plan
+  dose_event
+  diary_entry
+  parent_link
+  parent_submission
+  submission_review
+  child_document
+
+  @@map("sync_entity")
+  @@schema("public")
+}
+
+enum SyncOp {
+  upsert
+  delete
+
+  @@map("sync_op")
+  @@schema("public")
+}
+
+enum SyncAudience {
+  all
+  medic
+
+  @@map("sync_audience")
+  @@schema("public")
+}
+
+enum AuditAction {
+  document_read
+  report_viewed
+  member_invited
+  member_joined
+  member_role_changed
+  member_revoked
+  parent_link_created
+  parent_link_revoked
+  session_revoked
+  reports_published
+  camp_closed
+
+  @@map("audit_action")
+  @@schema("public")
+}
+
+enum PurgeReason {
+  retention // 6 months after the camp ended (Act 258/2000 Sb., § 11(1)(e))
+  demo_expired
+
+  @@map("purge_reason")
+  @@schema("public")
+}
+
+/// Application profile; id equals auth.users.id. Created by a trigger on auth.users.
+model Profile {
+  id          String       @id @db.Uuid
+  user        User         @relation(fields: [id], references: [id], onDelete: Cascade)
+  displayName String       @default("") @map("display_name")
+  locale      String       @default("cs")
+  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  memberships CampMember[]
+  devices     Device[]
+  createdCamps Camp[]      @relation("CampCreatedBy")
+
+  @@map("profiles")
+  @@schema("public")
+}
+
+/// The tenant. starts_on is the departure day (declaration rule).
+model Camp {
+  id                 String    @id @db.Uuid // client-generated in POST /camps
+  name               String
+  startsOn           DateTime  @map("starts_on") @db.Date
+  endsOn             DateTime  @map("ends_on") @db.Date
+  timezone           String    @default("Europe/Prague")
+  purgeAfter         DateTime  @map("purge_after") @db.Date // ends_on + 6 calendar months (packages/domain); CHECK >= ends_on
+  isDemo             Boolean   @default(false) @map("is_demo")
+  demoExpiresAt      DateTime? @map("demo_expires_at") @db.Timestamptz(6)
+  createdById        String?   @map("created_by_id") @db.Uuid
+  createdBy          Profile?  @relation("CampCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  reportsPublishedAt DateTime? @map("reports_published_at") @db.Timestamptz(6)
+  closedAt           DateTime? @map("closed_at") @db.Timestamptz(6)
+  version            Int       @default(1)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  members           CampMember[]
+  invites           CampInvite[]
+  children          Child[]
+  medicationPlans   MedicationPlan[]
+  doseEvents        DoseEvent[]
+  diaryEntries      DiaryEntry[]
+  parentLinks       ParentLink[]
+  parentSubmissions ParentSubmission[]
+  submissionReviews SubmissionReview[]
+  documents         ChildDocument[]
+  appliedMutations  AppliedMutation[]
+  syncChanges       SyncChange[]
+  auditEvents       AuditEvent[]
+
+  @@index([purgeAfter]) // purge job
+  @@index([isDemo, demoExpiresAt]) // demo cleanup job, daily cap count
+  @@index([createdById])
+  @@map("camps")
+  @@schema("public")
+}
+
+model CampMember {
+  id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  campId      String     @map("camp_id") @db.Uuid
+  camp        Camp       @relation(fields: [campId], references: [id], onDelete: Cascade)
+  userId      String     @map("user_id") @db.Uuid
+  profile     Profile    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role        MemberRole
+  displayName String     @default("") @map("display_name") // snapshot kept in step with profiles by a trigger
+  syncEpoch   Int        @default(0) @map("sync_epoch") // bumped on role change → device resyncs
+  invitedById String?    @map("invited_by_id") @db.Uuid
+  joinedAt    DateTime   @default(now()) @map("joined_at") @db.Timestamptz(6)
+  revokedAt   DateTime?  @map("revoked_at") @db.Timestamptz(6)
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([campId, userId]) // membership check on every request
+  @@index([userId]) // "my camps"
+  @@map("camp_members")
+  @@schema("public")
+}
+
+/// QR invite. Only the SHA-256 of the 256-bit token is stored. Not synced.
+model CampInvite {
+  id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  campId      String     @map("camp_id") @db.Uuid
+  camp        Camp       @relation(fields: [campId], references: [id], onDelete: Cascade)
+  role        MemberRole
+  tokenHash   Bytes      @unique @map("token_hash") // 32 bytes
+  createdById String     @map("created_by_id") @db.Uuid
+  expiresAt   DateTime   @map("expires_at") @db.Timestamptz(6)
+  maxUses     Int        @default(1) @map("max_uses")
+  useCount    Int        @default(0) @map("use_count")
+  revokedAt   DateTime?  @map("revoked_at") @db.Timestamptz(6)
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime   @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([campId])
+  @@index([expiresAt]) // pruning job
+  @@map("camp_invites")
+  @@schema("public")
+}
+
+/// Single-writer (medic). Mutable with optimistic concurrency on `version`.
+model Child {
+  id                String    @id @db.Uuid // client UUIDv7
+  campId            String    @map("camp_id") @db.Uuid
+  camp              Camp      @relation(fields: [campId], references: [id], onDelete: Cascade)
+  firstName         String    @map("first_name")
+  lastName          String    @map("last_name")
+  birthDate         DateTime  @map("birth_date") @db.Date // also the second factor for the parent report
+  groupName         String?   @map("group_name")
+  guardianName      String?   @map("guardian_name")
+  guardianPhone     String?   @map("guardian_phone")
+  insurerCode       String?   @map("insurer_code") @db.Char(3) // e.g. 111 (VZP); no insurance or birth number is stored
+  allergies         String    @default("")
+  chronicConditions String    @default("") @map("chronic_conditions")
+  notes             String    @default("")
+  departedAt        DateTime? @map("departed_at") @db.Timestamptz(6) // left the camp early
+  version           Int       @default(1)
+  createdById       String?   @map("created_by_id") @db.Uuid
+  updatedById       String?   @map("updated_by_id") @db.Uuid
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  medicationPlans   MedicationPlan[]
+  doseEvents        DoseEvent[]
+  diaryEntries      DiaryEntry[]
+  parentLinks       ParentLink[]
+  parentSubmissions ParentSubmission[]
+  documents         ChildDocument[]
+
+  @@unique([campId, id]) // target of composite foreign keys
+  @@index([campId, lastName, firstName]) // children list
+  @@map("children")
+  @@schema("public")
+}
+
+/// Single-writer (medic). Times are wall-clock "HH:MM" in the camp time zone.
+model MedicationPlan {
+  id                 String          @id @db.Uuid // client UUIDv7
+  campId             String          @map("camp_id") @db.Uuid
+  camp               Camp            @relation(fields: [campId], references: [id], onDelete: Cascade)
+  childId            String          @map("child_id") @db.Uuid
+  child              Child           @relation(fields: [campId, childId], references: [campId, id], onDelete: Cascade)
+  drugName           String          @map("drug_name")
+  doseText           String          @map("dose_text") // as prescribed; the app never calculates doses
+  route              MedicationRoute
+  scheduleTimes      String[]        @map("schedule_times") // ["07:30","19:30"]; CHECK as_needed OR cardinality > 0
+  asNeeded           Boolean         @default(false) @map("as_needed")
+  startsOn           DateTime        @map("starts_on") @db.Date
+  endsOn             DateTime?       @map("ends_on") @db.Date
+  instructions       String?
+  sourceSubmissionId String?         @map("source_submission_id") @db.Uuid // accepted from a parent questionnaire
+  discontinuedAt     DateTime?       @map("discontinued_at") @db.Timestamptz(6)
+  version            Int             @default(1)
+  createdById        String?         @map("created_by_id") @db.Uuid
+  updatedById        String?         @map("updated_by_id") @db.Uuid
+  createdAt          DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  doseEvents DoseEvent[]
+
+  @@unique([campId, childId, id]) // composite FK target: a dose's plan must belong to the same child
+  @@index([campId, childId])
+  @@map("medication_plans")
+  @@schema("public")
+}
+
+/// Append-only. The state of a slot is derived (latest recorded_at wins; two
+/// "given" from different devices = possible double dose).
+model DoseEvent {
+  id             String         @id @db.Uuid // client UUIDv7
+  campId         String         @map("camp_id") @db.Uuid
+  camp           Camp           @relation(fields: [campId], references: [id], onDelete: Cascade)
+  childId        String         @map("child_id") @db.Uuid
+  child          Child          @relation(fields: [campId, childId], references: [campId, id], onDelete: NoAction)
+  planId         String         @map("plan_id") @db.Uuid
+  plan           MedicationPlan @relation(fields: [campId, childId, planId], references: [campId, childId, id], onDelete: NoAction)
+  slotAt         DateTime?      @map("slot_at") @db.Timestamptz(6) // null for as-needed (PRN) doses
+  status         DoseStatus
+  note           String?
+  recordedById   String?        @map("recorded_by_id") @db.Uuid // historical snapshot, no FK (see header)
+  recordedByName String         @map("recorded_by_name")
+  deviceId       String         @map("device_id") @db.Uuid
+  recordedAt     DateTime       @map("recorded_at") @db.Timestamptz(6) // device clock
+  receivedAt     DateTime       @default(now()) @map("received_at") @db.Timestamptz(6) // server clock
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  diaryReviews DiaryEntry[] @relation("DoseReview")
+
+  @@unique([campId, id])
+  @@index([campId, childId, slotAt]) // child timeline, report
+  @@index([planId, slotAt]) // slot state
+  @@map("dose_events")
+  @@schema("public")
+}
+
+/// Append-only health diary. A correction is a new row with supersedes_id.
+model DiaryEntry {
+  id                  String         @id @db.Uuid // client UUIDv7
+  campId              String         @map("camp_id") @db.Uuid
+  camp                Camp           @relation(fields: [campId], references: [id], onDelete: Cascade)
+  childId             String         @map("child_id") @db.Uuid
+  child               Child          @relation(fields: [campId, childId], references: [campId, id], onDelete: NoAction)
+  kind                DiaryEntryKind
+  occurredAt          DateTime       @map("occurred_at") @db.Timestamptz(6)
+  summary             String
+  details             String?
+  bodyView            BodyView?      @map("body_view")
+  bodyX               Float?         @map("body_x") @db.Real // 0..1, CHECK in SQL
+  bodyY               Float?         @map("body_y") @db.Real
+  bodyRegion          String?        @map("body_region") // e.g. "left_knee", derived on device from packages/domain
+  data                Json           @default("{}") // kind-specific, validated by zod (packages/contracts)
+  supersedesId        String?        @map("supersedes_id") @db.Uuid
+  supersedes          DiaryEntry?    @relation("Supersedes", fields: [supersedesId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  supersededBy        DiaryEntry[]   @relation("Supersedes")
+  followUpOfId        String?        @map("follow_up_of_id") @db.Uuid // tick entry this check belongs to
+  followUpOf          DiaryEntry?    @relation("FollowUp", fields: [followUpOfId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  followUps           DiaryEntry[]   @relation("FollowUp")
+  resolvesDoseEventId String?        @map("resolves_dose_event_id") @db.Uuid
+  resolvesDoseEvent   DoseEvent?     @relation("DoseReview", fields: [resolvesDoseEventId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  parentVisible       Boolean        @default(true) @map("parent_visible")
+  recordedById        String?        @map("recorded_by_id") @db.Uuid // historical snapshot, no FK
+  recordedByName      String         @map("recorded_by_name")
+  deviceId            String         @map("device_id") @db.Uuid
+  recordedAt          DateTime       @map("recorded_at") @db.Timestamptz(6)
+  receivedAt          DateTime       @default(now()) @map("received_at") @db.Timestamptz(6)
+  createdAt           DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([campId, id])
+  @@index([campId, childId, occurredAt(sort: Desc)]) // child timeline
+  @@index([campId, kind, occurredAt]) // tick follow-ups, report
+  @@index([supersedesId])
+  @@index([followUpOfId])
+  @@map("diary_entries")
+  @@schema("public")
+}
+
+/// Capability link for a child's guardians. Only the SHA-256 of the token is stored.
+/// One active link per child: partial unique index in SQL (WHERE revoked_at IS NULL).
+model ParentLink {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  campId      String    @map("camp_id") @db.Uuid
+  camp        Camp      @relation(fields: [campId], references: [id], onDelete: Cascade)
+  childId     String    @map("child_id") @db.Uuid
+  child       Child     @relation(fields: [campId, childId], references: [campId, id], onDelete: Cascade)
+  tokenHash   Bytes     @unique @map("token_hash") // 32 bytes; never synced to devices
+  createdById String    @map("created_by_id") @db.Uuid
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(6) // = camp purge date
+  lastUsedAt  DateTime? @map("last_used_at") @db.Timestamptz(6)
+  revokedAt   DateTime? @map("revoked_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  submissions ParentSubmission[]
+  uploads     ChildDocument[]
+
+  @@unique([campId, id])
+  @@index([campId, childId])
+  @@map("parent_links")
+  @@schema("public")
+}
+
+/// Inbox item from a parent. Server-born, read-only on devices.
+model ParentSubmission {
+  id                 String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  campId             String         @map("camp_id") @db.Uuid
+  camp               Camp           @relation(fields: [campId], references: [id], onDelete: Cascade)
+  childId            String         @map("child_id") @db.Uuid
+  child              Child          @relation(fields: [campId, childId], references: [campId, id], onDelete: Cascade)
+  parentLinkId       String         @map("parent_link_id") @db.Uuid
+  parentLink         ParentLink     @relation(fields: [campId, parentLinkId], references: [campId, id], onDelete: NoAction)
+  kind               SubmissionKind
+  schemaVersion      Int            @default(1) @map("schema_version")
+  payload            Json // QuestionnairePayload | DeclarationPayload | UpdatePayload (packages/contracts)
+  declarationDate    DateTime?      @map("declaration_date") @db.Date // set for declarations; CHECK in SQL
+  clientSubmissionId String         @map("client_submission_id") @db.Uuid // idempotency key from the browser
+  submittedAt        DateTime       @default(now()) @map("submitted_at") @db.Timestamptz(6)
+  createdAt          DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  reviews SubmissionReview[]
+
+  @@unique([parentLinkId, clientSubmissionId])
+  @@unique([campId, id])
+  @@index([campId, submittedAt(sort: Desc)]) // inbox
+  @@index([campId, kind, childId]) // departure board
+  @@map("parent_submissions")
+  @@schema("public")
+}
+
+/// Append-only triage decision by the medic.
+model SubmissionReview {
+  id             String           @id @db.Uuid // client UUIDv7
+  campId         String           @map("camp_id") @db.Uuid
+  camp           Camp             @relation(fields: [campId], references: [id], onDelete: Cascade)
+  submissionId   String           @map("submission_id") @db.Uuid
+  submission     ParentSubmission @relation(fields: [campId, submissionId], references: [campId, id], onDelete: NoAction)
+  outcome        ReviewOutcome
+  note           String?
+  reviewedById   String?          @map("reviewed_by_id") @db.Uuid // historical snapshot, no FK
+  reviewedByName String           @map("reviewed_by_name")
+  deviceId       String           @map("device_id") @db.Uuid
+  recordedAt     DateTime         @map("recorded_at") @db.Timestamptz(6)
+  receivedAt     DateTime         @default(now()) @map("received_at") @db.Timestamptz(6)
+  createdAt      DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([campId, submissionId])
+  @@map("submission_reviews")
+  @@schema("public")
+}
+
+/// Metadata of a file in R2 (key camps/{camp}/children/{child}/{id}).
+/// Exactly one uploader column is set (CHECK in SQL).
+model ChildDocument {
+  id                     String         @id @db.Uuid // client UUIDv7 (device or browser)
+  campId                 String         @map("camp_id") @db.Uuid
+  camp                   Camp           @relation(fields: [campId], references: [id], onDelete: Cascade)
+  childId                String         @map("child_id") @db.Uuid
+  child                  Child          @relation(fields: [campId, childId], references: [campId, id], onDelete: Cascade)
+  kind                   DocumentKind
+  status                 DocumentStatus @default(pending_upload)
+  objectKey              String         @unique @map("object_key")
+  contentType            String         @map("content_type") // image/jpeg | image/png | application/pdf
+  byteSize               Int            @map("byte_size") // ≤ 8 MiB, CHECK in SQL
+  sha256                 Bytes // 32 bytes, verified on upload
+  uploadedByUserId       String?        @map("uploaded_by_user_id") @db.Uuid
+  uploadedByParentLinkId String?        @map("uploaded_by_parent_link_id") @db.Uuid
+  uploadedByParentLink   ParentLink?    @relation(fields: [uploadedByParentLinkId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  sourceSubmissionId     String?        @map("source_submission_id") @db.Uuid
+  storedAt               DateTime?      @map("stored_at") @db.Timestamptz(6)
+  deletedAt              DateTime?      @map("deleted_at") @db.Timestamptz(6) // tombstone set by the medic
+  version                Int            @default(1)
+  createdAt              DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt              DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([campId, childId])
+  @@map("child_documents")
+  @@schema("public")
+}
+
+/// An app installation of a user. Holds the Expo push token (Android in the MVP).
+model Device {
+  id          String         @id @db.Uuid // installation id generated on first launch, rotated on sign-out
+  userId      String         @map("user_id") @db.Uuid
+  profile     Profile        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  platform    DevicePlatform
+  appVersion  String         @map("app_version")
+  pushToken   String?        @unique @map("push_token")
+  pushEnabled Boolean        @default(true) @map("push_enabled")
+  lastSyncAt  DateTime?      @map("last_sync_at") @db.Timestamptz(6)
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([userId])
+  @@map("devices")
+  @@schema("public")
+}
+
+/// Idempotency record for sync push. Pruned after 30 days by the cron job.
+model AppliedMutation {
+  mutationId String   @id @map("mutation_id") @db.Uuid
+  campId     String   @map("camp_id") @db.Uuid
+  camp       Camp     @relation(fields: [campId], references: [id], onDelete: Cascade)
+  userId     String   @map("user_id") @db.Uuid
+  deviceId   String   @map("device_id") @db.Uuid
+  result     Json // MutationResult (packages/contracts)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([campId])
+  @@index([createdAt]) // pruning job
+  @@map("applied_mutations")
+  @@schema("public")
+}
+
+/// Per-camp ordered change log written only by the capture trigger
+/// (app.capture_change, SECURITY DEFINER). seq comes from app.camp_sync_counters
+/// under a row lock, so seq order = commit order within a camp.
+model SyncChange {
+  campId    String       @map("camp_id") @db.Uuid
+  camp      Camp         @relation(fields: [campId], references: [id], onDelete: Cascade)
+  seq       BigInt
+  entity    SyncEntity
+  rowId     String       @map("row_id") @db.Uuid
+  op        SyncOp
+  audience  SyncAudience @default(all)
+  payload   Json? // row snapshot without server-only columns; null for delete
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@id([campId, seq]) // pull: WHERE camp_id = ? AND seq > ? ORDER BY seq LIMIT 500
+  @@index([campId, entity, rowId, seq]) // compaction
+  @@map("sync_changes")
+  @@schema("public")
+}
+
+/// Security-relevant events, readable by the camp's medic. Deleted with the camp.
+model AuditEvent {
+  id                String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  campId            String?     @map("camp_id") @db.Uuid
+  camp              Camp?       @relation(fields: [campId], references: [id], onDelete: Cascade)
+  action            AuditAction
+  actorUserId       String?     @map("actor_user_id") @db.Uuid
+  actorParentLinkId String?     @map("actor_parent_link_id") @db.Uuid
+  targetId          String?     @map("target_id") @db.Uuid
+  createdAt         DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([campId, createdAt(sort: Desc)])
+  @@map("audit_events")
+  @@schema("public")
+}
+
+/// Proof that a purge happened. Contains no personal data and no foreign key
+/// (the camp no longer exists).
+model PurgeLog {
+  id             String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  campId         String      @map("camp_id") @db.Uuid
+  reason         PurgeReason
+  rowCounts      Json        @map("row_counts") // {"children": 46, "diary_entries": 212, ...}
+  objectsDeleted Int         @map("objects_deleted")
+  purgedAt       DateTime    @default(now()) @map("purged_at") @db.Timestamptz(6)
+  createdAt      DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([purgedAt])
+  @@map("purge_log")
+  @@schema("public")
+}

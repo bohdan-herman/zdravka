@@ -1,0 +1,133 @@
+# Cloudflare plan
+
+> Stage: ARCHITECT · Date: 2026-12-08 · Config draft:
+> [`apps/api/wrangler.jsonc`](../../apps/api/wrangler.jsonc). Facts checked
+> against the linked official pages on 2026-12-08. Items that need the
+> author's account are marked **TODO(user)**; agents never create resources
+> without the author's explicit yes.
+
+## 1. What runs where
+
+| Piece | Cloudflare product | Name |
+|---|---|---|
+| API (`/api/*`), Better Auth, cron handler | Worker (Hono) | `zdravka` (production), `zdravka-preview` |
+| Landing, parent form `/f`, report `/r`, privacy policy | Workers Static Assets from the Next.js static export | same Worker |
+| Postgres connection pooling | Hyperdrive (caching **off**) | `zdravka-prod`, `zdravka-preview` |
+| Files | R2, private, EU jurisdiction | `zdravka-files`, `zdravka-files-preview` |
+| Abuse limits | Rate Limiting bindings | `RL_AUTH`, `RL_API`, `RL_PARENT`, `RL_DEMO` |
+| Bot check on the web-only demo | Turnstile (managed widget) | one widget for both hostnames |
+| Scheduled jobs | 1 Cron Trigger (production only) | `0 2 * * *` (UTC) |
+| Logs | Workers Logs (observability enabled) | — |
+
+Not used in the MVP: Queues, KV, D1, Durable Objects, Images, AI Gateway,
+OpenNext caches. Each has a note in the ADRs on when it would be added.
+
+## 2. Worker configuration notes
+
+- `compatibility_date`: the date of M0 (Cloudflare recommends the current date
+  for new projects); `nodejs_compat` is required by Prisma's driver adapter and
+  `pg` ([compatibility dates](https://developers.cloudflare.com/workers/configuration/compatibility-dates/),
+  [Prisma on Workers, v7](https://www.prisma.io/docs/orm/v7/prisma-client/deployment/edge/deploy-to-cloudflare)).
+- `wrangler.jsonc` is the recommended format; `observability.enabled` defaults to
+  true for new Workers ([configuration](https://developers.cloudflare.com/workers/wrangler/configuration/)).
+- Static assets: `run_worker_first: ["/api/*"]`; requests to static assets are
+  free and unlimited; `/api/*` requests are billed as Worker requests and get
+  `429` on Free once the daily limit is hit
+  ([assets binding](https://developers.cloudflare.com/workers/static-assets/binding/),
+  [billing](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/)).
+- Security headers for static pages: a `_headers` file generated after
+  `next build` (CSP with SHA-256 hashes of inline scripts, HSTS,
+  `X-Content-Type-Options`, `Referrer-Policy: no-referrer`, `Permissions-Policy`,
+  `frame-ancestors 'none'`). API responses get the same from Hono middleware plus
+  `Cache-Control: no-store`.
+- Per-request clients: Prisma and `pg` clients are created inside each request
+  (a global client fails with "Cannot perform I/O on behalf of a different
+  request") ([OpenNext troubleshooting](https://opennext.js.org/cloudflare/troubleshooting),
+  [Hyperdrive + node-postgres](https://developers.cloudflare.com/hyperdrive/examples/connect-to-postgres/postgres-drivers-and-libraries/node-postgres/)).
+- Hyperdrive with Neon: use the **direct (unpooled)** connection string; `pg` ≥
+  8.16.3 ([Neon guide](https://developers.cloudflare.com/hyperdrive/examples/connect-to-postgres/postgres-database-providers/neon/)).
+  Hyperdrive pools in transaction mode, so the app uses only
+  transaction-local settings ([how it works](https://developers.cloudflare.com/hyperdrive/concepts/how-hyperdrive-works/)).
+- Rate limiting: binding key `ratelimits`, period 10 or 60 s, counts per
+  Cloudflare location and approximate; needs Wrangler ≥ 4.36.0. GA since
+  2025-09-19 ([binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/),
+  [GA](https://developers.cloudflare.com/changelog/post/2025-09-19-ratelimit-workers-ga/)).
+  Longer windows (demo daily cap) are enforced in Postgres.
+- Turnstile tokens are validated server-side with `siteverify`; tokens are
+  single-use and expire after 300 s
+  ([server-side validation](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/)).
+- The Cron Trigger runs in UTC; schedule changes take up to 15 minutes to
+  propagate ([cron triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/)).
+  The handler processes at most 10 camps per run and is idempotent.
+
+## 3. Free-tier limits this project relies on
+
+| Limit | Free | Paid | Our use | Source |
+|---|---|---|---|---|
+| Worker requests | 100,000 / day (reset 00:00 UTC) | 10 M / month incl., then $0.30 / M | < 2,000 / day; a 10-min load test ≈ 12,000 | [limits](https://developers.cloudflare.com/workers/platform/limits/), [pricing](https://developers.cloudflare.com/workers/platform/pricing/) |
+| CPU per request | **10 ms** | 30 s default, up to 5 min | pull ≈ low; push of 50 mutations to be measured in M0 | [limits](https://developers.cloudflare.com/workers/platform/limits/) |
+| CPU per cron run | 10 ms | 30 s – 15 min | I/O-bound purge of ≤ 10 camps | [limits](https://developers.cloudflare.com/workers/platform/limits/) |
+| Memory | 128 MB | 128 MB | small | [limits](https://developers.cloudflare.com/workers/platform/limits/) |
+| Subrequests per invocation | 50 | 10,000 | push sends ≤ 2 Expo requests; R2 purge batches ≤ 1,000 keys per delete | [limits](https://developers.cloudflare.com/workers/platform/limits/) |
+| Worker size | 64 MiB uncompressed (no compressed limit since 2026-09-04) | same | Hono + Prisma + Better Auth: a few MiB | [changelog](https://developers.cloudflare.com/changelog/post/2026-09-04-increased-worker-size-limit/) |
+| Cron Triggers | **5 per account** (shared with the author's other projects on the same Cloudflare account) | 1,000 | **1** | [limits](https://developers.cloudflare.com/workers/platform/limits/) |
+| Hyperdrive | 100,000 queries / day; 10 configs; ~20 origin connections per config | unlimited queries; 100 configs | ≈ 5 queries per request; 2 configs | [pricing](https://developers.cloudflare.com/hyperdrive/platform/pricing/), [limits](https://developers.cloudflare.com/hyperdrive/platform/limits/) |
+| R2 | 10 GB-month, 1 M class A, 10 M class B per month, free egress | pay as you go | < 1 GB | [pricing](https://developers.cloudflare.com/r2/pricing/) |
+| Static assets | free, unlimited requests | same | landing + parent pages | [billing](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/) |
+| Workers Logs | 0.5 GB / day ingestion, 7-day retention | 50 GB / cycle | small | [observability pricing](https://developers.cloudflare.com/observability/pricing/), [Workers Logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/) |
+| Turnstile | free, up to 20 widgets | — | 1 widget | [plans](https://developers.cloudflare.com/turnstile/plans/) |
+| Rate Limiting binding | Free-plan pricing not stated on the docs page (UNVERIFIED) | — | 4 bindings × 2 envs | [binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) |
+
+**Paid decision.** If the M0 spike shows the push endpoint or Better Auth over
+10 ms CPU, the fix is Workers Paid at **$5/month for the whole account**
+(it also covers the author's other projects on the same account). This is the author's decision; the
+architecture works on either plan.
+
+## 4. Setup the author does (TODO(user))
+
+Agents run the `wrangler` commands only after the author says yes; nothing
+below is done automatically.
+
+1. **Neon**: a **new** project `zdravka` (author's decision, 2026-12-08; the
+   existing auto-created project is not used by this project), region
+   `aws-eu-central-1`, branch `preview`; after the first migration, in the SQL
+   editor: `alter role zdravka_app login password '…'` (generate the password in
+   a password manager; never paste it into chat).
+2. **Hyperdrive** — in the Cloudflare dashboard (Storage & Databases →
+   Hyperdrive → Create), *not* on the command line, so the password does not
+   land in shell history:
+   - `zdravka-prod`: Neon **direct** connection string of branch `main`, user
+     `zdravka_app`; **Caching: disabled**.
+   - `zdravka-preview`: same for branch `preview`.
+   - Paste the two ids into `apps/api/wrangler.jsonc` (ids are not secrets).
+3. **R2**: enable R2 in the dashboard; then (agent, with a yes)
+   `npx wrangler r2 bucket create zdravka-files --jurisdiction eu` and the same
+   for `zdravka-files-preview`. No public access, no `r2.dev` URL.
+4. **workers.dev subdomain**: check it in Workers & Pages → Settings; replace
+   `TODO(user)-subdomain` in `wrangler.jsonc`.
+5. **Turnstile** — required for **M7** (task M7.2b, the web-only demo form):
+   create one managed widget with hostnames
+   `zdravka.<subdomain>.workers.dev`, `zdravka-preview.<subdomain>.workers.dev`
+   and `localhost`; site key → `apps/web/.env`; secret →
+   `npx wrangler secret put TURNSTILE_SECRET_KEY` (and `--env preview`).
+6. **Secrets** per environment: `BETTER_AUTH_SECRET` (32+ random bytes),
+   `LOG_HASH_SALT`, `EXPO_ACCESS_TOKEN` — typed into the `wrangler secret put`
+   prompt, never into chat.
+7. **CI token**: a Cloudflare API token limited to this account with *Workers
+   Scripts: Edit* and *Hyperdrive: Edit* only, stored as the GitHub secret
+   `CLOUDFLARE_API_TOKEN`; `CLOUDFLARE_ACCOUNT_ID` as a GitHub variable.
+
+Check: `npx wrangler whoami` shows the account; `npx wrangler deploy --env
+preview --dry-run` succeeds; `curl https://zdravka-preview.<subdomain>.workers.dev/api/v1/health`
+returns `{"ok":true,…}`.
+
+## 5. Local development
+
+- `docker compose up -d` → Postgres 17 on `localhost:5432` with the database
+  `zdravka`, an owner user for migrations and `zdravka_app` with the local-only
+  password used by `localConnectionString`.
+- `pnpm --filter web build` → `apps/web/out`; `pnpm --filter api dev` →
+  `wrangler dev` on `http://localhost:8787` (static pages + API).
+- `wrangler dev --test-scheduled` and `curl "http://localhost:8787/__scheduled?cron=0+2+*+*+*"`
+  to run the cron locally.
+- The mobile dev client points `EXPO_PUBLIC_API_BASE_URL` at the Mac's LAN IP.
