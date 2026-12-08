@@ -17,7 +17,8 @@ export class ConfigError extends Error {
   override readonly name = 'ConfigError';
 }
 
-export function readConfig(env: Env): RuntimeConfig {
+/** Takes the raw Worker env (bindings, vars and secrets) and returns only validated settings. */
+export function readConfig(env: object): RuntimeConfig {
   const parsed = RuntimeConfig.safeParse(env);
   if (!parsed.success) {
     // Only the names of the broken keys, never their values.
