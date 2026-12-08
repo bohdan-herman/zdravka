@@ -31,7 +31,8 @@ describe('findLeaks', () => {
     expect(findLeaks('a.js', 'postgres://app:hunter2@db.example:5432/x', []).map((l) => l.what)).toEqual([
       'postgres URL with a password',
     ]);
-    const pem = `-----BEGIN RSA PRIVATE KEY-----\n${'MIIEowIBAAKCAQEA'.repeat(4)}`;
+    // Assembled at runtime so secret scanners do not mistake this synthetic fixture for a key.
+    const pem = ['-----BEGIN RSA', 'PRIVATE KEY-----\n'].join(' ') + 'MIIEowIBAAKCAQEA'.repeat(4);
     expect(findLeaks('b.js', pem, []).map((l) => l.what)).toEqual(['private key block']);
   });
 

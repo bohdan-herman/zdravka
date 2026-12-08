@@ -1,0 +1,109 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Local Docker Postgres from docker-compose.yml (test-only values, never a real database).
+  DATABASE_URL: postgresql://zdravka_owner:zdravka_owner_local@localhost:56432/zdravka
+  SHADOW_DATABASE_URL: postgresql://zdravka_owner:zdravka_owner_local@localhost:56432/zdravka_shadow
+
+jobs:
+  checks:
+    name: Format, lint, types, unit and component tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      # `prepare` regenerates the native tokens, the Prisma client and the Worker types.
+      - run: pnpm install --frozen-lockfile
+      - name: Native design tokens are in sync with tokens.css
+        run: pnpm --filter @zdravka/tokens check
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - name: Every native dependency is part of Expo Go
+        run: pnpm check:expo-go
+      - name: Expo doctor and SDK-compatible versions
+        run: pnpm --filter @zdravka/mobile run doctor
+
+  database:
+    name: Migrations and integration tests (Postgres 18)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Start Postgres 18 (same compose file as local development)
+        run: pnpm db:up
+      - name: Apply migrations to a fresh database
+        run: pnpm db:deploy
+      - name: Schema and migrations agree
+        run: pnpm db:check
+      - name: Integration tests in workerd against Postgres as zdravka_app
+        run: pnpm test:integration
+
+  build:
+    name: Build, bundle checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Static export + Worker bundle (wrangler deploy --dry-run, nothing is uploaded)
+        run: pnpm build
+      - name: No secret, canary or env file in the Worker bundle or static assets
+        run: pnpm check:bundle-secrets
+      - name: Mobile JS bundle (Hermes) within 5 MiB
+        working-directory: apps/mobile
+        env:
+          EXPO_PUBLIC_API_BASE_URL: https://zdravka-preview.bohdan-herman.workers.dev
+        run: |
+          pnpm exec expo export --platform android --output-dir "$RUNNER_TEMP/expo-export"
+          bundle=$(find "$RUNNER_TEMP/expo-export" -name '*.hbc')
+          size=$(stat -c %s "$bundle")
+          echo "Hermes bundle: $size bytes"
+          test "$size" -le 5242880
+
+  security:
+    name: Secrets scan and dependency audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: gitleaks (full history)
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1 git /repo --redact --exit-code 1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Known vulnerabilities (high and critical)
+        run: pnpm audit --audit-level high
