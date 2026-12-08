@@ -1,0 +1,7 @@
+# Local secrets and overrides for `wrangler dev` — copy to .dev.vars (gitignored).
+# Overrides of [vars] for local development:
+APP_ENV=
+PUBLIC_BASE_URL=
+BETTER_AUTH_URL=
+# Secrets (`wrangler secret put` in deployed environments):
+BETTER_AUTH_SECRET=

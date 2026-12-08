@@ -1,0 +1,11 @@
+@import 'tailwindcss';
+@import '@zdravka/tokens/styles/tokens.css';
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* The token focus ring for keyboard focus everywhere (02-design-system.md § 6). */
+@layer base {
+  :focus-visible {
+    outline: var(--zd-focus-width) solid var(--zd-focus-ring);
+    outline-offset: var(--zd-focus-offset);
+  }
+}

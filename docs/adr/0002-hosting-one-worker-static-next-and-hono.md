@@ -78,6 +78,24 @@ app with server components), move `apps/web` to OpenNext (option C) behind a
 service binding; the API Worker is unaffected. The facts for that path are
 verified above.
 
+
+## M0 notes (2026-12-08)
+
+- **Hono 4.13.23, not 5.0.0.** Hono 5 was published on the day of M0, inside
+  pnpm's 24-hour `minimumReleaseAge` guard. The API uses only APIs that are
+  unchanged in 5 (checked against its migration guide); the upgrade is a
+  routine dependency update.
+- **CSP for the static export** (`apps/web/scripts/headers.ts`): every page
+  gets its own `script-src` with the SHA-256 hashes of its inline scripts. The
+  404 page can appear at any path, so the catch-all `/*` rule carries the union
+  of all pages' hashes and each page detaches it and sets its own. Local
+  `wrangler dev` keeps both headers; the browser enforces the intersection,
+  which equals the page's own policy (checked: no violations).
+- The theme attribute is set by `/theme.js`, a same-origin render-blocking
+  script, instead of an inline script, so our own code needs no hash.
+- Next.js is pinned to 16.5.1; the security release announced for 2026-12-15
+  is applied when it ships.
+
 ## Links
 
 - [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) ·

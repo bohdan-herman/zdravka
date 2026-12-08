@@ -124,7 +124,7 @@ reduced motion, haptics stay — they carry the commit, not the animation.
 
 | Capability | Android APK | iOS in Expo Go | Design response |
 |---|---|---|---|
-| Encrypted local DB (SQLCipher) | ✓ | ✗ | *Tábor → Zabezpečení* shows an info row: *Na iPhonu v Expo Go není databáze v telefonu šifrovaná. Ukázka používá jen smyšlená data.* The demo notice (03) appears on every tab root. |
+| Encrypted local DB (SQLCipher) | ✓ | ✗ | The demo notice takes its *Nešifrovaný demo režim* variant (03 § Demo notice) everywhere it appears; *Tábor → Zabezpečení* shows the same text as an info row: *V Expo Go není databáze v telefonu šifrovaná. Ukázka používá jen smyšlená data.* (no "Na iPhonu": Expo Go on Android runs the same mode). A build without SQLCipher never runs: it shows the storage gate (04 § A17). |
 | Remote push (*Došlé: 1 nové*) | ✓ | ✗ | Inbox refreshes on foreground and every 15 s; the Došlé empty state says *Na iPhonu se nové položky objeví po otevření aplikace.* |
 | Background extension of the 48 h reminder window | ✓ | ✗ | Safety-net notification *Otevřete Zdravku, ať naplánuje další připomínky* (no names; formal *vy* — ADR-0009's draft uses the informal *Otevři*) two hours before the window ends; *Dnes* shows *Připomínky naplánované do so 18. 7. 7:30* in Nastavení. |
 | Local reminders, haptics, gestures, camera, Face ID, blur | ✓ | ✓ | Same design |

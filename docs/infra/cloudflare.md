@@ -123,12 +123,32 @@ returns `{"ok":true,…}`.
 
 ## 5. Local development
 
-- `docker compose up -d` → Postgres 18 on `localhost:5432` with the database
-  `zdravka`, an owner user for migrations and `zdravka_app` with the local-only
-  password used by `localConnectionString`.
-- `pnpm --filter web build` → `apps/web/out`; `pnpm --filter api dev` →
-  `wrangler dev` on `http://localhost:8787` (static pages + API).
+- `pnpm db:up` → Postgres 18 in Docker on `127.0.0.1:56432` (port chosen so it
+  does not collide with other local databases) with the database `zdravka`,
+  the owner `zdravka_owner` for migrations and `zdravka_app` with the
+  local-only password used by `localConnectionString`; `pnpm db:deploy`
+  applies the migrations.
+- `pnpm dev:api` → builds `apps/web/out` and runs `wrangler dev` on
+  `http://0.0.0.0:8787` (static pages + API, reachable from phones on the LAN).
+  `apps/api/.dev.vars` (from `.dev.vars.example`) sets `APP_ENV=development`,
+  the localhost URLs and `BETTER_AUTH_SECRET`.
 - `wrangler dev --test-scheduled` and `curl "http://localhost:8787/__scheduled?cron=0+2+*+*+*"`
-  to run the cron locally.
+  to run the cron locally (from M6.5, when the scheduled handler exists).
 - The Android dev client and Expo Go on the iPhone point
   `EXPO_PUBLIC_API_BASE_URL` at the Mac's LAN IP.
+
+## 6. State after M0 (2026-12-08)
+
+- `apps/api/wrangler.jsonc` holds only what M0 uses: assets, Hyperdrive,
+  `RL_AUTH` (namespace 3001 / 3011), `APP_ENV`, `PUBLIC_BASE_URL`,
+  `BETTER_AUTH_URL`, and `secrets.required: ["BETTER_AUTH_SECRET"]`. The
+  workers.dev subdomain is `bohdan-herman`.
+- Arriving with their milestones: `FILES` (R2 buckets `zdravka-files`,
+  `zdravka-files-preview`, EU jurisdiction) in M6.1, `RL_API` in M1.6,
+  `RL_PARENT` in M5.4, `RL_DEMO` and `DEMO_DAILY_CAP` in M7.1, the Cron
+  Trigger in M6.5, `LOG_HASH_SALT` with its first use. So the first preview
+  deploy needs no R2 bucket.
+- The Hyperdrive ids in `wrangler.jsonc` are zero placeholders until the author
+  creates the configs; a deploy with them fails at upload.
+- Before every deploy CI runs `pnpm check:bundle-secrets` (`wrangler deploy
+  --dry-run --outdir` + canary scan of the bundle and the static assets).

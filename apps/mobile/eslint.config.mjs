@@ -1,0 +1,21 @@
+import { defineConfig, globalIgnores } from 'eslint/config';
+import expoConfig from 'eslint-config-expo/flat.js';
+import { ignores, typescript } from '../../eslint.shared.mjs';
+
+export default defineConfig([
+  ignores,
+  globalIgnores(['src/local-db/migrations/', 'expo-env.d.ts']),
+  ...expoConfig,
+  // After Expo's config so the typescript-eslint parser (with type information) wins.
+  ...typescript(import.meta.dirname),
+  // eslint-plugin-react cannot detect the React version under ESLint 10.
+  { settings: { react: { version: '19.3' } } },
+  {
+    files: ['*.config.js'],
+    languageOptions: {
+      sourceType: 'commonjs',
+      globals: { module: 'writable', require: 'readonly', __dirname: 'readonly' },
+    },
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
+  },
+]);

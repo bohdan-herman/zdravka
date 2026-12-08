@@ -1,0 +1,16 @@
+{
+  "name": "@zdravka/tokens",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./styles/tokens.css": "./src/styles/tokens.css",
+    "./native": "./dist/native.ts"
+  },
+  "scripts": {
+    "prepare": "node scripts/build-native.ts",
+    "build": "node scripts/build-native.ts",
+    "check": "node scripts/build-native.ts --check",
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}

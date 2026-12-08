@@ -4,6 +4,10 @@
 -- section into Prisma migrations (`prisma migrate dev --create-only`, ADR-0005),
 -- tests every policy, then archives this file.
 --
+-- STATUS (M0): §§ 1–2 are migrated in prisma/migrations/20261208144919_init
+-- (app.camp_sync_counters is now a Prisma model in schema "app"). §§ 3–8 move
+-- into migrations in M1.2; this file is then archived.
+--
 -- Target: Neon Postgres 18. Nothing here depends on 18-only features: it uses
 -- gen_random_uuid() (core since 13), num_nonnulls(), cardinality(), SECURITY
 -- DEFINER functions, RLS and plpgsql `#variable_conflict`, all available in

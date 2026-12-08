@@ -25,8 +25,10 @@
  *   - --zd-ease-* hold cubic-bezier() → Reanimated Easing.bezier(x1, y1, x2, y2).
  *   - --zd-font-weight-* map to the loaded family names (see 02-design-system.md §2).
  *
- * The web sets data-theme on <html> before first paint (tiny inline script,
- * hashed in the CSP): stored choice, else prefers-color-scheme.
+ * The web sets data-theme (and data-contrast) on <html> before first paint
+ * with the render-blocking same-origin script apps/web/public/theme.js, from
+ * prefers-color-scheme and prefers-contrast only (the web pages have no theme
+ * toggle — 04-screens.md § B). Without it the light theme applies.
  */
 
 /* ───────────────────────── 1. Primitives — light ───────────────────────── */
@@ -240,6 +242,7 @@
   /* Landing page only (fluid, Utopia 375 → 1440 px). */
   --zd-text-hero: clamp(2.25rem, 1.8rem + 1.9vw, 3.5rem);
   --zd-text-hero-lh: 1.08;
+  --zd-text-hero-ls: -0.02em;
   --zd-text-lead: clamp(1.125rem, 1.05rem + 0.35vw, 1.375rem);
   --zd-text-lead-lh: 1.45;
   --zd-measure: 68ch;           /* body line length on the web (60–75 characters) */
@@ -488,6 +491,7 @@
   --color-fg-on-accent: var(--zd-text-on-accent);
   --color-fg-on-danger: var(--zd-text-on-danger);
   --color-fg-on-warning: var(--zd-text-on-warning);
+  --color-fg-on-info: var(--zd-text-on-info);
 
   --color-accent: var(--zd-accent-solid);
   --color-accent-hover: var(--zd-accent-solid-hover);
@@ -499,22 +503,27 @@
 
   --color-success: var(--zd-success-solid);
   --color-success-subtle: var(--zd-success-subtle);
+  --color-success-border: var(--zd-success-border);
   --color-success-fg: var(--zd-success-text);
   --color-danger: var(--zd-danger-solid);
   --color-danger-subtle: var(--zd-danger-subtle);
   --color-danger-border: var(--zd-danger-border);
   --color-danger-fg: var(--zd-danger-text);
+  --color-danger-strong: var(--zd-danger-strong);
   --color-warning: var(--zd-warning-solid);
   --color-warning-subtle: var(--zd-warning-subtle);
   --color-warning-border: var(--zd-warning-border);
   --color-warning-fg: var(--zd-warning-text);
+  --color-warning-strong: var(--zd-warning-strong);
   --color-info: var(--zd-info-solid);
   --color-info-subtle: var(--zd-info-subtle);
+  --color-info-border: var(--zd-info-border);
   --color-info-fg: var(--zd-info-text);
   --color-ink: var(--zd-ink);
 
   --font-sans: var(--zd-font-sans);
 
+  /* Titles carry their weight (700, 02 § 2); `font-*` utilities still override it. */
   --text-caption: var(--zd-text-caption);
   --text-caption--line-height: var(--zd-text-caption-lh);
   --text-caption--letter-spacing: var(--zd-text-caption-ls);
@@ -525,17 +534,23 @@
   --text-title-3: var(--zd-text-title-3);
   --text-title-3--line-height: var(--zd-text-title-3-lh);
   --text-title-3--letter-spacing: var(--zd-text-title-3-ls);
+  --text-title-3--font-weight: var(--zd-font-weight-bold);
   --text-title-2: var(--zd-text-title-2);
   --text-title-2--line-height: var(--zd-text-title-2-lh);
   --text-title-2--letter-spacing: var(--zd-text-title-2-ls);
+  --text-title-2--font-weight: var(--zd-font-weight-bold);
   --text-title-1: var(--zd-text-title-1);
   --text-title-1--line-height: var(--zd-text-title-1-lh);
   --text-title-1--letter-spacing: var(--zd-text-title-1-ls);
+  --text-title-1--font-weight: var(--zd-font-weight-bold);
   --text-display: var(--zd-text-display);
   --text-display--line-height: var(--zd-text-display-lh);
   --text-display--letter-spacing: var(--zd-text-display-ls);
+  --text-display--font-weight: var(--zd-font-weight-bold);
   --text-hero: var(--zd-text-hero);
   --text-hero--line-height: var(--zd-text-hero-lh);
+  --text-hero--font-weight: var(--zd-font-weight-bold);
+  --text-hero--letter-spacing: var(--zd-text-hero-ls);
   --text-lead: var(--zd-text-lead);
   --text-lead--line-height: var(--zd-text-lead-lh);
 

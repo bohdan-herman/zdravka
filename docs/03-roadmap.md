@@ -68,15 +68,21 @@ a Worker serving a static page and `/api/v1/health` from a Cloudflare preview
 URL, and an Expo dev build that opens an encrypted DB — with the three riskiest
 technical assumptions proven or replaced.
 
-- [ ] M0.1 pnpm workspace (`apps/mobile`, `apps/web`, `apps/api`, `packages/contracts`, `packages/domain`, `packages/tokens`), TypeScript strict + `noUncheckedIndexedAccess`, ESLint (bans `$queryRawUnsafe`/`$executeRawUnsafe`, `dangerouslySetInnerHTML`), Prettier, Vitest; versions verified and pinned (Expo SDK 58, Next.js 16.5.x patched, Prisma `^7`, Hono, Better Auth 1.7.x, zod 4, wrangler ≥ 4.148)
-- [ ] M0.2 GitHub Actions: install with cache, typecheck, lint, unit tests, gitleaks, `npm audit --audit-level=high`; CodeQL workflow; Dependabot
-- [ ] M0.3 Docker Compose Postgres 18; `prisma7.config.ts`; first migration = `prisma/schema.prisma` + `db/rls.sql` §1–2 (schemas, roles, grants, constraints, counters); `prisma migrate diff` check in CI
-- [ ] M0.4 Worker skeleton: Hono router, `/api/v1/health`, error envelope, request id, structured logger (no PII), security-header middleware; `apps/web` static export with a placeholder landing; `_headers` generation with CSP script hashes
+- [x] M0.1 pnpm workspace (`apps/mobile`, `apps/web`, `apps/api`, `packages/contracts`, `packages/domain`, `packages/tokens`), TypeScript strict + `noUncheckedIndexedAccess`, ESLint (bans `$queryRawUnsafe`/`$executeRawUnsafe`, `dangerouslySetInnerHTML`), Prettier, Vitest; versions verified and pinned (Expo SDK 58, Next.js 16.5.x patched, Prisma `^7`, Hono, Better Auth 1.7.x, zod 4, wrangler ≥ 4.148)
+  — *done 2026-12-08:* Next.js 16.5.1, React 19.3.1 (web) / 19.3.0 (Expo), Expo SDK 58.1.1, Prisma 7.10.1, Better Auth 1.7.30, zod 4.6.7, wrangler 4.171.1, TypeScript 6.0.3 (typescript-eslint does not support 7 yet), ESLint 10.16.0, Vitest 5.1.2; Hono 4.13.23 because 5.0.0 was under pnpm's 24-hour release-age guard
+- [x] M0.2 GitHub Actions: install with cache, typecheck, lint, unit tests, gitleaks, `npm audit --audit-level=high`; CodeQL workflow; Dependabot
+  — *done:* every job's steps green locally (actionlint, gitleaks, `pnpm audit`, fresh clone); the first GitHub run follows the push. Extra step: bundle secret scan with canaries (`pnpm check:bundle-secrets`)
+- [x] M0.3 Docker Compose Postgres 18; `prisma7.config.ts`; first migration = `prisma/schema.prisma` + `db/rls.sql` §1–2 (schemas, roles, grants, constraints, counters); `prisma migrate diff` check in CI
+- [x] M0.4 Worker skeleton: Hono router, `/api/v1/health`, error envelope, request id, structured logger (no PII), security-header middleware; `apps/web` static export with a placeholder landing; `_headers` generation with CSP script hashes
 - [ ] M0.5 **Spike A — data path:** Prisma 7 (`prisma-client`, `runtime = "workerd"`, `adapter-pg`) over Hyperdrive (caching off) from the deployed preview; interactive transaction with `set_config('app.user_id', …, true)`; prove a second request on a reused connection sees no actor; record CPU ms of a 50-row insert in Workers Logs
+  — *local part done* (ADR-0004 § M0 outcome; spike route `POST /api/v1/spike/data-path`); deployed measurement waits for M0.8, then the route is removed
 - [ ] M0.6 **Spike B — device store:** Expo SDK 58 app with expo-router; Android dev build via EAS and the same JS in Expo Go on the iPhone; `expo-sqlite` with `useSQLCipher` (Android), key from SecureStore; runtime mode detection (`PRAGMA cipher_version` + Expo Go check): encrypted mode required in builds, unencrypted demo-only mode in Expo Go; Drizzle migration runs in both; `allowBackup: false`; CI check that every native dependency is an Expo SDK module included in Expo Go
+  — *code, tests and CI check done* (ADR-0012 § M0 outcome); pending: EAS Android dev build and the check on the iPhone in Expo Go
 - [ ] M0.7 **Spike C — auth:** Better Auth anonymous + bearer in the Worker with the Prisma adapter; sign in from the Android dev build and from Expo Go; token in SecureStore
+  — *Worker side done and tested; app code done* (ADR-0006 § M0 outcome); pending: sign-in on both phones
 - [ ] M0.8 Deploy to `zdravka-preview` (manual `wrangler deploy --env preview` with the author's yes); Neon `preview` branch migrated
-- [ ] M0.9 `packages/tokens`: placeholder `tokens.css` + generator to `dist/native.ts` (values come from the design-director)
+- [x] M0.9 `packages/tokens`: placeholder `tokens.css` + generator to `dist/native.ts` (values come from the design-director)
+  — *done:* real tokens from the design-director; the generator runs in `prepare`, CI runs it with `--check`
 
 **Acceptance:** `pnpm test` and CI are green; the preview URL serves the
 landing placeholder and `/api/v1/health`; the Android dev build opens an encrypted DB and Expo Go on the

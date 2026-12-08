@@ -87,6 +87,27 @@ Facts (checked 2026-12-08):
   that window small.
 - Out of scope: rooted / jailbroken devices.
 
+
+## M0 outcome — spike B (2026-12-08)
+
+**Code: done; devices: pending.** `isRunningInExpoGo()` from `expo` exists in
+SDK 58 (confirmed in the package); `Constants.executionEnvironment` cannot
+tell Expo Go from a dev build, so it is not used.
+`apps/mobile/src/local-db/open-database.ts` opens the database, reads `PRAGMA
+cipher_version` and decides the mode with `decideStorageMode`:
+SQLCipher → key from SecureStore (`WHEN_UNLOCKED_THIS_DEVICE_ONLY`, no
+biometric binding) applied with `PRAGMA key = "x'…'"` before the first read
+and verified by reading `sqlite_master`; no SQLCipher in Expo Go → demo mode
+with the *Nešifrovaný demo režim* banner; no SQLCipher in a build → the app
+refuses to store anything. Drizzle migrations run in both modes. Unit and
+component tests cover all three paths. `expo export` bundles both platforms
+(Hermes 3.5 MB Android, 3.6 MB iOS), and Metro serves the project to Expo Go
+(runtime `exposdk:58.0.0`).
+
+Still to see on real hardware (roadmap M0.6): the Android dev build reports
+SQLCipher and opens the encrypted database; Expo Go on the iPhone shows the
+demo banner without crashing.
+
 ## Links
 
 - [Apple Data Protection capability (available to free accounts)](https://developer.apple.com/help/account/reference/supported-capabilities-ios)

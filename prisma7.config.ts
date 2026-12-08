@@ -1,0 +1,23 @@
+/**
+ * Prisma 7 CLI configuration (ADR-0004, ADR-0005).
+ *
+ * The datasource is the OWNER connection, used only by Prisma Migrate from a
+ * developer machine or CI — never at runtime (the Worker connects as
+ * `zdravka_app` through Hyperdrive). Prisma 7 does not load `.env` by itself.
+ * The URL may be empty for `prisma generate`, which needs no database.
+ */
+import { existsSync } from 'node:fs';
+import { defineConfig } from 'prisma/config';
+
+if (existsSync('.env')) process.loadEnvFile('.env');
+
+export default defineConfig({
+  schema: 'prisma/schema.prisma',
+  migrations: {
+    path: 'prisma/migrations',
+  },
+  datasource: {
+    url: process.env.DATABASE_URL ?? '',
+    shadowDatabaseUrl: process.env.SHADOW_DATABASE_URL ?? '',
+  },
+});

@@ -113,6 +113,35 @@ If Better Auth does not run within limits on Workers: own opaque-token
 sessions (random 256-bit token, SHA-256 in `auth.sessions`, same API shape),
 about one engineer-day.
 
+
+## M0 outcome — spike C (2026-12-08)
+
+**Worker side: works** (better-auth 1.7.30, Prisma adapter, Prisma 7.10.1).
+Anonymous sign-in returns the session in `set-auth-token`; `get-session`
+resolves it from `Authorization: Bearer …`; sign-out deletes the session row.
+Integration tests run in workerd against Postgres 18.
+
+Decisions and facts from the spike:
+
+- `generateId: "uuid"` makes Better Auth omit ids on insert, so every `auth`
+  table id has a database default (`gen_random_uuid()`).
+- Better Auth 1.7 validates the Prisma schema at runtime; the `auth` models
+  match the core tables, the anonymous plugin's `isAnonymous` and the
+  database rate-limit table.
+- **T-11 verified:** session tokens are stored raw in `auth.sessions`, and
+  the bearer plugin by default also accepts the raw token. The Worker now uses
+  `bearer({ requireSignature: true })`: only the HMAC-signed value works, so a
+  copy of the table cannot be replayed without `BETTER_AUTH_SECRET`.
+- `advanced.ipAddress.disableIpTracking: true` keeps IP addresses out of the
+  database (Better Auth writes an empty string) but also disables Better
+  Auth's own limiter. Sign-in is limited by the `RL_AUTH` binding instead
+  (5 per minute per IP, tested); `rateLimit.enabled` is false.
+- The app does not need `@better-auth/expo`: it stores the signed token with
+  its own SecureStore wrapper.
+
+**Devices: pending** — sign-in from the Android dev build (EAS) and from Expo
+Go on the iPhone (roadmap M0.7).
+
 ## Links
 
 - [Better Auth Expo integration](https://www.better-auth.com/docs/integrations/expo)

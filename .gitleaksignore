@@ -1,0 +1,3 @@
+# Synthetic PEM header in a unit test of the bundle secret scan (no key material);
+# the test now assembles it at runtime, this entry covers the commit that added it.
+829c41de4aac0e5efa5511abd88c98eebf1c4814:scripts/bundle-secrets.test.ts:private-key:34

@@ -119,6 +119,14 @@ in React Native every weight is its own family name (`--zd-font-native-*`),
 so components pick `fontFamily` instead of `fontWeight` (on Android a
 `fontWeight` on a custom family falls back to synthetic bold).
 
+**Loading (decided in the M0 review, 2026-12-08).** M0 ships only diagnostic
+screens and a placeholder page, so they use the system font. The family is
+loaded **before the first real screen (M1)**: in the app, `useFonts` in the root
+layout keeps the splash screen up until the fonts load *or fail* — on failure
+the app continues in the system font, it never blocks on a font; on the web,
+`next/font/google` with `adjustFontFallback` (no layout shift on swap). From
+then on, `fontWeight` disappears from app styles: weight = `fontFamily`.
+
 **Scale:** anchored at body 17 (HIG body [S5]); ratio **1.2** above body
 (17 → 20 → 24 → 28 → 34), **1.125** below (17 → 15 → 13). Fixed sizes in the
 app; the OS text-size setting scales them (Dynamic Type / Android font scale)
@@ -285,19 +293,40 @@ The app never reads CSS. `node packages/tokens/scripts/build-native.ts` parses
 ```ts
 import { theme, colorsFor } from '@zdravka/tokens/native';
 const c = colorsFor(scheme, moreContrast); // light | dark × normal | more
-<Text style={{ fontFamily: theme.fontFamily.semibold, ...theme.type.body,
-  color: c.textPrimary, fontVariant: ['tabular-nums'] }} />
+// A type role = style values + the role's text-size cap. The cap is a Text
+// *prop*, not a style, so pull it out — never spread a role into `style`.
+const { maxFontSizeMultiplier, ...body } = theme.type.body;
+<Text maxFontSizeMultiplier={maxFontSizeMultiplier}
+  style={{ ...body, fontFamily: theme.fontFamily.semibold,
+    color: c.textPrimary, fontVariant: ['tabular-nums'] }} />
 withSpring(0, theme.spring.snap);
 withTiming(1, { duration: theme.duration.slow, easing: Easing.bezier(...theme.easing.out) });
 ```
 
+In the app this split lives in one place, `apps/mobile/src/ui/AppText.tsx`
+(`variant` = type role, `tone` = text colour role); screens render text through
+it rather than through raw `Text`.
+
 Contents: `colors.{light,dark,lightMoreContrast,darkMoreContrast}` (hex/rgba
 per role), `palette`, `fontFamily`, `type` (fontSize, lineHeight, letterSpacing
-in px, `maxFontSizeMultiplier`), `space`, `screenMargin`, `size`, `radius`,
-`borderWidth`, `shadow.{light,dark}` (RN `boxShadow` strings), `duration`,
-`easing` (bezier tuples), `spring`, `swipe`. `--check` exits 1 if the output
-is stale (for CI). `dist/` is git-ignored, so the workspace must run the
-generator in `prepare`/`prebuild` (see the report to the engineer).
+in px, plus the `maxFontSizeMultiplier` prop value), `space`, `screenMargin`,
+`size`, `radius`, `borderWidth`, `shadow.{light,dark}` (RN `boxShadow` strings),
+`duration`, `easing` (bezier tuples), `spring`, `swipe`. Row dividers use
+`StyleSheet.hairlineWidth` (`--zd-border-hairline` is 1 px only on the web).
+`--check` exits 1 if the output is stale (for CI). `dist/` is git-ignored, so
+the workspace runs the generator in `prepare`.
+
+**Navigation theme.** The root layout wraps the navigator in React
+Navigation's `ThemeProvider` with a theme built from the same roles, so native
+headers, screen backgrounds and transitions never fall back to React
+Navigation's light default (white header and light status-bar icons in dark
+mode): `primary` = `accentText`, `background` = `bgCanvas`, `card` =
+`bgCanvas`, `text` = `textPrimary`, `border` = `borderSubtle`, `notification` =
+`dangerSolid`, `dark` from the scheme. On iOS 26 the header is the system's
+Liquid Glass bar and the content runs under it, so every `ScrollView` /
+`FlashList` under a header sets `contentInsetAdjustmentBehavior="automatic"`;
+on Android (edge-to-edge) scroll content adds the safe-area bottom inset to its
+bottom padding.
 
 Scheme: follows the OS (`useColorScheme`) with a per-device override in
 *Nastavení → Vzhled* (*Podle systému · Světlý · Tmavý*). More contrast follows
@@ -319,11 +348,28 @@ Scheme: follows the OS (`useColorScheme`) with a per-device override in
 border-border-strong bg-accent text-fg-on-accent ring-focus text-danger-fg
 bg-warning-subtle …`, text sizes `text-caption … text-display text-hero`,
 radii `rounded-sm|md|lg|full`, shadows `shadow-1|2|3`, easings `ease-out|in|
-in-out|emphasized`, spacing on the 4 px unit (`p-4` = 16 px).
+in-out|emphasized`, spacing on the 4 px unit (`p-4` = 16 px). Title sizes
+(`text-title-3 … text-display`, `text-hero`) carry weight 700 themselves (§ 2);
+a `font-*` utility overrides it.
 
 Allowed arbitrary values (documented exceptions only): `max-w-[68ch]` → use
 `max-w-(--zd-measure)`; safe-area padding `pb-[env(safe-area-inset-bottom)]`;
 the signature pad's `touch-action: none`. Everything else uses tokens.
 
-The theme attribute is set before first paint by a tiny inline script (hashed
-in the CSP, ADR-0002): stored choice, else `prefers-color-scheme`.
+**Base layer** (`globals.css`, engineer): the focus ring from § 6 on every
+focusable element — `:focus-visible { outline: var(--zd-focus-width) solid
+var(--zd-focus-ring); outline-offset: var(--zd-focus-offset); }` — so no page
+shows the browser's default ring.
+
+**Theme before first paint** (revised in the M0 review, 2026-12-08). The web
+pages follow the system only — no toggle, no stored choice (04 § B). A
+render-blocking, same-origin `<script src="/theme.js">` in `<head>` sets
+`data-theme` from `prefers-color-scheme` and `data-contrast="more"` from
+`prefers-contrast`, and follows both media queries live. It replaces the
+inline hashed script first planned here: the CSP then needs no exception for
+our own code (ADR-0002), and the M0 review measured the attribute already set
+on the first frame at 375 and 1440 px in both schemes. Its cost is one request
+on the critical path, so `/theme.js` must be cacheable (`Cache-Control: public,
+max-age=86400` in `_headers`; a stale copy is harmless) — otherwise every
+repeat visit waits for a revalidation round trip before the first paint.
+Without JavaScript the light theme applies.
