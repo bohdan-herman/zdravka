@@ -81,16 +81,17 @@ D denial of service · E elevation of privilege.
 
 | ID | STRIDE | Threat | Mitigation | Task |
 |---|---|---|---|---|
-| T-01 | I | Lost or stolen phone exposes the local DB | SQLCipher with a random 256-bit key in Keychain/Keystore `WHEN_UNLOCKED_THIS_DEVICE_ONLY`; startup asserts `PRAGMA cipher_version`; refuse to run without a device passcode | M0.6, M1.5 |
-| T-02 | I | Unlocked phone picked up by someone else | Biometric/passcode gate on start and after 5 min in background | M1.5 |
+| T-01 | I | Lost or stolen phone exposes the local DB | SQLCipher with a random 256-bit key in Keychain/Keystore `WHEN_UNLOCKED_THIS_DEVICE_ONLY`; startup asserts `PRAGMA cipher_version`; refuse to run without a device passcode. Android builds only: iOS in Expo Go cannot use SQLCipher → T-45 | M0.6, M1.5 |
+| T-02 | I | Unlocked phone picked up by someone else | Biometric/passcode gate on start and after 5 min in background (Face ID is unavailable in Expo Go: there the lock relies on the passcode fallback or is skipped with a visible banner, T-45) | M1.5 |
 | T-03 | I | App-switcher snapshot, screenshots, screen recording show health data | Blur cover on background; `FLAG_SECURE` on document screens (Android) | M1.5, M6.2 |
 | T-04 | I | Lock-screen notifications reveal names or conditions | Notification text has counts and times only; test asserts no names in payloads | M3.3, M5.6 |
-| T-05 | I | Backups copy the DB to cloud storage | Android `allowBackup: false`; iOS backup holds ciphertext only (key is device-only) | M0.6, M7.3 |
+| T-05 | I | Backups copy the DB to cloud storage | Android `allowBackup: false`; in iOS builds a backup holds ciphertext only (key is device-only); in Expo Go the demo DB is plaintext and may be backed up (demo-only, T-45) | M0.6, M7.3 |
 | T-06 | I | Documents written as plain files in the app sandbox or cache | Documents stored as BLOBs inside SQLCipher; camera temp files deleted after compression | M6.2 |
 | T-07 | S/E | Another Android app intercepts an invite via a custom URL scheme | Invites are scanned in-app (camera), never opened through a URL scheme | M1.3 |
 | T-08 | I | Data lingers on devices after the camp | Wipe 14 days after `ends_on` when the outbox is empty; on 403/410; on sign-out / account deletion (DB + key destroyed) | M6.5, M1.5 |
 | T-09 | T | User edits the local DB to forge records | Server re-validates every mutation (zod, policies, composite FKs, append-only triggers); `received_at` is server time; `recorded_by` comes from the session, not the payload | M2.3 |
-| T-10 | D (safety) | Reminders do not fire (no exact-alarm permission, iOS 64 limit, app not opened) | Rolling 48-request budget; permission flow with visible warning; safety-net "open the app" notification; 48 h soak test | M3.3, M8.5 |
+| T-10 | D (safety) | Reminders do not fire (no exact-alarm permission, iOS 64 limit, app not opened) | Rolling 48-request budget; permission flow with visible warning; safety-net "open the app" notification; background extension in the Android build, extension on app open on iOS (Expo Go); 48 h soak test | M3.3, M3.5, M8.5 |
+| T-45 | I | iOS runs in Expo Go without encryption at rest; someone uses it with real data | Runtime mode detection; persistent *Nešifrovaný demo režim* banner; only demo camps can be created or joined in unencrypted mode; README and privacy policy say iOS is demo-only until an iOS build exists | M0.6, M1.5 |
 
 ### TB2 — app ↔ API
 
@@ -206,4 +207,5 @@ budget, AI Gateway limits).
 | Anonymous accounts cannot be recovered | MVP trade-off ([ADR-0006](../adr/0006-auth-better-auth-device-accounts.md)); a second medic re-invites |
 | Android exact alarms may be refused by the user | Made visible in the UI; cannot be forced |
 | No remote push on iOS | No paid Apple account ([ADR-0009](../adr/0009-notifications-local-and-push.md)) |
+| iOS (Expo Go) keeps the demo database unencrypted, without Face ID | Author's decision: no Xcode, no paid Apple account; fictional data and demo camps only; Android builds are fully protected ([ADR-0012](../adr/0012-on-device-data-protection.md)) |
 | Rooted devices | Out of scope |

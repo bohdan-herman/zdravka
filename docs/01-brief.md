@@ -123,7 +123,9 @@ IDs are referenced by the roadmap and the tests. "Offline" means airplane mode.
   every device with reminders enabled ("07:30 · Ranní léky: 3 děti"), offline,
   with the app closed. Tapping it opens *Today* at that round. The notification
   text contains no child names or health details.
-  The 48-hour reminder window is extended in the background when the OS allows.
+  The 48-hour reminder window is extended in the background on Android (APK)
+  and whenever the app opens or comes to the foreground (both platforms; the
+  only way on iOS, where the app runs in Expo Go).
 - **US-06 Record a dose by swipe.** Swipe right = *given*, left = *refused*,
   long swipe left = *not here*. A haptic tick marks the threshold; the round's
   progress ring fills. An *Undo* toast is shown for 5 s; after that a mistake
@@ -193,7 +195,10 @@ IDs are referenced by the roadmap and the tests. "Offline" means airplane mode.
 
 - **US-20 App lock.** The app asks for Face ID / fingerprint / device passcode
   on start and after 5 min in the background; the app switcher shows a blurred
-  cover. The local database is encrypted (SQLCipher).
+  cover. In the Android build the local database is encrypted (SQLCipher) and
+  the app refuses to start without it. In Expo Go on iOS encryption and Face ID
+  are unavailable: the app detects this at runtime, shows a persistent
+  *Nešifrovaný demo režim* banner and allows only demo camps.
 - **US-21 Retention.** The server deletes a camp with all its data and files
   6 months after the camp ends; devices wipe a camp 14 days after it ends if
   nothing is waiting to sync.
@@ -206,14 +211,17 @@ IDs are referenced by the roadmap and the tests. "Offline" means airplane mode.
 - **US-23 Demo camp in the app.** *Vyzkoušet demo* creates a private copy of the
   fictional camp "Bobří řeka 2026" (46 children, five days of history, today's
   rounds) in under 5 s. The reviewer can create a parent link and open it on a
-  laptop to watch the submission arrive in the inbox.
+  laptop to watch the submission arrive in the inbox. On iOS the demo runs in
+  Expo Go on the author's iPhone only: Expo Go cannot open a project owned by
+  another account, so iPhone reviewers get the video and the web pages.
 - **US-24 Parent form on the web, no install.** The landing page lets a visitor
   open the parent form for a fictional child (Turnstile check, rate-limited,
   demo camp expires after 24 h).
 
 ## 5. MVP scope
 
-**In:** US-01 … US-24, Czech UI, the Android APK and iOS simulator build, the
+**In:** US-01 … US-24, Czech UI, the Android APK, the app running in Expo Go
+on iOS, the
 landing page with video, the parent web form and report, the privacy policy,
 store-ready build configuration (see [ADR-0010](adr/0010-build-and-release-store-ready.md)).
 
@@ -233,6 +241,11 @@ overruns, the fallback in [ADR-0008](adr/0008-offline-sync-protocol.md#fallback)
   pipeline is store-ready; *Ship to TestFlight* is an optional last milestone.
 - **No remote push on iOS** (impossible without the paid Apple programme). iOS
   uses local notifications only; Android gets remote push.
+- **No iOS build.** Without Xcode and a paid Apple account there is no
+  simulator or device build; iOS runs only in Expo Go on the author's iPhone
+  (author's decision, 2026-12-08: *«Только Expo Go»*). In Expo Go the local
+  database is not encrypted (demo camps only), Face ID is unavailable and
+  background tasks are not relied on. Android gets everything.
 - **No AI** in any flow ([ADR-0011](adr/0011-ai-integration.md)).
 - No organiser web, no CSV roster import, no PDF generation (the report is a
   print-friendly page), no multi-camp organisations, no phone-to-phone sync
@@ -249,7 +262,7 @@ overruns, the fallback in [ADR-0008](adr/0008-offline-sync-protocol.md#fallback)
 | Time from notification tap to a recorded dose | ≤ 3 s p50 | Stopwatch in a scripted test with 3 people |
 | Time to log a tick with a body-map pin | ≤ 10 s p50 | Same |
 | Entries lost or duplicated by sync | 0 in 1,000 randomized offline runs | Property-based sync test (fast-check, two simulated devices) |
-| Round notifications fired during a 48 h airplane-mode soak | 100 % | Android device + iOS simulator, log of fired vs scheduled |
+| Round notifications fired during a 48 h airplane-mode soak | 100 % | Android device (APK) + iPhone in Expo Go, log of fired vs scheduled |
 | Cold start to interactive *Today*, mid-range Android, release build | ≤ 2.5 s | `adb shell am start -W` TotalTime, median of 10 |
 | Parent form LCP on Lighthouse mobile (slow 4G) | ≤ 2.0 s | Lighthouse CI |
 | API p95 (warm database) | ≤ 300 ms | k6 against preview |
@@ -261,12 +274,12 @@ Filmed for the README; the same steps work for a reviewer with the APK.
 
 | Time | Action | What the viewer sees |
 |---|---|---|
-| 0:00 | Open the app, tap *Vyzkoušet demo* | Seeded camp "Bobří řeka 2026", day 6; *Today* shows the 07:30 round for 3 children; the sync pill says *Synchronizováno* |
+| 0:00 | Open the Android app (APK), tap *Vyzkoušet demo* | Seeded camp "Bobří řeka 2026", day 6; *Today* shows the 07:30 round for 3 children; the sync pill says *Synchronizováno* |
 | 0:12 | Switch on airplane mode | Pill morphs to *Offline*; nothing else changes |
 | 0:18 | A local notification fires: "07:30 · Ranní léky: 3 děti" | Tap opens the round |
 | 0:25 | Swipe two doses *given*, the third *not here* | Haptic ticks, the ring fills 2/3, a re-reminder chip "za 60 min" appears |
 | 0:40 | Open Tomáš, long-press the left knee on the body map, save a tick | Pin drops with a spring; "levé koleno" filled in; *Today* gains "Kontrola klíštěte · den 3" |
-| 0:58 | On a second phone (leader), record the inhaler for Anička | Pill shows *1 čeká na odeslání* |
+| 0:58 | On the iPhone (leader, app in Expo Go, joined by QR), record the inhaler for Anička | Pill shows *1 čeká na odeslání* |
 | 1:08 | Airplane mode off on both | Both pills spin and settle; each phone shows the other's entries within seconds |
 | 1:20 | Laptop: open the parent link for Tomáš, fill a medicine update, sign | One-handed mobile-web form with a signature pad |
 | 1:40 | Android phone buzzes: "Došlé: 1 nové" | Inbox row, unread; swipe *accept* opens the plan editor prefilled |

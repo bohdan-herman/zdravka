@@ -39,6 +39,10 @@ Items an earlier draft proposed to postpone, **kept in the MVP by the author**:
 4. Configurable re-reminder interval (30 / 60 / 120 min) — M3.4b.
 5. Departure board (*Tabule odjezdu*) as its own screen — M5.5b.
 
+Running iOS only in Expo Go (author's decision, 2026-12-08) does not change the
+estimate: runtime mode detection and the demo-only guard (+0.25 d) offset the
+dropped iOS simulator build (−0.25 d).
+
 ## Manual tasks that gate milestones
 
 Steps, links and checks for each task are kept in the author's private task
@@ -47,8 +51,8 @@ the Cloudflare part.
 
 | Needed for | Task (author) |
 |---|---|
-| M0 | Install Xcode components + iOS simulator; Expo account + `eas login`; Android phone (or Android Studio emulator) for the dev build |
-| M0 (deploy) | GitHub repository; **new** Neon project `zdravka` (Frankfurt) + `preview` branch; Hyperdrive configs; R2 enabled; `workers.dev` subdomain |
+| M0 | Expo account + `eas login`; **Expo Go from the App Store on the author's iPhone**, signed in to the same Expo account; Android phone (or Android Studio emulator) for the dev build |
+| M0 (deploy) | GitHub repository; Neon branch `preview` (project `zdravka` exists: Postgres 18, Frankfurt, default branch `production`); Hyperdrive configs; R2 enabled; `workers.dev` subdomain |
 | M1 | `zdravka_app` login + password in Neon; Worker secrets (`BETTER_AUTH_SECRET`, `LOG_HASH_SALT`) |
 | M5 | Firebase project + Android app + FCM V1 key uploaded to EAS; `EXPO_ACCESS_TOKEN` secret |
 | M7 | **Turnstile widget (required for M7.2b, the web-only demo form)**; keystore backup from EAS |
@@ -66,24 +70,25 @@ technical assumptions proven or replaced.
 
 - [ ] M0.1 pnpm workspace (`apps/mobile`, `apps/web`, `apps/api`, `packages/contracts`, `packages/domain`, `packages/tokens`), TypeScript strict + `noUncheckedIndexedAccess`, ESLint (bans `$queryRawUnsafe`/`$executeRawUnsafe`, `dangerouslySetInnerHTML`), Prettier, Vitest; versions verified and pinned (Expo SDK 58, Next.js 16.5.x patched, Prisma `^7`, Hono, Better Auth 1.7.x, zod 4, wrangler ≥ 4.148)
 - [ ] M0.2 GitHub Actions: install with cache, typecheck, lint, unit tests, gitleaks, `npm audit --audit-level=high`; CodeQL workflow; Dependabot
-- [ ] M0.3 Docker Compose Postgres 17; `prisma7.config.ts`; first migration = `prisma/schema.prisma` + `db/rls.sql` §1–2 (schemas, roles, grants, constraints, counters); `prisma migrate diff` check in CI
+- [ ] M0.3 Docker Compose Postgres 18; `prisma7.config.ts`; first migration = `prisma/schema.prisma` + `db/rls.sql` §1–2 (schemas, roles, grants, constraints, counters); `prisma migrate diff` check in CI
 - [ ] M0.4 Worker skeleton: Hono router, `/api/v1/health`, error envelope, request id, structured logger (no PII), security-header middleware; `apps/web` static export with a placeholder landing; `_headers` generation with CSP script hashes
 - [ ] M0.5 **Spike A — data path:** Prisma 7 (`prisma-client`, `runtime = "workerd"`, `adapter-pg`) over Hyperdrive (caching off) from the deployed preview; interactive transaction with `set_config('app.user_id', …, true)`; prove a second request on a reused connection sees no actor; record CPU ms of a 50-row insert in Workers Logs
-- [ ] M0.6 **Spike B — device store:** Expo SDK 58 app with expo-router; dev build (Android via EAS, iOS simulator locally); `expo-sqlite` with `useSQLCipher`, key from SecureStore, `PRAGMA cipher_version` asserted; Drizzle migration runs; `allowBackup: false`
-- [ ] M0.7 **Spike C — auth:** Better Auth anonymous + bearer in the Worker with the Prisma adapter; sign in from the SDK 58 dev build; token in SecureStore
+- [ ] M0.6 **Spike B — device store:** Expo SDK 58 app with expo-router; Android dev build via EAS and the same JS in Expo Go on the iPhone; `expo-sqlite` with `useSQLCipher` (Android), key from SecureStore; runtime mode detection (`PRAGMA cipher_version` + Expo Go check): encrypted mode required in builds, unencrypted demo-only mode in Expo Go; Drizzle migration runs in both; `allowBackup: false`; CI check that every native dependency is an Expo SDK module included in Expo Go
+- [ ] M0.7 **Spike C — auth:** Better Auth anonymous + bearer in the Worker with the Prisma adapter; sign in from the Android dev build and from Expo Go; token in SecureStore
 - [ ] M0.8 Deploy to `zdravka-preview` (manual `wrangler deploy --env preview` with the author's yes); Neon `preview` branch migrated
 - [ ] M0.9 `packages/tokens`: placeholder `tokens.css` + generator to `dist/native.ts` (values come from the design-director)
 
 **Acceptance:** `pnpm test` and CI are green; the preview URL serves the
-landing placeholder and `/api/v1/health`; the dev build opens an encrypted DB;
+landing placeholder and `/api/v1/health`; the Android dev build opens an encrypted DB and Expo Go on the
+iPhone runs in the detected unencrypted demo mode without crashing;
 the three spikes have a written outcome (works / fallback chosen) appended to
 the relevant ADRs.
 **Tests:** unit (logger redaction, header middleware), integration (RLS context
 does not leak across pooled connections), CI gitleaks.
 **Closes:** T-01 (partly), T-05, T-28, T-29, T-31, T-32, T-39, T-40, T-41.
 **Performance checks:** Worker CPU per request recorded; cold-start of the
-empty dev build recorded as a baseline. **Decision point:** Workers Free vs
-Paid, reported to the author.
+empty dev build recorded as a baseline. The account is on Workers Paid;
+the measured CPU sets the budget in the architecture NFRs.
 
 ## M1 — Accounts, camps, invites, RLS baseline
 
@@ -94,11 +99,12 @@ every table is protected in the app layer and in Postgres.
 - [ ] M1.2 `withRequestContext` + `server/auth/policies.ts` (deny by default) + all RLS policies and helper functions from `db/rls.sql` §3–8 as migrations; Prisma global `omit` for token hashes
 - [ ] M1.3 Camps (`app.create_camp`), invites (create, QR display, in-app scan, `app.redeem_invite`), members (list, role change, revoke → 403 path)
 - [ ] M1.4 **Tenant-isolation suite (mandatory):** for every endpoint and every table, A cannot list/read/write B's data — through the API and directly in Postgres as `zdravka_app` with each actor setting; leader vs medic; no-actor transactions see nothing
-- [ ] M1.5 App security shell: biometric gate (start + 5 min background), blurred privacy cover, passcode-required check, sign-out and *Delete account* (destroys DB + key), last-medic guard
+- [ ] M1.5 App security shell: biometric gate (start + 5 min background), blurred privacy cover, passcode-required check, sign-out and *Delete account* (destroys DB + key), last-medic guard; in Expo Go: check Face ID / passcode behaviour on the iPhone (skip the lock with a visible banner if unavailable) and enforce the demo-only guard of the unencrypted mode
 - [ ] M1.6 Rate-limit bindings on sign-in, invite redeem and all API routes
 
-**Acceptance:** US-01, US-02, US-20 (gate part), US-22 pass on Android and the
-iOS simulator; isolation suite green.
+**Acceptance:** US-01, US-02, US-20 (gate part), US-22 pass on Android (APK)
+and on the iPhone in Expo Go (lock as far as Expo Go allows); isolation suite
+green.
 **Tests:** integration (policies, RLS, functions), component (invite QR, gate),
 Maestro flow "create camp → invite → join" on Android.
 **Closes:** T-02, T-03 (cover), T-07, T-11, T-12, T-13, T-18 (auth part), T-19.
@@ -135,9 +141,9 @@ even in airplane mode.
 - [ ] M3.3 Local notification scheduler: rolling 48 h, deterministic ids, ≤ 48 rounds, safety-net notification, per-device reminder setting, `POST_NOTIFICATIONS` and `SCHEDULE_EXACT_ALARM` flows with a visible inexact warning, Android channel "Léky"; payload privacy test
 - [ ] M3.4 *Not here* → re-reminder (default 60 min); double-dose card + `dose_review` entry
 - [ ] M3.4b Re-reminder interval setting (30 / 60 / 120 min, per device); changing it reschedules pending re-reminders
-- [ ] M3.5 `expo-background-task`: extend the 48 h window and run one sync when the OS grants time (Android WorkManager ≥ 15 min; iOS BGTaskScheduler at the system's discretion, not available in the simulator)
+- [ ] M3.5 `expo-background-task` in the Android build: extend the 48 h window and run one sync when the OS grants time (WorkManager, ≥ 15 min). On iOS (Expo Go) the window is extended on app open and foreground only
 
-**Acceptance:** US-05 … US-08 on Android and the iOS simulator with airplane
+**Acceptance:** US-05 … US-08 on Android (APK) and the iPhone (Expo Go) with airplane
 mode on; reminders reschedule after a synced dose from the other device; the
 re-reminder interval setting takes effect on pending re-reminders; on Android
 the background task extends the window without opening the app.
@@ -214,11 +220,11 @@ scheduled-handler test with `--test-scheduled`.
 stores.
 
 - [ ] M7.1 Demo template generator in `packages/domain` (seeded, relative dates, 46 fictional children, five days of history) + `app.provision_demo_camp` + *Vyzkoušet demo* + daily cap + `RL_DEMO`
-- [ ] M7.2 Landing page `/`: video, APK download with SHA-256, iOS simulator instructions, privacy policy link
+- [ ] M7.2 Landing page `/`: video, APK download with SHA-256, iPhone demo video (Expo Go), privacy policy link
 - [ ] M7.2b Web-only demo: *Vyzkoušet formulář rodiče* → Turnstile (server-side `siteverify`) → `POST /api/v1/public/demo-parent-link` → a demo camp that expires after 24 h; `RL_DEMO` + daily cap
-- [ ] M7.3 EAS profiles `development`, `preview`, `apk`, `simulator`, `production` (store-ready, not built); app icon, splash, `targetSdkVersion` 36, version policy; keystore backup instructions
+- [ ] M7.3 EAS profiles `development` (Android), `preview`, `apk`, `production` (store-ready for both platforms, not built); app icon, splash, `targetSdkVersion` 36, version policy; keystore backup instructions
 - [ ] M7.4 `docs/store/`: privacy policy (also `/privacy`), App Store privacy label answers, Play Data safety + Health apps declaration answers, review notes, listing texts, screenshot list; `ios.privacyManifests` audit
-- [ ] M7.5 Build `apk` and `simulator`, attach both to a GitHub Release (with the author's yes)
+- [ ] M7.5 Build `apk` and attach it to a GitHub Release (with the author's yes); record the iPhone demo in Expo Go with the built-in screen recorder
 
 **Acceptance:** US-23 and US-24; a fresh Android phone installs the APK from
 the README and reaches the demo in under a minute; a browser reaches the demo
@@ -236,10 +242,10 @@ five minutes.
 
 - [ ] M8.1 Security pass: every threat-model item verified, `docs/security/checklist.md` (ASVS 5.0 L2) complete, dependency audit, secrets scan of history
 - [ ] M8.2 k6 load test on preview (with the author's OK): 50 virtual devices + departure spike, 20 req/s for 10 min, p95 ≤ 300 ms, errors < 0.5 %; results in `docs/perf/load-test.md`; Neon CU-hours checked after
-- [ ] M8.3 Accessibility: axe on all web pages, Lighthouse CI budgets, manual VoiceOver (simulator) and TalkBack pass on hero screens, dynamic type at 200 %, reduced motion
-- [ ] M8.4 Mobile performance: cold start (10 runs), 60 fps checks, bundle and APK size; results in `docs/perf/mobile.md`
-- [ ] M8.5 48 h airplane-mode reminder soak on Android + iOS simulator (scheduled vs fired log)
-- [ ] M8.6 README: hero GIF, 90 s video, APK + simulator links, problem and solution, architecture diagram, key ADRs, security and performance sections with measured numbers, local setup in ≤ 5 commands, tests, "How this was built" (agent pipeline and human gates), "How this maps to AWS", what's next
+- [ ] M8.3 Accessibility: axe on all web pages, Lighthouse CI budgets, manual VoiceOver (iPhone, Expo Go) and TalkBack pass on hero screens, dynamic type at 200 %, reduced motion
+- [ ] M8.4 Mobile performance: cold start (10 runs), 60 fps checks, bundle and APK size, on the Android release build only (Expo Go numbers are not representative); results in `docs/perf/mobile.md`
+- [ ] M8.5 48 h airplane-mode reminder soak on Android (APK) + iPhone (Expo Go) (scheduled vs fired log)
+- [ ] M8.6 README: hero GIF, 90 s video, APK link, iPhone video, problem and solution, architecture diagram, key ADRs, security and performance sections with measured numbers, local setup in ≤ 5 commands, tests, "How this was built" (agent pipeline and human gates), "How this maps to AWS", what's next
 
 **Acceptance:** all NFR targets met or honestly reported; no open high findings;
 README complete.
@@ -251,11 +257,13 @@ Runs only if the author buys the Apple Developer Program. App Store Connect
 record, `eas build -p ios --profile production`, `eas submit`, internal testers,
 APNs key via EAS (iOS remote push starts working), then external testing with a
 public link after the first beta review. Re-check guideline 5.1.1(ix)
-(healthcare apps from individuals) before external testing.
+(healthcare apps from individuals) before external testing. EAS Build and
+Submit run in the cloud, so Xcode is not needed — only the paid account. An iOS
+build also brings SQLCipher, Face ID and background tasks to iOS.
 
 ## Later (not scheduled)
 
-English UI · CSV roster import and an organiser web view · e-mail OTP account
+iOS development / release build (needs the paid Apple account) · English UI · CSV roster import and an organiser web view · e-mail OTP account
 linking and recovery · realtime via a
 Durable Object per camp · Sentry with PII scrubbing · iOS remote push (M9) ·
 document-scanner edge detection · Claude vision certificate pre-fill

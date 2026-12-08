@@ -25,6 +25,8 @@ Facts (checked 2026-12-08):
   ([LocalAuthentication](https://docs.expo.dev/versions/latest/sdk/local-authentication/)).
 - Guideline 5.1.3: personal health information must not be stored in iCloud
   ([guidelines](https://developer.apple.com/app-store/review/guidelines/)).
+- iOS runs only in Expo Go ([ADR-0001](0001-mobile-framework-expo.md)), where
+  SQLCipher and Face ID are not available.
 
 ## Decision
 
@@ -32,14 +34,26 @@ Facts (checked 2026-12-08):
    key, stores it in SecureStore with `WHEN_UNLOCKED_THIS_DEVICE_ONLY`
    (no iCloud Keychain sync, not restorable to another device), opens the DB
    with SQLCipher and asserts `PRAGMA cipher_version` before any query; if the
-   assertion fails, the app refuses to start (no silent plaintext DB).
+   assertion fails in a build, the app refuses to start (no silent plaintext
+   DB). Applies to Android builds.
+1a. **Runtime mode detection, no crash.** At start-up the app checks
+   `PRAGMA cipher_version` and whether it runs in Expo Go (`isRunningInExpoGo()`
+   from `expo` or `Constants.executionEnvironment`; confirmed in M0):
+   - encrypted → normal mode;
+   - not encrypted **and** in Expo Go (iOS) → **unencrypted demo mode**: a
+     persistent *Nešifrovaný demo režim* banner, and only demo camps can be
+     created or joined (a client-side guard against accidental real use, not a
+     security boundary);
+   - not encrypted in a build → refuse to start with an explanation.
 2. **Key not bound to biometrics** (`requireAuthentication: false`): binding it
    would make the DB — and any unsynced entries — unreadable after a
    fingerprint is added. The biometric check gates the **UI** instead.
 3. **Biometric gate.** On cold start and after 5 minutes in the background:
    `authenticateAsync` with device-passcode fallback. If the device has no
    passcode at all, the app shows a blocking explanation (no health data on an
-   unlocked phone).
+   unlocked phone). Face ID is not supported in Expo Go; M1 checks on the
+   iPhone whether the passcode fallback still works there, otherwise the lock
+   is skipped in Expo Go and the demo-mode banner says so.
 4. **Privacy cover.** When the app goes to the background, a blurred cover
    replaces the screen so the app switcher snapshot shows nothing. On Android,
    screens with documents set `FLAG_SECURE` (expo-screen-capture) to block
@@ -63,8 +77,11 @@ Facts (checked 2026-12-08):
 
 - Positive: a lost phone exposes nothing without the device passcode; a
   reviewer can see each control in the threat model and in code.
-- Negative: SQLCipher prevents Expo Go and adds a native build step (already
-  needed for other modules).
+- Negative: SQLCipher needs a native build, so iOS in Expo Go runs without
+  encryption at rest and without Face ID — accepted only for demo camps with
+  fictional data; in Expo Go the plaintext demo DB sits in Expo Go's container
+  and may end up in device backups. A real deployment needs an iOS build (the
+  optional TestFlight milestone path).
 - Negative: if the OS keystore is reset (factory reset, some Android restores),
   unsynced local data is lost. The sync banner and the 14-day wipe rule keep
   that window small.

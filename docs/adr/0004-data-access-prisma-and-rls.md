@@ -108,8 +108,8 @@ Facts (checked 2026-12-08):
 
 If interactive transactions over Hyperdrive misbehave in the M0 spike: use
 batch transactions per query (Prisma's extension pattern) for reads and keep
-one interactive transaction only for sync push. If CPU per request is too high
-on Workers Free: Workers Paid ($5/month per account, the author's decision).
+one interactive transaction only for sync push. CPU is not a constraint: the
+account is on Workers Paid (30 s default per request).
 
 ## Links
 

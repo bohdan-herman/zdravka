@@ -11,11 +11,14 @@ Without Supabase the project needs its own authentication. The constraints:
   a long-lived session and must not be locked out at camp.
 - Parents use the web pages a few times per season; accounts would be friction.
 - A portfolio reviewer must get in with zero setup.
-- **E-mail delivery is not free here.** Cloudflare Email Service sends to
-  arbitrary recipients only on Workers Paid; Resend Free needs a verified own
+- **E-mail delivery needs a sending domain.** Cloudflare Email Service sends
+  to arbitrary recipients only on Workers Paid (which the account now has) and
+  from a domain onboarded to Cloudflare, which this project does not have; Resend Free needs a verified own
   domain ([Email Service pricing](https://developers.cloudflare.com/email-service/platform/pricing/),
   [Resend](https://resend.com/docs/knowledge-base/403-error-resend-dev-domain)).
-- **Password hashing does not fit Workers Free CPU (10 ms).** Better Auth's
+- **Password hashing does not fit Workers Free CPU (10 ms)** — no longer a
+  blocker since the account moved to Workers Paid, but passwords would still
+  need reset e-mails and add a credential to leak. Better Auth's
   maintainers say Cloudflare's CPU time "isn't sufficient to hash and verify
   passwords" on Free; community measurements of native scrypt are 36–90 ms
   ([issue #969](https://github.com/better-auth/better-auth/issues/969),
@@ -28,8 +31,8 @@ Without Supabase the project needs its own authentication. The constraints:
 |---|---|
 | **Better Auth, self-hosted, anonymous plugin + bearer plugin** | Library, not a service; Prisma adapter; anonymous sign-in with later account linking; bearer tokens for non-cookie clients; session listing and revocation; rate limiting with database storage. Latest 1.7.30 ([Prisma adapter](https://www.better-auth.com/docs/adapters/prisma), [anonymous](https://www.better-auth.com/docs/plugins/anonymous), [bearer](https://www.better-auth.com/docs/plugins/bearer), [sessions](https://www.better-auth.com/docs/concepts/session-management), [rate limit](https://www.better-auth.com/docs/concepts/rate-limit), [Workers guide](https://better-auth.com/docs/guides/cloudflare)) |
 | Neon Auth (managed Better Auth) | GA, but Expo / React Native and anonymous sign-in are not listed; separate frontend + backend setups are "coming soon" ([roadmap](https://neon.com/docs/auth/roadmap)) |
-| Better Auth with e-mail + password | CPU over the Free limit; needs reset e-mails |
-| Better Auth with e-mail OTP | Needs a sending domain or Workers Paid |
+| Better Auth with e-mail + password | Fits on Workers Paid; still needs reset e-mails (a sending domain) and stores a credential |
+| Better Auth with e-mail OTP | Needs a sending domain (Cloudflare Email Service is available on Paid) |
 | Own opaque-token sessions | Small, but "rolled our own auth" is a review smell without a strong reason |
 
 ## Decision
@@ -86,7 +89,7 @@ refuses when the user is the last medic of an unclosed camp.
 ### Later (not MVP)
 
 Link an anonymous account to e-mail OTP (`onLinkAccount`) once a sending
-domain or Workers Paid exists; passkeys.
+domain exists (Workers Paid is already on the account); passkeys.
 
 ## Consequences
 

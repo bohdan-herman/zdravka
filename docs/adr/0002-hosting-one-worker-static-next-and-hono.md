@@ -15,7 +15,7 @@ The server side has two jobs:
 
 Hosting is Cloudflare (author's decision). The usual way to run Next.js
 on Workers is `@opennextjs/cloudflare`. Workers Free gives **10 ms CPU per
-request**; Paid ($5/month per account) gives 30 s by default
+request**; Paid ($5/month per account, which this account has) gives 30 s by default
 ([limits](https://developers.cloudflare.com/workers/platform/limits/)). None of
 the web pages needs server rendering: every page's data is behind a capability
 token that the page reads from the URL fragment and sends to the API from the
@@ -23,7 +23,8 @@ browser.
 
 ## Decision drivers
 
-1. Stay inside Workers Free CPU where possible.
+1. Low CPU per request (the account is on Workers Paid, but cheap requests keep
+   latency and cost down).
 2. A mainstream React stack for the web part (Next.js App Router, React,
    TypeScript, Tailwind 4) with an upgrade path to server rendering.
 3. Same origin for pages and API (no CORS, simpler CSP).

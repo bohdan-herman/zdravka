@@ -67,8 +67,13 @@ Platform facts (checked 2026-12-08):
   two hours before the window ends says "Otevři Zdravku, ať naplánuje další
   připomínky".
 - It runs on: app start, foreground, sync applied, plan changed, dose recorded,
-  and from `expo-background-task` when the OS allows (Android ≥ 15 min, iOS at
-  the system's discretion; not in the iOS simulator).
+  and — **in the Android build only** — from `expo-background-task`
+  (WorkManager, ≥ 15 min). On iOS the app runs in Expo Go
+  ([ADR-0001](0001-mobile-framework-expo.md)): the module is listed as
+  included in Expo Go, but its behaviour inside Expo Go on iOS is not
+  documented and iOS decides when tasks run (default 12 h, short intervals
+  ignored, physical device only), so iOS extends the window only on app start
+  and foreground ([background task](https://docs.expo.dev/versions/latest/sdk/background-task/)).
 - *Not here* → a one-off re-reminder after 60 min (setting: 30/60/120).
 - Tick checks (day 3, day 14) → one notification each at 09:00 camp time.
 - Reminders are a **per-device setting** (default on for medics, off for
@@ -100,7 +105,9 @@ Platform facts (checked 2026-12-08):
 Without the paid Apple Developer Program the app cannot get the Push
 Notifications capability, an APNs key, or a provisioning profile that includes
 `aps-environment`. iOS therefore receives **no remote push** in the MVP; it
-relies on foreground polling and local notifications. When the account exists
+runs in Expo Go and relies on foreground polling and local notifications (local
+notifications are available in Expo Go). Android remote push needs the APK:
+Expo Go on Android has no remote push since SDK 53. When the account exists
 (optional milestone *Ship to TestFlight*), EAS generates the APNs key and the
 same Expo Push code path starts working on iOS without server changes.
 

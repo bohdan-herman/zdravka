@@ -4,6 +4,11 @@
 -- section into Prisma migrations (`prisma migrate dev --create-only`, ADR-0005),
 -- tests every policy, then archives this file.
 --
+-- Target: Neon Postgres 18. Nothing here depends on 18-only features: it uses
+-- gen_random_uuid() (core since 13), num_nonnulls(), cardinality(), SECURITY
+-- DEFINER functions, RLS and plpgsql `#variable_conflict`, all available in
+-- every supported major version.
+--
 -- Model (ADR-0004):
 --   * The Worker connects through Hyperdrive as `zdravka_app` (LOGIN, NOBYPASSRLS,
 --     owns nothing). Migrations run as the owner (`neondb_owner`).

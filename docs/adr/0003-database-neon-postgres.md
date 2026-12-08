@@ -23,9 +23,11 @@ This ADR records the consequences for Zdravka.
 
 ## Decision
 
-- One Neon project `zdravka` in **`aws-eu-central-1` (Frankfurt)**, Postgres
-  17 (the major version is pinned at M0 and matched by the local Docker image).
-- Branches: `main` (production) and `preview`. Free allows 10 branches.
+- One Neon project `zdravka` in **`aws-eu-central-1` (Frankfurt)**, **Postgres
+  18**, compute 0.25–2 CU (created 2026-12-08). The local Docker image uses the
+  same major version.
+- Branches: `production` (default) and `preview` (created with the author's
+  yes). Free allows 10 branches.
 - The Worker reaches Neon through **Hyperdrive** with Neon's **direct
   (unpooled)** connection string, as Cloudflare's Neon guide prescribes
   ([guide](https://developers.cloudflare.com/hyperdrive/examples/connect-to-postgres/postgres-database-providers/neon/)).

@@ -22,8 +22,8 @@ whose UI is a web view carries that risk even when it works offline
    long-press, sheet transitions) at 60 fps.
 2. First-party, maintained modules for SQLite with encryption, notifications,
    secure storage and biometrics.
-3. iOS builds without a paid Apple account (simulator) and Android APKs
-   without a Play account.
+3. Android APKs without a Play account, and iOS without Xcode or a paid Apple
+   account (Expo Go).
 4. One codebase, TypeScript, shared zod contracts with the API and the web.
 5. Low review risk under guideline 4.2 if the app is later published.
 
@@ -38,8 +38,9 @@ whose UI is a web view carries that risk even when it works offline
 
 ## Decision
 
-**Expo SDK 58 with development builds** (not Expo Go: SQLCipher and other
-config plugins need a dev build). Continuous Native Generation (`expo prebuild`)
+**Expo SDK 58.** Android uses development and release builds from EAS
+(SQLCipher and other config plugins need them). iOS runs **only in Expo Go**
+(see the constraint below). Continuous Native Generation (`expo prebuild`)
 stays on; no checked-in `ios/` or `android/` folders.
 
 Libraries (versions pinned at M0 after checking each one's compatibility with
@@ -53,10 +54,60 @@ expo-crypto, expo-network, expo-localization, zod.
 Styling: React Native `StyleSheet` with typed tokens generated from the single
 `tokens.css` (see the architecture doc § 4). No CSS-in-JS runtime.
 
+## Constraint: iOS runs only in Expo Go (added 2026-12-08)
+
+The author decided not to use Xcode or a paid Apple account: *«насчет xcode -
+в аппсторе мы тестить не будем, только в expo»*, then *«Только Expo Go»*.
+Without Xcode there is no iOS simulator and no `expo run:ios`; without the paid
+programme there is no EAS build for an iPhone. iOS therefore runs only in the
+App Store's Expo Go on the author's iPhone.
+
+Facts (checked 2026-12-08):
+
+- App Store Expo Go is at version 58.0.8; version 58.0.5 (22 Oct) "adds support
+  for SDK 58", and the store build supports **only one SDK** at a time ("The new
+  Expo Go will support only SDK 58") ([App Store listing](https://apps.apple.com/us/app/expo-go/id982107779),
+  [SDK 58 changelog](https://expo.dev/changelog/sdk-58)).
+- In 2026 Apple approval of store Expo Go stalled for SDKs 55–57, and Expo's
+  setup guide currently describes installing Expo Go on an iPhone through
+  `eas go` + TestFlight, which needs the paid programme
+  ([May 2026 changelog](https://expo.dev/changelog/expo-go-and-app-store-may-2026),
+  [setup guide](https://docs.expo.dev/get-started/set-up-your-environment/?platform=ios&device=physical&mode=expo-go)).
+- Expo Go opens a project from a development server only when Expo CLI and
+  Expo Go are signed in to the same Expo account (setup guide above), and since
+  2026-05-12 it loads EAS Update projects only of the signed-in account or its
+  organisation ([loading changes](https://expo.dev/changelog/expo-go-loading-changes-may-2026)).
+  **A reviewer cannot open this project in their own Expo Go**, neither by QR
+  nor by an EAS Update link.
+- Expo Go runs only native code included in the Expo SDK
+  ([using libraries](https://docs.expo.dev/workflow/using-libraries/));
+  SQLCipher is not available in Expo Go ([expo-sqlite](https://docs.expo.dev/versions/latest/sdk/sqlite/));
+  Face ID is not supported in Expo Go ([LocalAuthentication](https://docs.expo.dev/versions/latest/sdk/local-authentication/));
+  local notifications work in Expo Go ([notifications](https://docs.expo.dev/versions/latest/sdk/notifications/)).
+
+Consequences:
+
+- The mobile JS must stay **Expo Go-compatible**: only Expo SDK modules marked
+  "Included in Expo Go" (all libraries listed above are), no custom native
+  modules, no third-party native libraries. Config plugins are allowed only for
+  build-time settings of the Android build (`useSQLCipher`, `allowBackup`); the
+  code detects their absence at runtime ([ADR-0012](0012-on-device-data-protection.md)).
+  CI checks the dependency list.
+- **SDK pinned to App Store Expo Go** (58 today). The project upgrades only when
+  store Expo Go moves to a new SDK — and then must upgrade within weeks,
+  because the store build drops the old SDK.
+- On iOS: no encryption at rest, no Face ID, no remote push, background tasks
+  not relied on ([ADR-0009](0009-notifications-local-and-push.md),
+  [ADR-0012](0012-on-device-data-protection.md)). Android keeps everything.
+- iOS is shown as a screen recording from the author's iPhone
+  ([ADR-0010](0010-build-and-release-store-ready.md)).
+- Moving iOS to a real build later (paid account, EAS cloud build, no Xcode
+  needed) restores every feature without code changes beyond configuration.
+
 ## Consequences
 
 - Positive: gestures and animation run natively; one TypeScript codebase across
-  app, API and web; free simulator and APK builds; no web-view review risk.
+  app, API and web; free APK builds; no web-view review risk.
 - Positive: the same domain package (schedules, follow-ups) runs on device and
   server.
 - Negative: native modules force dev builds, so every native change costs an

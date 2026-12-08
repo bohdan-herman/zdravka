@@ -35,7 +35,7 @@
     "head_sampling_rate": 1
   },
 
-  // Postgres (Neon, branch main) as role zdravka_app through Hyperdrive.
+  // Postgres (Neon, default branch "production") as role zdravka_app through Hyperdrive.
   // Create the config in the dashboard with Neon's DIRECT (unpooled) connection string
   // and CACHING DISABLED (sync needs read-after-write). The id is not a secret.
   "hyperdrive": [
@@ -79,7 +79,8 @@
     "DEMO_DAILY_CAP": "300"
   },
 
-  // Workers Paid only (author's decision after the M0 CPU measurement):
+  // The account is on Workers Paid (30 s default CPU per request). An explicit
+  // cap is optional:
   // "limits": { "cpu_ms": 1000 },
 
   "env": {

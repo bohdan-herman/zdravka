@@ -33,7 +33,7 @@ apart.
   draft so there is one source of truth.
 - Migrations run with the **owner** connection (`DATABASE_URL`, unpooled):
   locally against Docker Postgres, in CI against the Neon `preview` branch
-  before deploying preview, and against `main` before deploying production.
+  before deploying preview, and against `production` before deploying production.
 - A CI check runs `prisma migrate diff` to fail if the schema and migrations
   disagree, and runs the RLS test suite after migrating a fresh database.
 - Seed: `prisma7.config.ts` → `migrations.seed` runs `packages/domain`'s demo

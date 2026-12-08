@@ -11,7 +11,7 @@
 
 | Concern | Decision | ADR |
 |---|---|---|
-| Mobile | **Expo SDK 58** (React Native 0.88, New Architecture, expo-router), iOS + Android from one codebase | [0001](adr/0001-mobile-framework-expo.md) |
+| Mobile | **Expo SDK 58** (React Native 0.88, New Architecture, expo-router), one codebase: **Android** as EAS-built APKs with every feature; **iOS only in Expo Go** on the author's iPhone (Expo Go-compatible JS, no custom native code) | [0001](adr/0001-mobile-framework-expo.md) |
 | Web + API hosting | **One Cloudflare Worker**: a Hono JSON API under `/api/*` plus a **Next.js 16 static export** served as Workers Static Assets (landing, parent form, parent report, privacy policy). No SSR, so no OpenNext in the MVP | [0002](adr/0002-hosting-one-worker-static-next-and-hono.md) |
 | Database | **Neon Postgres** (Frankfurt), one project, branches for preview. Supabase is not used (user decision) | [0003](adr/0003-database-neon-postgres.md) |
 | Data access | **Prisma 7** (`prisma-client` generator, `@prisma/adapter-pg`) over **Hyperdrive**. Application-layer authorisation is the primary guard; **RLS is the second line**, enforced per request through transaction-local settings and a non-bypass role | [0004](adr/0004-data-access-prisma-and-rls.md) |
@@ -20,9 +20,9 @@
 | Files | **R2 through the Worker** (binding, no S3 keys); EU jurisdiction bucket; on the device, documents live only as BLOBs inside the encrypted local DB | [0007](adr/0007-file-storage-r2-through-worker.md) |
 | Offline sync | **Hand-written protocol**: device outbox with idempotent mutations → server; per-camp ordered change log (triggers) → devices. Append-only diary and doses; single-writer mutable records with version checks | [0008](adr/0008-offline-sync-protocol.md) |
 | Notifications | **Local notifications** for medication rounds on both platforms (rolling 48 h window); **remote push on Android only** via Expo Push Service → FCM. iOS remote push needs the paid Apple programme | [0009](adr/0009-notifications-local-and-push.md) |
-| Build and release | **EAS Build (Free)**: signed Android APK (GitHub Release + EAS internal link), iOS **simulator** build, store-ready `production` profiles; no store publication in the MVP | [0010](adr/0010-build-and-release-store-ready.md) |
+| Build and release | **EAS Build (Free)**: signed Android APK (GitHub Release + EAS internal link) and store-ready `production` profiles; **no iOS build** (no Xcode, no paid Apple account) — iOS is shown as a screen recording from Expo Go; no store publication in the MVP | [0010](adr/0010-build-and-release-store-ready.md) |
 | AI | None in the MVP | [0011](adr/0011-ai-integration.md) |
-| On-device protection | SQLCipher via `expo-sqlite`, key in the Keychain / Keystore, biometric gate, blurred app switcher, no Android backup | [0012](adr/0012-on-device-data-protection.md) |
+| On-device protection | SQLCipher via `expo-sqlite` in Android builds, key in the Keystore, biometric gate, blurred app switcher, no Android backup; **Expo Go on iOS runs a detected, unencrypted, demo-only mode** | [0012](adr/0012-on-device-data-protection.md) |
 
 **Signature choices** (the two things a reviewer should remember): the
 offline sync protocol with an append-only medical record and a per-camp
@@ -47,7 +47,7 @@ flowchart LR
   parent -- "questionnaire, declaration,<br/>report (link)" --> Z
   reviewer -- "landing, demo form" --> Z
   Z -- "new inbox item, sync hint" --> push --> medic
-  eas -. "APK / simulator build" .-> reviewer
+  eas -. "Android APK" .-> reviewer
 ```
 
 ## 2. Containers
@@ -77,7 +77,7 @@ flowchart TB
     r2[("R2 bucket zdravka-files<br/>EU jurisdiction")]
   end
 
-  neon[("Neon Postgres 17<br/>aws-eu-central-1")]
+  neon[("Neon Postgres 18<br/>aws-eu-central-1")]
   expo["Expo Push API"]
   fcm["FCM"]
 
@@ -118,9 +118,11 @@ and [`infra/cloudflare.md`](infra/cloudflare.md)):
 
 - Static asset requests are free and do not invoke the Worker; `/api/*` runs
   the Worker first.
-- Workers Free: 10 ms CPU per request, 100,000 requests per day, 50
-  subrequests; Paid ($5/month per account): 30 s default CPU. The bundle limit
-  is 64 MiB uncompressed on both plans (changed 2026-09-04).
+- The account is on **Workers Paid** ($5/month): 30 s default CPU per request,
+  10 M requests and 30 M CPU-ms per month included, 10,000 subrequests,
+  unlimited Hyperdrive queries. (Free would be 10 ms CPU and 100,000 requests a
+  day.) The bundle limit is 64 MiB uncompressed on both plans (changed
+  2026-09-04).
 - Hyperdrive pools in transaction mode, so transaction-local settings are safe;
   its query cache is **disabled** for this app because sync reads must see the
   previous write.
@@ -478,7 +480,7 @@ sequenceDiagram
   participant D as packages/domain
   participant L as Local DB
   participant N as expo-notifications (OS)
-  Note over App: triggers: start · foreground · sync applied · plan changed · dose recorded · daily background task
+  Note over App: triggers: start · foreground · sync applied · plan changed · dose recorded · background task (Android build only)
   App->>L: active plans, dose events, camp time zone, device reminder setting
   App->>D: expandSlots(plans, now, now + 48 h, tz) → groupIntoRounds()
   D-->>App: rounds [{at, childCount, openSlots}]
@@ -680,6 +682,10 @@ No server actions, no webhooks, no MCP server in this project.
 | Battery | No background polling; background task ≥ 15 min interval, OS-scheduled | Code review |
 | Offline coverage | Every medic and leader flow except: create camp, invite, parent link creation, document download not yet cached | Maestro airplane-mode flows |
 
+Mobile performance numbers come from the **Android release build** only. iOS
+runs in Expo Go (development-mode bundle inside a host app), so its start-up
+time and frame rate are not representative and are not reported.
+
 ### Web (parent pages, landing)
 
 | Requirement | Target |
@@ -697,27 +703,28 @@ No server actions, no webhooks, no MCP server in this project.
 |---|---|
 | p95 server latency, warm database | pull (empty) ≤ 150 ms · push (50 mutations) ≤ 300 ms · parent submit ≤ 300 ms |
 | Cold database (after scale-to-zero) | first request ≤ 1.5 s; reported separately |
-| CPU per request | ≤ 10 ms for pull and parent endpoints (Workers Free); measured in M0, see the Paid decision |
+| CPU per request | Measured in M0; budget ≤ 50 ms p95 for pull and parent endpoints, ≤ 200 ms for a push of 50 mutations (Workers Paid is on the account) |
 | Load test (k6, preview) | 50 virtual devices (25 camps × 2) pulling every 15 s and pushing every 60 s, plus a departure spike of 200 parent submissions in 5 min; **20 req/s sustained for 10 min**; p95 ≤ 300 ms; errors < 0.5 % |
 | Request body limits | JSON ≤ 256 KiB; files ≤ 8 MiB |
 | Availability | Best effort (portfolio); the app is fully usable when the API is down |
 
-### Free-tier budget (per month unless stated)
+### Plan budget (per month unless stated)
 
-| Resource | Free allowance | Expected use | Headroom risk |
+| Resource | Allowance | Expected use | Headroom risk |
 |---|---|---|---|
-| Workers requests | 100,000 / day | < 2,000 / day; a 10-min load test ≈ 12,000 | Low |
-| Workers CPU | 10 ms / request | Prisma + Better Auth may exceed on push | **Medium — measure in M0** |
-| Hyperdrive queries | 100,000 / day | ≈ 5 per request | Low (load test ≈ 60,000) |
+| Workers requests | 10 M / month included (Workers Paid) | < 60,000 / month; a 10-min load test ≈ 12,000 | Low |
+| Workers CPU | 30 s default per request; 30 M CPU-ms / month included (Paid) | a few to tens of ms per request | Low |
+| Hyperdrive queries | unlimited on Workers Paid | ≈ 5 per request | Low |
 | Cron Triggers | 5 per account, shared with the author's other projects on the same Cloudflare account | 1 | Low |
 | Neon | 1 GB storage, 100 CU-h / project | < 50 MB; demo camps purged after 7 days | Low; watch CU-h during load tests |
 | R2 | 10 GB-month, 1 M class A, 10 M class B | < 1 GB | Low |
-| EAS Build | 15 Android + 15 iOS builds | ≈ 6–10 | Medium in M7–M8; local builds as fallback |
+| EAS Build | 15 Android builds (Free); iOS builds not used | ≈ 6–10 Android builds | Medium in M7–M8; local Android builds as fallback after installing the SDK |
 | Expo Push | 600 notifications / s | negligible | Low |
 | Turnstile | free | — | — |
 
-Cost at the free tier: **0 per month**. If M0 shows CPU overruns: Workers Paid
-**$5 per month for the whole account** (it would also cover the author's other projects on that account).
+Cost: **Workers Paid, already on the account** ($5 per month, shared with the
+author's other projects on that account). Everything else stays on free tiers
+(Neon, R2, Expo, Turnstile, FCM).
 
 ## 12. Observability
 
@@ -741,9 +748,9 @@ Cost at the free tier: **0 per month**. If M0 shows CPU overruns: Workers Paid
 
 | Environment | API / web | Database | Mobile build |
 |---|---|---|---|
-| **local** | `wrangler dev` (Worker + static `out/`) on `localhost:8787` | Docker Postgres 17 via Hyperdrive `localConnectionString` | Dev client on emulator / simulator / device pointing at the Mac's LAN IP |
+| **local** | `wrangler dev` (Worker + static `out/`) on `localhost:8787` | Docker Postgres 18 via Hyperdrive `localConnectionString` | Android dev client (device or emulator) and Expo Go on the iPhone (`npx expo start`, same Expo account), both pointing at the Mac's LAN IP |
 | **preview** | Worker env `preview` → `zdravka-preview.<subdomain>.workers.dev` | Neon branch `preview` | EAS profile `preview` (APK, internal distribution) |
-| **production** | Worker `zdravka` → `zdravka.<subdomain>.workers.dev` | Neon branch `main` | EAS profiles `apk` (GitHub Release), `simulator` (iOS), `production` (store-ready, not built by default) |
+| **production** | Worker `zdravka` → `zdravka.<subdomain>.workers.dev` | Neon branch `production` (default) | EAS profiles `apk` (GitHub Release) and `production` (store-ready, not built by default); iOS: Expo Go only |
 
 Only production has the Cron Trigger (one per account budget).
 
@@ -795,9 +802,11 @@ Push / FCM, or SNS mobile push to FCM and APNs. The mobile app does not change.
 | Risk | Spike / check | Fallback |
 |---|---|---|
 | Prisma 7 + `adapter-pg` + Hyperdrive interactive transactions with `set_config(…, true)` on Workers | M0 spike: request-scoped tx, RLS test, CPU time | Batch transactions per query (Prisma's RLS extension pattern), or app-layer only with RLS kept for scripts |
-| CPU over 10 ms on Free (Prisma compile, Better Auth) | M0: Workers Logs `cpuTime` on push of 50 mutations | Workers Paid ($5/account) — user decision |
+| CPU per request (Prisma compile, Better Auth) | M0: Workers Logs `cpuTime` on push of 50 mutations | Workers Paid is on the account (30 s default); optimise only if the NFR budget is missed |
+| iOS only in Expo Go: App Store Expo Go supports one SDK at a time (58 today), and Apple approval of Expo Go builds stalled for SDKs 55–57 in 2026 | Check the App Store Expo Go version before each milestone | Stay on SDK 58 until store Expo Go moves, then upgrade within weeks; if store Expo Go is unavailable, iOS is shown only by the recorded video |
+| Face ID and background tasks inside Expo Go on iOS are not documented | M0/M1 check on the author's iPhone | Lock skipped with a visible banner; reminder window extended on app open |
 | Better Auth Expo client targets SDK 55 | M0: anonymous sign-in + bearer from an SDK 58 dev build | Bearer plugin with our own SecureStore storage (no `@better-auth/expo`) |
-| SQLCipher via `expo-sqlite` + Drizzle | M0: dev build, `PRAGMA cipher_version` check | Plain repositories on `expo-sqlite` without Drizzle |
+| SQLCipher via `expo-sqlite` + Drizzle (Android builds) | M0: Android dev build, `PRAGMA cipher_version` check; Expo Go reports the unencrypted mode | Plain repositories on `expo-sqlite` without Drizzle |
 | iOS local notification limit (64) is documented only on a deprecated page | Scheduler budget 48 + test with 70 scheduled | Smaller window (24 h) |
 | Android exact alarms denied by default | Permission flow + inexact fallback | Visible warning; earlier reminder offset |
 | EAS free build quota (15 per platform per month) | Build only at milestones | `eas build --local` for Android after installing the SDK |

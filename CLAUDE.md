@@ -14,20 +14,20 @@ offline-first mobile app.
 Stage: architecture approved by the author (2026-12-08; full scope, ~16.5
 engineer-days ≈ 3.5 weeks). Next: design-director, then M0.
 Release target: **store-ready, not published** — Android APK (GitHub Release)
-+ iOS simulator build + video. No TestFlight / Google Play (author's decision,
++ an iPhone screen recording of the app in Expo Go. No TestFlight / Google Play (author's decision,
 2026-12-08). Optional M9 ships to TestFlight if the Apple account is bought.
 
 ## Stack
 
 | Layer | Choice |
 |---|---|
-| Mobile | Expo SDK 58 (React Native 0.88, New Architecture), expo-router, Reanimated, Gesture Handler, FlashList, react-native-svg, expo-sqlite + SQLCipher, Drizzle (local), expo-notifications, expo-secure-store, expo-local-authentication |
+| Mobile | Expo SDK 58 (React Native 0.88, New Architecture; pinned to the SDK of App Store Expo Go), expo-router, Reanimated, Gesture Handler, FlashList, react-native-svg, expo-sqlite + SQLCipher, Drizzle (local), expo-notifications, expo-secure-store, expo-local-authentication |
 | Web | Next.js 16 **static export** (`output: 'export'`), React 19, Tailwind CSS 4 — landing, parent form `/f`, report `/r`, `/privacy` |
-| API | Cloudflare Worker, Hono, Better Auth (anonymous + bearer), zod 4 contracts shared with the app and web |
-| Data | Neon Postgres 17 (Frankfurt) via Hyperdrive (caching off), Prisma 7 (`prisma-client`, `adapter-pg`), RLS as second line |
+| API | Cloudflare Worker (Workers Paid), Hono, Better Auth (anonymous + bearer), zod 4 contracts shared with the app and web |
+| Data | Neon Postgres 18 (Frankfurt) via Hyperdrive (caching off), Prisma 7 (`prisma-client`, `adapter-pg`), RLS as second line |
 | Files | R2 (EU), only through the Worker's binding |
 | Push | Local notifications (both platforms); remote push Android only via Expo Push → FCM |
-| Builds | EAS Build Free (APK, iOS simulator); GitHub Actions CI |
+| Builds | EAS Build Free (Android APK); iOS only in Expo Go on the author's iPhone (no Xcode, no Apple account); GitHub Actions CI |
 
 No Supabase, no OpenNext, no AI in the MVP (see ADRs 0002, 0003, 0011).
 
@@ -60,7 +60,7 @@ Planned; the engineer replaces this list with real commands in M0.
 
 ```
 pnpm install
-docker compose up -d                 # local Postgres 17
+docker compose up -d                 # local Postgres 18
 pnpm db:migrate                      # prisma migrate dev (owner URL from .env)
 pnpm dev:api                         # wrangler dev → http://localhost:8787 (API + static web)
 pnpm dev:mobile                      # expo start --dev-client
@@ -68,7 +68,7 @@ pnpm test                            # unit + component + integration
 pnpm test:e2e                        # Playwright (web)
 pnpm lint && pnpm typecheck
 eas build --profile apk -p android   # release APK (author's Expo login)
-eas build --profile simulator -p ios # iOS simulator build
+npx expo start                       # iPhone: Expo Go, signed in to the same Expo account
 ```
 
 ## Conventions
@@ -89,6 +89,10 @@ eas build --profile simulator -p ios # iOS simulator build
 - Mobile: every write = local tables + outbox row in one SQLite transaction;
   the UI reads only from the local DB. Notification text never contains names or
   health details. No plaintext files with health data (BLOBs in SQLCipher).
+- Mobile JS stays **Expo Go-compatible** (iOS runs only in Expo Go): only Expo
+  SDK modules marked "Included in Expo Go", no custom native code. Build-time
+  config plugins (SQLCipher, backups) apply to Android builds; the code detects
+  their absence at runtime and never crashes on it.
 - Never log tokens, names, health text, file contents or raw IPs.
 - Secrets only in `.dev.vars` / `.env` (gitignored), `wrangler secret`, GitHub
   secrets, EAS credentials. `.example` files list names only.

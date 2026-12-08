@@ -147,7 +147,7 @@ Local-only tables: `outbox`, `sync_state` (cursor per camp), `sync_problems`,
   flagged.
 - Unit tests for slot state, rebase rule, backoff, compaction.
 - Maestro flow on Android: airplane mode → record → reconnect → assert on the
-  second device (manual on iOS simulator).
+  second device (manual on the iPhone in Expo Go).
 
 ## Consequences
 

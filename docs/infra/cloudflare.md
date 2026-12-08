@@ -60,13 +60,13 @@ OpenNext caches. Each has a note in the ADRs on when it would be added.
   propagate ([cron triggers](https://developers.cloudflare.com/workers/configuration/cron-triggers/)).
   The handler processes at most 10 camps per run and is idempotent.
 
-## 3. Free-tier limits this project relies on
+## 3. Limits this project relies on (the account is on Workers Paid)
 
 | Limit | Free | Paid | Our use | Source |
 |---|---|---|---|---|
 | Worker requests | 100,000 / day (reset 00:00 UTC) | 10 M / month incl., then $0.30 / M | < 2,000 / day; a 10-min load test ≈ 12,000 | [limits](https://developers.cloudflare.com/workers/platform/limits/), [pricing](https://developers.cloudflare.com/workers/platform/pricing/) |
-| CPU per request | **10 ms** | 30 s default, up to 5 min | pull ≈ low; push of 50 mutations to be measured in M0 | [limits](https://developers.cloudflare.com/workers/platform/limits/) |
-| CPU per cron run | 10 ms | 30 s – 15 min | I/O-bound purge of ≤ 10 camps | [limits](https://developers.cloudflare.com/workers/platform/limits/) |
+| CPU per request | 10 ms | **30 s default**, up to 5 min | measured in M0 against the NFR budget | [limits](https://developers.cloudflare.com/workers/platform/limits/) |
+| CPU per cron run | 10 ms | **30 s – 15 min** | I/O-bound purge of ≤ 10 camps | [limits](https://developers.cloudflare.com/workers/platform/limits/) |
 | Memory | 128 MB | 128 MB | small | [limits](https://developers.cloudflare.com/workers/platform/limits/) |
 | Subrequests per invocation | 50 | 10,000 | push sends ≤ 2 Expo requests; R2 purge batches ≤ 1,000 keys per delete | [limits](https://developers.cloudflare.com/workers/platform/limits/) |
 | Worker size | 64 MiB uncompressed (no compressed limit since 2026-09-04) | same | Hono + Prisma + Better Auth: a few MiB | [changelog](https://developers.cloudflare.com/changelog/post/2026-09-04-increased-worker-size-limit/) |
@@ -78,25 +78,25 @@ OpenNext caches. Each has a note in the ADRs on when it would be added.
 | Turnstile | free, up to 20 widgets | — | 1 widget | [plans](https://developers.cloudflare.com/turnstile/plans/) |
 | Rate Limiting binding | Free-plan pricing not stated on the docs page (UNVERIFIED) | — | 4 bindings × 2 envs | [binding](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/) |
 
-**Paid decision.** If the M0 spike shows the push endpoint or Better Auth over
-10 ms CPU, the fix is Workers Paid at **$5/month for the whole account**
-(it also covers the author's other projects on the same account). This is the author's decision; the
-architecture works on either plan.
+**Plan.** The account is on **Workers Paid** (already paid, $5/month, shared
+with the author's other projects on the same account): 30 s default CPU per
+request, 10 M requests and 30 M CPU-ms per month included, unlimited Hyperdrive
+queries. The Free column is kept for reference.
 
 ## 4. Setup the author does (TODO(user))
 
 Agents run the `wrangler` commands only after the author says yes; nothing
 below is done automatically.
 
-1. **Neon**: a **new** project `zdravka` (author's decision, 2026-12-08; the
-   existing auto-created project is not used by this project), region
-   `aws-eu-central-1`, branch `preview`; after the first migration, in the SQL
-   editor: `alter role zdravka_app login password '…'` (generate the password in
+1. **Neon**: project `zdravka` exists (created 2026-12-08: `aws-eu-central-1`,
+   Postgres 18, compute 0.25–2 CU, default branch `production`). Still to do:
+   branch `preview` (with the author's yes); after the first migration, in the
+   SQL editor: `alter role zdravka_app login password '…'` (generate the password in
    a password manager; never paste it into chat).
 2. **Hyperdrive** — in the Cloudflare dashboard (Storage & Databases →
    Hyperdrive → Create), *not* on the command line, so the password does not
    land in shell history:
-   - `zdravka-prod`: Neon **direct** connection string of branch `main`, user
+   - `zdravka-prod`: Neon **direct** connection string of branch `production` (the default branch; direct = host without `-pooler`), user
      `zdravka_app`; **Caching: disabled**.
    - `zdravka-preview`: same for branch `preview`.
    - Paste the two ids into `apps/api/wrangler.jsonc` (ids are not secrets).
@@ -123,11 +123,12 @@ returns `{"ok":true,…}`.
 
 ## 5. Local development
 
-- `docker compose up -d` → Postgres 17 on `localhost:5432` with the database
+- `docker compose up -d` → Postgres 18 on `localhost:5432` with the database
   `zdravka`, an owner user for migrations and `zdravka_app` with the local-only
   password used by `localConnectionString`.
 - `pnpm --filter web build` → `apps/web/out`; `pnpm --filter api dev` →
   `wrangler dev` on `http://localhost:8787` (static pages + API).
 - `wrangler dev --test-scheduled` and `curl "http://localhost:8787/__scheduled?cron=0+2+*+*+*"`
   to run the cron locally.
-- The mobile dev client points `EXPO_PUBLIC_API_BASE_URL` at the Mac's LAN IP.
+- The Android dev client and Expo Go on the iPhone point
+  `EXPO_PUBLIC_API_BASE_URL` at the Mac's LAN IP.
