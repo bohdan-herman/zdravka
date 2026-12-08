@@ -8,6 +8,7 @@ import type { ExpoConfig } from 'expo/config';
 const config: ExpoConfig = {
   name: 'Zdravka',
   slug: 'zdravka',
+  owner: 'hermanbohdan50',
   scheme: 'zdravka',
   version: '0.1.0',
   orientation: 'portrait',
@@ -22,6 +23,10 @@ const config: ExpoConfig = {
     allowBackup: false,
   },
   plugins: ['expo-router', ['expo-sqlite', { useSQLCipher: true }]],
+  extra: {
+    // EAS project (Android builds); not a secret.
+    eas: { projectId: '1f342a2b-5dcd-48a2-a7d9-379f9a1b782b' },
+  },
 };
 
 export default config;
