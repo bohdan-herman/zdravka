@@ -487,7 +487,7 @@ sequenceDiagram
   App->>L: currently scheduled ids (notification_schedule)
   App->>N: cancel rounds that are done or gone
   App->>N: schedule new rounds, id "round:{camp}:{instant}", max 48
-  App->>N: schedule "Otevři Zdravku" at window end − 2 h (safety net)
+  App->>N: schedule "Otevřete Zdravku" at window end − 2 h (safety net)
   App->>L: store the scheduled set
 ```
 

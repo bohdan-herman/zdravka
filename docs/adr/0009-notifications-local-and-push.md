@@ -64,7 +64,7 @@ Platform facts (checked 2026-12-08):
   the stored scheduled set and cancels / schedules with deterministic
   identifiers (`round:{campId}:{instant}`), at most **48** round notifications,
   leaving room under 64 for re-reminders and tick checks. A final notification
-  two hours before the window ends says "Otevři Zdravku, ať naplánuje další
+  two hours before the window ends says "Otevřete Zdravku, ať naplánuje další
   připomínky".
 - It runs on: app start, foreground, sync applied, plan changed, dose recorded,
   and — **in the Android build only** — from `expo-background-task`
