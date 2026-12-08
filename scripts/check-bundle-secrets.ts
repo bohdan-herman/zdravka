@@ -14,7 +14,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, relative } from 'node:path';
 import { findLeaks, isEnvFile, secretMarkers, type Leak, type Marker } from './bundle-secrets.ts';
@@ -53,6 +53,21 @@ function filesUnder(dir: string): string[] {
     .filter((path) => statSync(path).isFile());
 }
 
+/**
+ * Creates the canary file only if nothing exists at `path` — atomically
+ * (`wx`), so there is no check-then-write race with a real env file.
+ * Returns false when the file already existed.
+ */
+function plantCanary(path: string, content: string): boolean {
+  try {
+    writeFileSync(path, content, { flag: 'wx' });
+    return true;
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'EEXIST') return false;
+    throw error;
+  }
+}
+
 function run(command: string, args: string[], cwd: string) {
   execFileSync(command, args, { cwd, stdio: ['ignore', 'ignore', 'inherit'] });
 }
@@ -63,10 +78,7 @@ const outDirs: string[] = [];
 try {
   for (const file of ENV_FILES) {
     const path = join(root, file);
-    if (!existsSync(path)) {
-      writeFileSync(path, canaryFile(file));
-      planted.push(path);
-    }
+    if (plantCanary(path, canaryFile(file))) planted.push(path);
     markers.push(...secretMarkers(file, readFileSync(path, 'utf8')));
   }
 
