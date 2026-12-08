@@ -6,6 +6,7 @@ import { requestLogger } from './http/logger.ts';
 import { requestId } from './http/request-id.ts';
 import { securityHeaders } from './http/security-headers.ts';
 import type { AppEnv } from './http/types.ts';
+import { authRoutes } from './routes/auth.ts';
 import { healthRoutes } from './routes/health.ts';
 
 /** JSON bodies are small (docs/02-architecture.md § 11); file uploads get their own limit in M6. */
@@ -25,5 +26,6 @@ export const app = new Hono<AppEnv>()
     await next();
   })
   .route('/api/v1/health', healthRoutes)
+  .route('/api/auth', authRoutes)
   .notFound(notFound)
   .onError(onError);
