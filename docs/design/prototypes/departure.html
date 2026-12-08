@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tabule odjezdu — departure board</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;700&display=block">
+<link rel="stylesheet" href="../../../packages/tokens/src/styles/tokens.css">
+<link rel="stylesheet" href="assets/proto.css">
+<style>
+  .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin-top: var(--zd-space-4); border-top: 1px solid var(--zd-border-subtle); border-bottom: 1px solid var(--zd-border-subtle); }
+  .summary > div { padding: 12px 0; }
+  .summary > div + div { padding-left: 14px; border-left: 1px solid var(--zd-border-subtle); }
+  .summary .n { font-size: var(--zd-text-title-1); line-height: var(--zd-text-title-1-lh); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .summary .l { font-size: var(--zd-text-footnote); color: var(--zd-text-secondary); display: flex; align-items: center; gap: 4px; }
+  .summary .l svg { width: 15px; height: 15px; stroke-width: 2.6; }
+  .miss .n { color: var(--zd-danger-text); }
+  .early .n { color: var(--zd-warning-text); }
+  .ok .n { color: var(--zd-success-text); }
+  .stale { margin-top: var(--zd-space-3); font-size: var(--zd-text-footnote); color: var(--zd-text-secondary); display: flex; gap: 6px; align-items: center; }
+  .kid { display: flex; align-items: center; gap: 12px; min-height: 72px; border-bottom: 1px solid var(--zd-border-subtle); }
+  .kid .main { flex: 1; min-width: 0; }
+  .kid .name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kid .meta { font-size: var(--zd-text-footnote); line-height: var(--zd-text-footnote-lh); color: var(--zd-text-secondary); }
+  .act { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; background: var(--zd-bg-control); color: var(--zd-text-primary); border: 0; flex: none; }
+  .act svg { width: 20px; height: 20px; }
+  .group-h { display: flex; align-items: center; gap: 8px; margin-top: var(--zd-space-6); margin-bottom: 4px; font-weight: 700; }
+  .group-h .c { font-variant-numeric: tabular-nums; color: var(--zd-text-secondary); font-weight: 600; }
+  .group-h svg { width: 18px; height: 18px; stroke-width: 2.6; }
+  .search { margin-top: var(--zd-space-4); min-height: 44px; border-radius: var(--zd-radius-md); background: var(--zd-bg-control); display: flex; align-items: center; gap: 8px; padding: 0 12px; color: var(--zd-text-tertiary); }
+  .scroll-inner { padding-bottom: 160px; }
+</style>
+</head>
+<body>
+<div class="screen">
+  <div class="statusbar sys"><span class="num">7:42</span><span class="icons"><i data-lucide="signal-low"></i><i data-lucide="battery-full"></i></span></div>
+
+  <div class="ios-only">
+    <div class="navbar-ios"><span class="back"><i data-lucide="chevron-left"></i>Došlé</span><button class="sync-pill" data-state="stale"><i data-lucide="history"></i>Stav ze 7:20</button></div>
+    <div class="pad"><h1 class="large-title">Tabule odjezdu</h1><p class="subtitle">ne 12. 7. · autobus v 9:00 · prohlášení platí 11.–12. 7.</p></div>
+  </div>
+  <div class="android-only appbar-md" style="padding-left:4px">
+    <div class="bar"><button class="icon-btn" aria-label="Zpět"><i data-lucide="arrow-left" class="i24"></i></button><button class="sync-pill" data-state="stale" style="margin-right:12px"><i data-lucide="history"></i>Stav ze 7:20</button></div>
+    <div style="padding-left:12px"><h1>Tabule odjezdu</h1><p class="subtitle">ne 12. 7. · autobus v 9:00 · prohlášení platí 11.–12. 7.</p></div>
+  </div>
+
+  <div class="scroll">
+    <div class="scroll-inner pad">
+      <div class="summary" role="group" aria-label="Souhrn prohlášení">
+        <div class="miss"><div class="n">6</div><div class="l"><i data-lucide="circle-x"></i>chybí</div></div>
+        <div class="early"><div class="n">2</div><div class="l"><i data-lucide="calendar-x-2"></i>příliš brzy</div></div>
+        <div class="ok"><div class="n">38</div><div class="l"><i data-lucide="circle-check"></i>platná</div></div>
+      </div>
+      <div class="stale"><i data-lucide="wifi-off" class="i16"></i>Slabý signál. Podpisy po 7:20 se ukážou po synchronizaci.</div>
+
+      <div class="group-h c-danger"><i data-lucide="circle-x"></i>Chybí <span class="c">6</span></div>
+      <div style="border-top:1px solid var(--zd-border-subtle)">
+        <div class="kid"><div class="main"><div class="name">Šimon Marek</div><div class="meta">Jestřábi · Jiří Marek</div></div><button class="act" aria-label="Volat Jiří Marek"><i data-lucide="phone"></i></button><button class="act" aria-label="Poslat odkaz znovu"><i data-lucide="send"></i></button></div>
+        <div class="kid"><div class="main"><div class="name">Natálie Svobodová</div><div class="meta">Lišky · odkaz otevřen v 7:31</div></div><button class="act"><i data-lucide="phone"></i></button><button class="act"><i data-lucide="send"></i></button></div>
+        <div class="kid"><div class="main"><div class="name">Vojtěch Horák</div><div class="meta">Vydry · odkaz neotevřen</div></div><button class="act"><i data-lucide="phone"></i></button><button class="act"><i data-lucide="send"></i></button></div>
+      </div>
+
+      <div class="group-h c-warning"><i data-lucide="calendar-x-2"></i>Příliš brzy <span class="c">2</span></div>
+      <div style="border-top:1px solid var(--zd-border-subtle)">
+        <div class="kid"><div class="main"><div class="name">Kryštof Růžička</div><div class="meta num">Bobři · podepsáno pá 10. 7.</div></div><button class="act"><i data-lucide="phone"></i></button><button class="act"><i data-lucide="send"></i></button></div>
+      </div>
+    </div>
+  </div>
+  <nav class="tabbar-ios sys ios-only">
+    <div class="tab"><i data-lucide="sun"></i>Dnes</div>
+    <div class="tab"><i data-lucide="users-round"></i>Děti</div>
+    <div class="tab on"><i data-lucide="inbox"></i>Došlé<span class="badge">6</span></div>
+    <div class="tab"><i data-lucide="tent"></i>Tábor</div>
+  </nav>
+  <nav class="navbar-md sys android-only">
+    <div class="tab"><span class="ind"><i data-lucide="sun"></i></span>Dnes</div>
+    <div class="tab"><span class="ind"><i data-lucide="users-round"></i></span>Děti</div>
+    <div class="tab on"><span class="ind"><i data-lucide="inbox"></i></span>Došlé<span class="badge">6</span></div>
+    <div class="tab"><span class="ind"><i data-lucide="tent"></i></span>Tábor</div>
+  </nav>
+  <div class="home-indicator ios-only"></div>
+  <div class="gesture-bar android-only"></div>
+</div>
+<script src="https://unpkg.com/lucide@1.89.0/dist/umd/lucide.min.js"></script>
+<script src="assets/body.js"></script>
+<script src="assets/proto.js"></script>
+</body>
+</html>

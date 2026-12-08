@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="cs" data-platform="ios">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Component states</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;700&display=block">
+<link rel="stylesheet" href="../../../packages/tokens/src/styles/tokens.css">
+<link rel="stylesheet" href="assets/proto.css">
+<style>
+  body { padding: 48px 56px 72px; }
+  h1 { font-size: var(--zd-text-display); line-height: var(--zd-text-display-lh); margin: 0; }
+  h2 { font-size: var(--zd-text-title-3); margin: 0 0 4px; }
+  .lede { color: var(--zd-text-secondary); margin: 6px 0 0; max-width: 80ch; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px 48px; margin-top: 40px; }
+  .span2 { grid-column: span 2; }
+  .span3 { grid-column: span 3; }
+  .cap { font-size: var(--zd-text-caption); line-height: var(--zd-text-caption-lh); color: var(--zd-text-tertiary); margin: 6px 0 14px; }
+  .stack { display: grid; gap: 10px; justify-items: start; }
+  .lbl { font-size: var(--zd-text-caption); color: var(--zd-text-secondary); font-weight: 600; width: 128px; flex: none; }
+  .line { display: flex; align-items: center; gap: 12px; }
+  .doses { width: 100%; border-top: 1px solid var(--zd-border-subtle); }
+  .doses .dose .face { padding-inline: 12px; }
+  .doses .reveal { padding: 0 16px; }
+  .empty { padding: 20px; border-radius: var(--zd-radius-md); box-shadow: inset 0 0 0 1px var(--zd-border-subtle); }
+  .empty h3 { margin: 10px 0 4px; font-size: var(--zd-text-body); }
+  .empty p { margin: 0; color: var(--zd-text-secondary); font-size: var(--zd-text-footnote); line-height: var(--zd-text-footnote-lh); }
+  .toast.inline { position: relative; left: 0; right: 0; bottom: 0 !important; width: 100%; }
+  .btn.pressed.primary { background: var(--zd-accent-solid-hover); }
+  .btn.pressed.secondary { background: var(--zd-bg-control-pressed); }
+  .btn[aria-disabled="true"] { background: var(--zd-bg-control); color: var(--zd-text-disabled); }
+  .spinner { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid color-mix(in oklch, currentColor 30%, transparent); border-top-color: currentColor; }
+  .swatches { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; width: 100%; }
+  .swatches div { height: 36px; border-radius: 6px; }
+  .swatch-row { display: grid; grid-template-columns: 70px 1fr; gap: 12px; align-items: center; margin-top: 6px; width: 100%; }
+</style>
+</head>
+<body>
+  <span class="wordmark"><span class="mark"></span>Zdravka · stavy komponent</span>
+  <h1 style="margin-top:16px">Component states</h1>
+  <p class="lede">Every state the specs name, rendered from the real tokens. Spec: <code>docs/design/03-components.md</code>. Labels in English are for the reviewer; component copy is the Czech UI.</p>
+
+  <div class="grid">
+    <!-- Sync pill -->
+    <section>
+      <h2>Sync pill</h2>
+      <p class="cap">Top-trailing on every tab root. Offline is a state, not an error.</p>
+      <div class="stack">
+        <div class="line"><span class="lbl">synced</span><span class="sync-pill" data-state="synced"><i data-lucide="cloud-check"></i>Synchronizováno</span></div>
+        <div class="line"><span class="lbl">syncing</span><span class="sync-pill" data-state="syncing"><i data-lucide="refresh-cw"></i>Synchronizuji…</span></div>
+        <div class="line"><span class="lbl">offline, nothing queued</span><span class="sync-pill" data-state="offline"><i data-lucide="cloud-off"></i>Offline</span></div>
+        <div class="line"><span class="lbl">offline, queued</span><span class="sync-pill" data-state="pending"><i data-lucide="cloud-off"></i>Offline · 2 čekají</span></div>
+        <div class="line"><span class="lbl">online, sending</span><span class="sync-pill" data-state="pending"><i data-lucide="cloud-upload"></i>Odesílám 2</span></div>
+        <div class="line"><span class="lbl">stale (&gt; 30 min)</span><span class="sync-pill" data-state="stale"><i data-lucide="history"></i>Stav ze 7:20</span></div>
+        <div class="line"><span class="lbl">problem</span><span class="sync-pill" data-state="problem"><i data-lucide="triangle-alert"></i>1 problém</span></div>
+        <div class="line"><span class="lbl">session ended</span><span class="sync-pill" data-state="problem"><i data-lucide="key-round"></i>Znovu připojit</span></div>
+      </div>
+    </section>
+
+    <!-- Dose rows -->
+    <section class="span2">
+      <h2>Dose row</h2>
+      <p class="cap">Swipe right = given · left = refused · long left = not here · tap = sheet with all actions (single-pointer alternative, WCAG 2.5.7).</p>
+      <div class="grid" style="grid-template-columns:1fr 1fr; gap: 0 32px; margin:0">
+        <div class="doses">
+          <div class="dose"><div class="face"><span class="status"></span><div class="grow"><div class="who">Sofie Králová</div><div class="what"><b>Medikinet</b> · 10 mg</div></div><span class="t-caption c3">open</span></div></div>
+          <div class="dose swiping"><div class="reveal given"><i data-lucide="check" class="armed"></i>Podáno</div><div class="face" style="transform:translateX(150px)"><span class="status"></span><div class="grow"><div class="who">Sofie Králová</div><div class="what"><b>Medikinet</b></div></div></div></div>
+          <div class="dose swiping"><div class="reveal refused"><span>Odmítnuto</span><i data-lucide="hand" class="armed"></i></div><div class="face" style="transform:translateX(-150px)"><span class="status"></span><div class="grow"><div class="who">Sofie Králová</div><div class="what"><b>Medikinet</b></div></div></div></div>
+          <div class="dose swiping"><div class="reveal absent"><span>Není tu · připomenu za 60 min</span><i data-lucide="user-x" class="armed"></i></div><div class="face" style="transform:translateX(-300px)"><span class="status"></span><div class="grow"><div class="who">Sofie</div></div></div></div>
+          <div class="dose" data-state="given"><div class="face"><span class="status"><i data-lucide="check"></i></span><div class="grow"><div class="who">Anička Dvořáková</div><div class="what"><b>Ventolin</b> · 2 vdechy</div></div><div class="outcome"><span class="s">Podáno</span><span class="t num">07:32 · Tereza</span></div></div></div>
+        </div>
+        <div class="doses">
+          <div class="dose" data-state="given"><div class="face"><span class="status"><i data-lucide="check"></i></span><div class="grow"><div class="who">Matyáš Procházka</div><div class="what"><b>Euthyrox</b> · 50 µg</div></div><div class="outcome"><span class="s">Podáno</span><span class="t num"><i data-lucide="clock-3" class="i16"></i>07:41</span></div></div></div>
+          <div class="dose" data-state="refused"><div class="face"><span class="status"><i data-lucide="hand"></i></span><div class="grow"><div class="who">Jakub Veselý</div><div class="what"><b>Zyrtec</b> · 10 mg</div></div><div class="outcome"><span class="s">Odmítnuto</span><span class="t num">19:36 · Jana</span></div></div></div>
+          <div class="dose" data-state="absent"><div class="face"><span class="status"><i data-lucide="user-x"></i></span><div class="grow"><div class="who">Sofie Králová</div><div class="what"><b>Medikinet</b> · 10 mg</div><span class="chip-re"><i data-lucide="bell"></i>znovu v 8:41</span></div><div class="outcome"><span class="s">Není tu</span><span class="t num">07:41</span></div></div></div>
+          <div class="dose" data-state="double"><div class="face" style="background:var(--zd-danger-subtle)"><span class="status"><i data-lucide="copy"></i></span><div class="grow"><div class="who">Jakub Veselý</div><div class="what" style="color:var(--zd-danger-strong)"><b style="color:inherit">Možná dvojitá dávka</b> · Tereza 19:34, Jana 19:41</div></div><span class="btn sm on-danger">Vyřešit</span></div></div>
+          <div class="dose" data-state="given"><div class="face"><span class="status"><i data-lucide="check"></i></span><div class="grow"><div class="who">Jakub Veselý</div><div class="what">Vyřešeno: podána jedna dávka · Tereza 8:02</div></div></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Buttons -->
+    <section>
+      <h2>Buttons</h2>
+      <p class="cap">Min height 48 (56 for primary actions). Focus ring 2 px, offset 2 px.</p>
+      <div class="stack">
+        <div class="line"><span class="lbl">primary</span><span class="btn primary">Uložit</span><span class="btn primary pressed">Uložit</span><span class="btn primary focus-demo">Uložit</span></div>
+        <div class="line"><span class="lbl">loading / disabled</span><span class="btn primary"><span class="spinner"></span>Ukládám</span><span class="btn" aria-disabled="true">Uložit</span></div>
+        <div class="line"><span class="lbl">secondary</span><span class="btn secondary">Zrušit</span><span class="btn secondary pressed">Zrušit</span></div>
+        <div class="line"><span class="lbl">outline / ghost</span><span class="btn outline">Přidat lék</span><span class="btn ghost">Změnit</span></div>
+        <div class="line"><span class="lbl">danger</span><span class="btn danger">Smazat tábor</span></div>
+      </div>
+    </section>
+
+    <!-- Inputs -->
+    <section>
+      <h2>Text field</h2>
+      <p class="cap">Label above, help below, error replaces help. Validate on blur, then live.</p>
+      <div class="stack" style="width:100%">
+        <div class="field" style="width:100%"><label>Dávka</label><div class="input"><span class="ph">např. 10 mg nebo 1 tableta</span></div><span class="help">Jak ji předepsal lékař.</span></div>
+        <div class="field" style="width:100%"><label>Dávka</label><div class="input focus">10 mg|</div></div>
+        <div class="field" style="width:100%"><label>Telefon zákonného zástupce</label><div class="input error">+420 777 12</div><div class="err"><i data-lucide="circle-alert" class="i16"></i>Číslo má mít 9 číslic, např. 777 123 456.</div></div>
+      </div>
+    </section>
+
+    <!-- Callouts -->
+    <section>
+      <h2>Callouts</h2>
+      <p class="cap">Only for things that need action. Never stacked more than two.</p>
+      <div class="stack" style="width:100%">
+        <div class="callout warning" style="width:100%"><i data-lucide="alarm-clock-off" class="ic i20"></i><div><h3>Připomínky mohou přijít pozdě</h3><p>Android nepovolil přesné budíky. Povolte je, jinak se kolo může ozvat až o několik minut později.</p><div class="actions"><span class="btn sm secondary">Povolit</span></div></div></div>
+        <div class="callout info" style="width:100%"><i data-lucide="bell-off" class="ic i20"></i><div><h3 style="color:var(--zd-text-primary)">Připomínky jsou na tomto telefonu vypnuté</h3><p style="color:var(--zd-text-secondary)">Kola uvidíte tady, ale telefon nezazvoní. Zapnete je v Nastavení.</p></div></div>
+      </div>
+    </section>
+
+    <!-- Empty states -->
+    <section class="span3">
+      <h2>Empty, first-run and offline states</h2>
+      <p class="cap">Each one says what is going on and offers the next step.</p>
+      <div class="grid" style="grid-template-columns:repeat(4,1fr); gap:24px; margin-top:0">
+        <div class="empty"><i data-lucide="sun" class="i24 c-accent"></i><h3>Dnes žádné léky ani kontroly</h3><p>Kola se objeví, až dítěti přidáte lék s časem podání.</p><span class="btn sm secondary mt3">Přidat lék</span></div>
+        <div class="empty"><i data-lucide="inbox" class="i24 c-accent"></i><h3>Všechno vyřízeno</h3><p>Nové dotazníky a prohlášení od rodičů se objeví tady. Odkaz pro rodiče pošlete z karty dítěte.</p></div>
+        <div class="empty"><i data-lucide="users-round" class="i24 c-accent"></i><h3>Zatím žádné děti</h3><p>Přidejte dítě ručně, nebo pošlete rodičům odkaz a údaje vyplní sami.</p><span class="btn sm primary mt3">Přidat dítě</span></div>
+        <div class="empty"><i data-lucide="cloud-off" class="i24 c-accent"></i><h3>Tábor se ještě nestáhl</h3><p>Telefon potřebuje jednou signál, aby stáhl děti a léky. Pak už funguje i bez něj.</p><span class="btn sm secondary mt3">Zkusit znovu</span></div>
+      </div>
+    </section>
+
+    <!-- Skeleton + toast -->
+    <section>
+      <h2>Skeleton (first sync only)</h2>
+      <p class="cap">The local DB answers instantly; skeletons appear only while a joined camp downloads.</p>
+      <div style="width:100%;display:grid;gap:14px">
+        <div class="flex gap3 center"><div class="sk" style="width:44px;height:44px;border-radius:50%"></div><div class="grow"><div class="sk" style="width:40%;height:14px"></div><div class="sk mt2" style="width:70%;height:22px"></div></div></div>
+        <div class="flex gap3 center"><div class="sk" style="width:28px;height:28px;border-radius:50%"></div><div class="grow"><div class="sk" style="width:55%;height:16px"></div><div class="sk mt2" style="width:35%;height:12px"></div></div></div>
+        <div class="flex gap3 center"><div class="sk" style="width:28px;height:28px;border-radius:50%"></div><div class="grow"><div class="sk" style="width:48%;height:16px"></div><div class="sk mt2" style="width:30%;height:12px"></div></div></div>
+      </div>
+    </section>
+    <section>
+      <h2>Toast</h2>
+      <p class="cap">Undo for 5 s; announced politely; never covers the tab bar.</p>
+      <div class="stack" style="width:100%">
+        <div class="toast inline"><span class="msg"><b>Podáno</b> · Matyáš Procházka</span><button class="undo">Zpět</button><span class="timer"></span></div>
+        <div class="toast inline"><span class="msg">Odkaz pro rodiče zkopírován</span></div>
+      </div>
+    </section>
+    <section class="span2">
+      <h2>Inbox row (Došlé)</h2>
+      <p class="cap">Right = Převzít (opens the prefilled editor) · left reveals Bez změn and Označit · tap opens the detail with the same three buttons.</p>
+      <div style="width:100%;border-top:1px solid var(--zd-border-subtle)">
+        <div class="dose" style="min-height:80px"><div class="reveal given"><i data-lucide="check-check" class="armed"></i>Převzít</div><div class="face" style="transform:translateX(150px);padding-inline:12px;min-height:80px"><span class="status" style="border:0;width:10px;height:10px;background:var(--zd-accent-solid)"></span><div class="grow"><div class="who">Tomáš Novák</div><div class="what">Změna léků · Zyrtec 10 mg, večer</div></div></div></div>
+        <div class="dose" style="min-height:80px"><div style="position:absolute;inset:0;display:flex;justify-content:flex-end"><div style="width:96px;display:grid;place-items:center;align-content:center;gap:4px;background:var(--zd-gray-9);color:var(--zd-gray-1);font-weight:700;font-size:var(--zd-text-footnote)"><i data-lucide="archive" class="i20"></i>Bez změn</div><div style="width:96px;display:grid;place-items:center;align-content:center;gap:4px;background:var(--zd-warning-solid);color:var(--zd-text-on-warning);font-weight:700;font-size:var(--zd-text-footnote)"><i data-lucide="flag" class="i20"></i>Označit</div></div><div class="face" style="transform:translateX(-192px);padding-inline:12px;min-height:80px"><span class="status" style="border:0;width:10px;height:10px;background:var(--zd-accent-solid)"></span><div class="grow"><div class="who">Ema Kučerová · Zdravotní dotazník</div><div class="what">Alergie: pyl (sezónní). Léky: žádné.</div></div><span class="t-foot c3">včera</span></div></div>
+      </div>
+    </section>
+    <section>
+      <h2>Body-map pins</h2>
+      <p class="cap">Ink pins for recorded places, accent pin + halo for the one being placed. Laterality is the child's own (front view mirrors).</p>
+      <div class="bodymap" style="display:flex;gap:24px;justify-content:flex-start">
+        <svg class="fig" style="height:200px;width:auto" data-body data-view="front" data-pins="124,318;64,128"></svg>
+        <svg class="fig" style="height:200px;width:auto" data-body data-view="back" data-pins="161,182;100,110,s"></svg>
+      </div>
+    </section>
+    <section>
+      <h2>Accent and status ramps</h2>
+      <p class="cap">Steps 1–12 (Radix semantics). One accent; status hues only for status.</p>
+      <div style="width:100%">
+        <div class="swatch-row"><span class="t-caption c2">gray</span><div class="swatches" data-ramp="gray"></div></div>
+        <div class="swatch-row"><span class="t-caption c2">green</span><div class="swatches" data-ramp="green"></div></div>
+        <div class="swatch-row"><span class="t-caption c2">red</span><div class="swatches" data-ramp="red"></div></div>
+        <div class="swatch-row"><span class="t-caption c2">amber</span><div class="swatches" data-ramp="amber"></div></div>
+        <div class="swatch-row"><span class="t-caption c2">blue</span><div class="swatches" data-ramp="blue"></div></div>
+      </div>
+    </section>
+  </div>
+<script>
+  document.querySelectorAll('[data-ramp]').forEach((el) => {
+    for (let i = 1; i <= 12; i++) { const d = document.createElement('div'); d.style.background = `var(--zd-${el.dataset.ramp}-${i})`; d.style.boxShadow = 'inset 0 0 0 1px var(--zd-border-subtle)'; el.appendChild(d); }
+  });
+</script>
+<script src="https://unpkg.com/lucide@1.89.0/dist/umd/lucide.min.js"></script>
+<script src="assets/body.js"></script>
+<script src="assets/proto.js"></script>
+</body>
+</html>

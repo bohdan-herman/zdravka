@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Parent questionnaire — medicines step</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;700&display=block">
+<link rel="stylesheet" href="../../../packages/tokens/src/styles/tokens.css">
+<link rel="stylesheet" href="assets/proto.css">
+<style>
+  body { background: var(--zd-bg-canvas); }
+  .page { max-width: var(--zd-container-form); margin: 0 auto; padding: 0 var(--zd-screen-margin) 140px; }
+  .top { display: flex; justify-content: space-between; align-items: center; height: 56px; }
+  .saved { display: inline-flex; gap: 6px; align-items: center; font-size: var(--zd-text-footnote); color: var(--zd-text-secondary); }
+  .saved svg { color: var(--zd-success-text); }
+  .ctx { font-size: var(--zd-text-footnote); color: var(--zd-text-secondary); }
+  .steps { display: flex; gap: 4px; margin-top: 10px; }
+  .steps span { flex: 1; height: 4px; border-radius: 2px; background: var(--zd-gray-5); }
+  .steps span.done { background: var(--zd-accent-solid); }
+  .steps span.cur { background: var(--zd-accent-solid); }
+  .stepl { margin-top: 8px; font-size: var(--zd-text-footnote); font-weight: 700; color: var(--zd-text-secondary); }
+  h1 { font-size: var(--zd-text-title-1); line-height: var(--zd-text-title-1-lh); letter-spacing: var(--zd-text-title-1-ls); margin: 16px 0 8px; }
+  .lead { color: var(--zd-text-secondary); margin: 0 0 16px; max-width: var(--zd-measure); }
+  .med { border-top: 1px solid var(--zd-border-subtle); border-bottom: 1px solid var(--zd-border-subtle); padding: 16px 0; display: grid; gap: 16px; }
+  .med-h { display: flex; justify-content: space-between; align-items: center; }
+  .times { display: flex; gap: 8px; flex-wrap: wrap; }
+  .time-chip { display: inline-flex; align-items: center; gap: 4px; min-height: 48px; padding: 0 6px 0 14px; border-radius: var(--zd-radius-md); background: var(--zd-accent-subtle); color: var(--zd-accent-text); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .time-chip button { width: 36px; height: 36px; border: 0; background: none; color: inherit; display: grid; place-items: center; }
+  .add-time { min-height: 48px; padding: 0 14px; border-radius: var(--zd-radius-md); border: 0; background: var(--zd-bg-control); font-weight: 700; display: inline-flex; align-items: center; gap: 6px; }
+  .sticky { position: fixed; left: 0; right: 0; bottom: 0; background: var(--zd-bg-canvas); border-top: 1px solid var(--zd-border-subtle); padding: 12px var(--zd-screen-margin) calc(12px + env(safe-area-inset-bottom)); display: flex; gap: 12px; }
+  .sticky .btn.secondary { flex: 0 0 auto; }
+  .sticky .btn.primary { flex: 1; }
+  .errsum { border-left: 4px solid var(--zd-danger-solid); background: var(--zd-danger-subtle); padding: 12px 16px; border-radius: 0 var(--zd-radius-sm) var(--zd-radius-sm) 0; margin-top: 16px; }
+  .errsum h2 { margin: 0; font-size: var(--zd-text-body); color: var(--zd-danger-strong); }
+  .errsum a { color: var(--zd-danger-text); font-weight: 700; font-size: var(--zd-text-footnote); text-decoration: underline; text-underline-offset: 3px; }
+</style>
+</head>
+<body>
+<main class="page">
+  <div class="top">
+    <span class="wordmark"><span class="mark" aria-hidden="true"></span>Zdravka</span>
+  </div>
+  <p class="demo-note" style="margin:0 0 12px"><i data-lucide="info"></i>Ukázková data · nejde o právní ani zdravotní radu</p>
+  <div class="ctx">Bobří řeka 2026 · 12.–25. 7. · Tomáš</div>
+  <div class="steps" aria-hidden="true"><span class="done"></span><span class="done"></span><span class="cur"></span><span></span><span></span></div>
+  <div class="flex between center"><div class="stepl">Krok 3 z 5 · Léky</div><span class="saved stepl" role="status" style="font-weight:400"><i data-lucide="check" class="i16"></i>Uloženo v telefonu <span class="num">14:02</span></span></div>
+
+  <div class="errsum" role="alert" data-show-state="error">
+    <h2>Zkontrolujte jeden údaj</h2>
+    <a href="#dose">Napište dávku léku Zyrtec</a>
+  </div>
+
+  <h1>Jaké léky bude Tomáš na táboře brát?</h1>
+  <p class="lead">Jen léky, které má podávat zdravotník. Dávku napište tak, jak ji předepsal lékař — aplikace nic nepřepočítává.</p>
+
+  <label class="check" style="padding-top:0"><span class="box"></span><span>Tomáš nebere žádné léky</span></label>
+
+  <section class="med" aria-label="Lék 1">
+    <div class="med-h"><span class="t-title3">Lék 1</span><button class="btn ghost sm" style="color:var(--zd-danger-text)">Odebrat</button></div>
+    <div class="field">
+      <label for="n1">Název léku</label>
+      <div class="input" id="n1">Zyrtec</div>
+    </div>
+    <div class="field" data-show-state="default">
+      <label for="dose">Dávka</label>
+      <div class="input" id="dose">10 mg, 1 tableta</div>
+    </div>
+    <div class="field" data-show-state="error">
+      <label for="dose">Dávka</label>
+      <div class="input error focus-demo" id="dose" aria-invalid="true"><span class="ph">např. 10 mg nebo 1 tableta</span></div>
+      <div class="err"><i data-lucide="circle-alert" class="i16"></i>Napište dávku, např. 10 mg nebo 1 tableta.</div>
+    </div>
+    <div class="field">
+      <span class="label">Kdy podávat</span>
+      <div class="times">
+        <span class="time-chip">19:30<button aria-label="Odebrat 19:30"><i data-lucide="x" class="i16"></i></button></span>
+        <button class="add-time"><i data-lucide="plus" class="i20"></i>Přidat čas</button>
+      </div>
+      <span class="help">Čas podle tábora (Praha). Zdravotník tábora dostane připomínku.</span>
+    </div>
+    <label class="check"><span class="box"></span><span>Jen když je potřeba<br><span class="t-foot c2">například při alergické reakci</span></span></label>
+  </section>
+
+  <button class="btn outline block mt4"><i data-lucide="plus"></i>Přidat další lék</button>
+</main>
+
+<div class="sticky">
+  <button class="btn secondary lg" aria-label="Zpět na krok 2"><i data-lucide="arrow-left"></i></button>
+  <button class="btn primary lg">Pokračovat</button>
+</div>
+<script src="https://unpkg.com/lucide@1.89.0/dist/umd/lucide.min.js"></script>
+<script src="assets/body.js"></script>
+<script src="assets/proto.js"></script>
+</body>
+</html>

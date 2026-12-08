@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Child card</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;700&display=block">
+<link rel="stylesheet" href="../../../packages/tokens/src/styles/tokens.css">
+<link rel="stylesheet" href="assets/proto.css">
+<style>
+  .critical { margin-top: var(--zd-space-4); }
+  .facts { margin-top: var(--zd-space-2); }
+  .fact { display: flex; gap: var(--zd-space-3); align-items: center; min-height: 56px; border-bottom: 1px solid var(--zd-border-subtle); padding: 8px 0; }
+  .fact .k { width: 84px; flex: none; color: var(--zd-text-secondary); font-size: var(--zd-text-footnote); line-height: var(--zd-text-footnote-lh); }
+  .fact .v { flex: 1; min-width: 0; }
+  .call { width: 48px; height: 48px; border-radius: 50%; background: var(--zd-accent-solid); color: var(--zd-text-on-accent); display: grid; place-items: center; border: 0; flex: none; }
+  .call svg { width: 22px; height: 22px; }
+  .day { font-size: var(--zd-text-footnote); font-weight: 700; color: var(--zd-text-secondary); margin: var(--zd-space-5) 0 0; }
+  .entry { display: grid; grid-template-columns: 52px 1fr; gap: 0 var(--zd-space-3); padding: var(--zd-space-3) 0; border-bottom: 1px solid var(--zd-border-subtle); }
+  .entry time { color: var(--zd-text-secondary); font-size: var(--zd-text-footnote); line-height: var(--zd-text-body-lh); }
+  .entry .k { font-weight: 700; }
+  .entry .d { color: var(--zd-text-secondary); font-size: var(--zd-text-footnote); line-height: var(--zd-text-footnote-lh); }
+  .entry .by { color: var(--zd-text-tertiary); font-size: var(--zd-text-caption); line-height: var(--zd-text-caption-lh); margin-top: 2px; display: flex; gap: 4px; align-items: center; }
+  .entry.corrected .k, .entry.corrected .d { text-decoration: line-through; text-decoration-color: var(--zd-text-tertiary); color: var(--zd-text-tertiary); }
+  .tag { font-size: var(--zd-text-caption); font-weight: 700; color: var(--zd-text-secondary); background: var(--zd-bg-control); border-radius: 4px; padding: 0 6px; margin-left: 6px; text-decoration: none; display: inline-block; }
+  .followups { margin-top: 6px; font-size: var(--zd-text-footnote); line-height: var(--zd-text-footnote-lh); color: var(--zd-text-secondary); display: flex; gap: 6px; align-items: flex-start; }
+  .scroll-inner { padding-bottom: 200px; }
+</style>
+</head>
+<body>
+<div class="screen">
+  <div class="statusbar sys"><span class="num">7:46</span><span class="icons"><i data-lucide="plane"></i><i data-lucide="battery-medium"></i></span></div>
+
+  <div class="ios-only navbar-ios">
+    <span class="back"><i data-lucide="chevron-left"></i>Děti</span>
+    <span class="flex">
+      <button class="icon-btn accent" aria-label="Odkaz pro rodiče"><i data-lucide="link-2" class="i24"></i></button>
+      <button class="icon-btn accent" aria-label="Další akce"><i data-lucide="ellipsis" class="i24"></i></button>
+    </span>
+  </div>
+  <div class="android-only appbar-md" style="padding-left:4px">
+    <div class="bar">
+      <button class="icon-btn" aria-label="Zpět"><i data-lucide="arrow-left" class="i24"></i></button>
+      <span class="flex">
+        <button class="icon-btn" aria-label="Odkaz pro rodiče"><i data-lucide="link-2" class="i24"></i></button>
+        <button class="icon-btn" aria-label="Další akce"><i data-lucide="ellipsis-vertical" class="i24"></i></button>
+      </span>
+    </div>
+  </div>
+
+  <div class="scroll">
+    <div class="scroll-inner pad">
+      <h1 class="t-title1" style="margin:0">Tomáš Novák</h1>
+      <p class="subtitle num">10 let · Vydry · nar. 3. 5. 2016</p>
+
+      <!-- Critical strip: always on top, collapses to one line on scroll -->
+      <div class="critical">
+        <div class="callout danger">
+          <i data-lucide="triangle-alert" class="ic i20"></i>
+          <div class="grow">
+            <h3>Alergie: arašídy</h3>
+            <p>Anafylaxe. Adrenalinové pero je v lékárničce, krabička T. N.</p>
+          </div>
+        </div>
+        <div class="facts">
+          <div class="fact"><span class="k">Léky</span><span class="v"><b>Zyrtec</b> 10 mg · 19:30<br><span class="t-foot c2">EpiPen 0,3 mg · při anafylaxi</span></span></div>
+          <div class="fact"><span class="k">Pojišťovna</span><span class="v num">111 · VZP</span></div>
+          <div class="fact"><span class="k">Zástupce</span><span class="v"><span class="w6">Petra Nováková</span><br><span class="t-foot c2 num">+420 777 123 456</span></span><button class="call" aria-label="Volat Petra Nováková"><i data-lucide="phone"></i></button></div>
+        </div>
+      </div>
+
+      <div class="ios-only mt4">
+        <div class="segmented" role="tablist">
+          <button class="on" role="tab" aria-selected="true">Deník</button>
+          <button role="tab">Tělo · 2</button>
+          <button role="tab">Dokumenty · 2</button>
+        </div>
+      </div>
+      <div class="android-only mt3 bleed" style="padding:0">
+        <div class="tabs-md" role="tablist">
+          <button class="on" role="tab" aria-selected="true">Deník</button>
+          <button role="tab">Tělo · 2</button>
+          <button role="tab">Dokumenty · 2</button>
+        </div>
+      </div>
+
+      <p class="day">Dnes</p>
+      <div class="entry">
+        <time class="num">07:44</time>
+        <div>
+          <div class="k">Klíště · levé koleno</div>
+          <div class="d">Odstraněno celé, místo vydezinfikováno.</div>
+          <div class="followups"><i data-lucide="calendar-clock" class="i16" style="margin-top:2px"></i><span class="num">Kontroly po 20. 7. a pá 31. 7. (po táboře, půjde do zprávy rodičům)</span></div>
+          <div class="by"><i data-lucide="clock-3" class="i16"></i>Tereza · čeká na odeslání</div>
+        </div>
+      </div>
+      <p class="day">Středa 15. 7.</p>
+      <div class="entry">
+        <time class="num">19:32</time>
+        <div><div class="k">Podáno · Zyrtec 10 mg</div><div class="by">Jana</div></div>
+      </div>
+      <div class="entry">
+        <time class="num">14:26</time>
+        <div><div class="k">Úraz · odřený pravý loket</div><div class="d">Vydezinfikováno, náplast. Oprava záznamu ze 14:20.</div><div class="by">Jana</div></div>
+      </div>
+      <div class="entry corrected">
+        <time class="num">14:20</time>
+        <div><div class="k">Úraz · odřené pravé koleno<span class="tag">opraveno</span></div><div class="d">Vydezinfikováno, náplast.</div><div class="by">Jana</div></div>
+      </div>
+    </div>
+  </div>
+
+  <button class="fab" aria-label="Zapsat pro Tomáše"><i data-lucide="plus"></i><span>Zapsat</span></button>
+  <nav class="tabbar-ios sys ios-only">
+    <div class="tab"><i data-lucide="sun"></i>Dnes</div>
+    <div class="tab on"><i data-lucide="users-round"></i>Děti</div>
+    <div class="tab"><i data-lucide="inbox"></i>Došlé<span class="badge">3</span></div>
+    <div class="tab"><i data-lucide="tent"></i>Tábor</div>
+  </nav>
+  <nav class="navbar-md sys android-only">
+    <div class="tab"><span class="ind"><i data-lucide="sun"></i></span>Dnes</div>
+    <div class="tab on"><span class="ind"><i data-lucide="users-round"></i></span>Děti</div>
+    <div class="tab"><span class="ind"><i data-lucide="inbox"></i></span>Došlé<span class="badge">3</span></div>
+    <div class="tab"><span class="ind"><i data-lucide="tent"></i></span>Tábor</div>
+  </nav>
+  <div class="home-indicator ios-only"></div>
+  <div class="gesture-bar android-only"></div>
+</div>
+<script src="https://unpkg.com/lucide@1.89.0/dist/umd/lucide.min.js"></script>
+<script src="assets/body.js"></script>
+<script src="assets/proto.js"></script>
+</body>
+</html>

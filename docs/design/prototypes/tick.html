@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tick on the body map</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;700&display=block">
+<link rel="stylesheet" href="../../../packages/tokens/src/styles/tokens.css">
+<link rel="stylesheet" href="assets/proto.css">
+<style>
+  html[data-platform="ios"] .screen { background: var(--zd-bg-canvas); }
+  .ios-sheet { top: 64px; }
+  .sheet-head { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 8px 0 16px; flex: none; }
+  .sheet-head .cancel { color: var(--zd-accent-text); font-size: 17px; min-height: 48px; display: flex; align-items: center; }
+  .sheet-head h2 { margin: 0; font-size: 17px; font-weight: 700; position: absolute; left: 50%; transform: translateX(-50%); }
+  .md-dialog { position: absolute; inset: 40px 0 0 0; background: var(--zd-bg-raised); display: flex; flex-direction: column; z-index: 41; }
+  .md-head { height: 64px; display: flex; align-items: center; gap: 4px; padding: 0 8px 0 4px; flex: none; }
+  .md-head h2 { margin: 0; font-size: 22px; font-weight: 700; flex: 1; }
+  .body { flex: 1; overflow: hidden; padding: 0 var(--zd-screen-margin); }
+  .pick { display: flex; align-items: center; gap: 12px; min-height: 56px; border-bottom: 1px solid var(--zd-border-subtle); }
+  .pick .k { color: var(--zd-text-secondary); width: 64px; flex: none; font-size: var(--zd-text-footnote); }
+  .pick .v { flex: 1; font-weight: 600; }
+  .map-wrap { position: relative; margin-top: 8px; height: 348px; display: grid; place-items: center; }
+  .map-wrap svg.fig { height: 348px; width: auto; }
+  .footer .fu { padding: 0 0 10px; }
+  .map-wrap .side-mark.l { left: 26%; }
+  .map-wrap .side-mark.r { right: 26%; }
+  .maphint { text-align: center; font-size: var(--zd-text-footnote); color: var(--zd-text-secondary); margin: 4px 0 0; }
+  .maphint a { color: var(--zd-accent-text); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+  .toggle-row { display: flex; align-items: center; justify-content: space-between; min-height: 56px; border-bottom: 1px solid var(--zd-border-subtle); gap: 12px; }
+  .fu { display: flex; gap: 10px; padding: 12px 0; font-size: var(--zd-text-footnote); line-height: var(--zd-text-footnote-lh); color: var(--zd-text-secondary); }
+  .footer { padding: 12px var(--zd-screen-margin) 0; flex: none; background: var(--zd-bg-raised); border-top: 1px solid var(--zd-border-subtle); }
+  html[data-platform="ios"] .footer { padding-bottom: 42px; }
+  html[data-platform="android"] .footer { padding-bottom: 36px; }
+  .under { position: absolute; inset: 0; padding: 54px 16px 0; opacity: 1; }
+</style>
+</head>
+<body>
+<div class="screen">
+  <div class="statusbar sys" style="z-index:50"><span class="num">7:44</span><span class="icons"><i data-lucide="plane"></i><i data-lucide="battery-medium"></i></span></div>
+
+  <!-- iOS: form sheet (large detent) over the child card -->
+  <div class="ios-only">
+    <div class="under"><div class="t-title1" style="margin-top:56px">Tomáš Novák</div></div>
+    <div class="sheet-backdrop"></div>
+  </div>
+
+  <div class="sheet ios-sheet ios-only" role="dialog" aria-label="Klíště">
+    <div class="grabber"></div>
+    <div class="sheet-head"><button class="cancel" style="background:none;border:0;padding:0">Zrušit</button><h2>Klíště</h2><span></span></div>
+    <div class="body" data-include="form"></div>
+    <div class="footer"><div class="fu"><i data-lucide="calendar-clock" class="i20"></i><span class="num">Kontroly <b style="color:var(--zd-text-primary)">po 20. 7.</b> a <b style="color:var(--zd-text-primary)">pá 31. 7.</b> (po táboře → zpráva rodičům)</span></div><button class="btn primary lg block">Uložit klíště</button></div>
+  </div>
+
+  <!-- Android: full-screen dialog -->
+  <div class="md-dialog android-only" role="dialog" aria-label="Nové klíště">
+    <div class="md-head"><button class="icon-btn" aria-label="Zavřít"><i data-lucide="x" class="i24"></i></button><h2>Nové klíště</h2></div>
+    <div class="body" data-include="form"></div>
+    <div class="footer"><div class="fu"><i data-lucide="calendar-clock" class="i20"></i><span class="num">Kontroly <b style="color:var(--zd-text-primary)">po 20. 7.</b> a <b style="color:var(--zd-text-primary)">pá 31. 7.</b> (po táboře → zpráva rodičům)</span></div><button class="btn primary lg block">Uložit klíště</button></div>
+  </div>
+
+  <template id="form">
+    <div class="pick"><span class="k">Dítě</span><span class="v">Tomáš Novák <span class="c2 w6" style="font-weight:400">· Vydry</span></span><i data-lucide="chevron-right" class="i20 c3"></i></div>
+    <div class="pick"><span class="k">Kdy</span><span class="v num">Dnes 7:44</span><span class="c-accent w7 t-foot">Změnit</span></div>
+    <div class="mt3">
+      <div class="segmented ios-only" role="tablist"><button class="on">Zepředu</button><button>Zezadu</button></div>
+      <div class="segmented android-only" role="tablist" style="border-radius:20px"><button class="on" style="border-radius:18px">Zepředu</button><button style="border-radius:18px">Zezadu</button></div>
+    </div>
+    <div class="map-wrap bodymap">
+      <svg class="fig" data-body data-view="front" data-pins="124,318,s" role="img" aria-label="Postava zepředu, bod: levé koleno"></svg>
+      <span class="side-mark l" aria-hidden="true">P</span>
+      <span class="side-mark r" aria-hidden="true">L</span>
+      <span class="pin-label" style="left: calc(50% + 19px); top: 257px">levé koleno</span>
+    </div>
+    <p class="maphint">Podržte prst na místě přisátí · <a>Vybrat ze seznamu</a></p>
+    <div class="toggle-row mt2"><span class="w6">Odstraněno celé</span><span class="switch on" role="switch" aria-checked="true"></span></div>
+  </template>
+
+  <div class="home-indicator ios-only" style="z-index:60"></div>
+  <div class="gesture-bar android-only" style="z-index:60"></div>
+</div>
+<script>
+  document.querySelectorAll('[data-include]').forEach((el) => {
+    el.innerHTML = document.getElementById(el.dataset.include).innerHTML;
+  });
+</script>
+<script src="https://unpkg.com/lucide@1.89.0/dist/umd/lucide.min.js"></script>
+<script src="assets/body.js"></script>
+<script src="assets/proto.js"></script>
+</body>
+</html>

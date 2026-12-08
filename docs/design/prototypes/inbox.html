@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Došlé — parent submissions inbox</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;700&display=block">
+<link rel="stylesheet" href="../../../packages/tokens/src/styles/tokens.css">
+<link rel="stylesheet" href="assets/proto.css">
+<style>
+  .board {
+    display: flex; align-items: center; gap: 12px; margin-top: var(--zd-space-4);
+    padding: 12px 12px 12px 16px; border-radius: var(--zd-radius-md);
+    background: var(--zd-bg-subtle); box-shadow: inset 0 0 0 1px var(--zd-border-subtle);
+  }
+  .board .bar { display: flex; height: 6px; border-radius: 3px; overflow: hidden; margin-top: 8px; gap: 2px; }
+  .board .bar span:nth-child(1) { background: var(--zd-danger-solid); flex: 6; }
+  .board .bar span:nth-child(2) { background: var(--zd-warning-solid); flex: 2; }
+  .board .bar span:nth-child(3) { background: var(--zd-success-solid); flex: 38; }
+  .board .nums { font-size: var(--zd-text-footnote); line-height: var(--zd-text-footnote-lh); color: var(--zd-text-secondary); margin-top: 6px; }
+  .board .nums b { color: var(--zd-text-primary); }
+  .board .nums .miss { color: var(--zd-danger-text); font-weight: 700; }
+  .filters { margin-top: var(--zd-space-4); }
+  .sub { position: relative; overflow: hidden; border-bottom: 1px solid var(--zd-border-subtle); }
+  .sub .face { position: relative; z-index: 1; background: var(--zd-bg-canvas); display: grid; grid-template-columns: 12px 1fr auto; gap: 2px 10px; padding: 12px 0; min-height: 80px; }
+  .sub .unread { width: 10px; height: 10px; border-radius: 50%; background: var(--zd-accent-solid); margin-top: 7px; }
+  .sub .who { font-weight: 700; }
+  .sub.read .who { font-weight: 600; }
+  .sub .kind { font-size: var(--zd-text-footnote); line-height: var(--zd-text-footnote-lh); color: var(--zd-text-secondary); }
+  .sub .sum { grid-column: 2 / 4; font-size: var(--zd-text-footnote); line-height: var(--zd-text-footnote-lh); color: var(--zd-text-primary); }
+  .sub.read .sum { color: var(--zd-text-secondary); }
+  .sub time { font-size: var(--zd-text-footnote); color: var(--zd-text-tertiary); text-align: right; }
+  .sub .st { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; }
+  .sub .st svg { width: 15px; height: 15px; stroke-width: 2.6; }
+  .actions-left { position: absolute; inset: 0; display: flex; justify-content: flex-end; }
+  .actions-left div { width: 88px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: var(--zd-text-footnote); font-weight: 700; }
+  .actions-left .dismiss { background: var(--zd-gray-9); color: var(--zd-gray-1); }
+  [data-theme="dark"] .actions-left .dismiss { background: var(--zd-gray-7); color: var(--zd-gray-12); }
+  .actions-left .flag { background: var(--zd-warning-solid); color: var(--zd-text-on-warning); }
+  .actions-left svg { width: 22px; height: 22px; }
+  .scroll-inner { padding-bottom: 200px; }
+</style>
+</head>
+<body>
+<div class="screen">
+  <div class="statusbar sys"><span class="num">7:42</span><span class="icons"><i data-lucide="signal-high"></i><i data-lucide="wifi"></i><i data-lucide="battery-full"></i></span></div>
+
+  <div class="ios-only">
+    <div class="navbar-ios"><span></span><button class="sync-pill" data-state="synced" aria-label="Synchronizováno před chvílí"><i data-lucide="cloud-check"></i>Synchronizováno</button></div>
+    <div class="pad"><h1 class="large-title">Došlé</h1></div>
+  </div>
+  <div class="android-only appbar-md">
+    <div class="bar"><span></span><button class="sync-pill" data-state="synced" style="margin-right:12px"><i data-lucide="cloud-check"></i>Synchronizováno</button></div>
+    <h1>Došlé</h1>
+  </div>
+
+  <div class="scroll">
+    <div class="scroll-inner pad">
+      <a class="board" role="link" aria-label="Tabule odjezdu, 6 dětí bez platného prohlášení">
+        <div class="grow">
+          <div class="flex between center"><span class="w7">Tabule odjezdu</span><span class="t-foot c2 num">dnes v 9:00</span></div>
+          <div class="bar" aria-hidden="true"><span></span><span></span><span></span></div>
+          <div class="nums num"><span class="miss">6 chybí</span> · 2 příliš brzy · <b>38</b> platných z 46</div>
+        </div>
+        <i data-lucide="chevron-right" class="i20 c3"></i>
+      </a>
+
+      <div class="filters">
+        <div class="segmented ios-only"><button class="on">Nepřečtené · 4</button><button>Vše</button><button>Označené · 1</button></div>
+        <div class="android-only flex gap2">
+          <span class="btn sm" style="background:var(--zd-accent-subtle);color:var(--zd-accent-text);border-radius:8px"><i data-lucide="check" class="i16"></i>Nepřečtené · 4</span>
+          <span class="btn sm outline" style="border-radius:8px">Vše</span>
+          <span class="btn sm outline" style="border-radius:8px">Označené · 1</span>
+        </div>
+      </div>
+
+      <div class="mt3" style="border-top:1px solid var(--zd-border-subtle)">
+        <div class="sub bleed">
+          <div class="face bleed" style="margin:0">
+            <span class="unread" aria-label="Nepřečteno"></span>
+            <div><div class="who">Adéla Šťastná-Vondráčková</div><div class="kind">Prohlášení o bezinfekčnosti · Lišky</div></div>
+            <time class="num">7:38</time>
+            <div class="sum"><span class="st c-accent"><i data-lucide="circle-check"></i>Platné</span> · podpis: Lenka Šťastná, 7:36</div>
+          </div>
+        </div>
+
+        <!-- mid-swipe right: accept -->
+        <div class="sub bleed">
+          <div class="reveal given" style="padding-left:20px"><i data-lucide="check-check" class="armed"></i>Převzít</div>
+          <div class="face bleed" style="margin:0; transform: translateX(136px); box-shadow: var(--zd-shadow-1)">
+            <span class="unread"></span>
+            <div><div class="who">Tomáš Novák</div><div class="kind">Změna léků · Vydry</div></div>
+            <time class="num">7:21</time>
+            <div class="sum">Nový lék: Zyrtec 10 mg, večer 19:30</div>
+          </div>
+        </div>
+
+        <div class="sub bleed">
+          <div class="face bleed" style="margin:0">
+            <span class="unread"></span>
+            <div><div class="who">Kryštof Růžička</div><div class="kind">Prohlášení o bezinfekčnosti · Bobři</div></div>
+            <time class="num">7:02</time>
+            <div class="sum"><span class="st c-warning"><i data-lucide="calendar-x-2"></i>Příliš brzy</span> · podepsáno už pá 10. 7.</div>
+          </div>
+        </div>
+
+        <div class="sub bleed">
+          <div class="face bleed" style="margin:0">
+            <span class="unread"></span>
+            <div><div class="who">Ema Kučerová</div><div class="kind">Zdravotní dotazník · Lišky</div></div>
+            <time class="num">včera</time>
+            <div class="sum">Alergie: pyl (sezónní). Léky: žádné. Posudek přiložen (1 foto).</div>
+          </div>
+        </div>
+
+        <div class="sub bleed read">
+          <div class="face bleed" style="margin:0">
+            <span></span>
+            <div><div class="who">Matyáš Procházka</div><div class="kind">Zdravotní dotazník · Bobři</div></div>
+            <time class="num">10. 7.</time>
+            <div class="sum"><span class="st c-accent"><i data-lucide="check"></i>Převzato</span> · Euthyrox 50 µg ráno nalačno</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <nav class="tabbar-ios sys ios-only">
+    <div class="tab"><i data-lucide="sun"></i>Dnes</div>
+    <div class="tab"><i data-lucide="users-round"></i>Děti</div>
+    <div class="tab on"><i data-lucide="inbox"></i>Došlé<span class="badge">6</span></div>
+    <div class="tab"><i data-lucide="tent"></i>Tábor</div>
+  </nav>
+  <nav class="navbar-md sys android-only">
+    <div class="tab"><span class="ind"><i data-lucide="sun"></i></span>Dnes</div>
+    <div class="tab"><span class="ind"><i data-lucide="users-round"></i></span>Děti</div>
+    <div class="tab on"><span class="ind"><i data-lucide="inbox"></i></span>Došlé<span class="badge">6</span></div>
+    <div class="tab"><span class="ind"><i data-lucide="tent"></i></span>Tábor</div>
+  </nav>
+  <div class="home-indicator ios-only"></div>
+  <div class="gesture-bar android-only"></div>
+</div>
+<script src="https://unpkg.com/lucide@1.89.0/dist/umd/lucide.min.js"></script>
+<script src="assets/body.js"></script>
+<script src="assets/proto.js"></script>
+</body>
+</html>

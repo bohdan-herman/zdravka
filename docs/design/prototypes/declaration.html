@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Parent declaration — signature</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;700&display=block">
+<link rel="stylesheet" href="../../../packages/tokens/src/styles/tokens.css">
+<link rel="stylesheet" href="assets/proto.css">
+<style>
+  .page { max-width: var(--zd-container-form); margin: 0 auto; padding: 0 var(--zd-screen-margin) 120px; }
+  .top { display: flex; justify-content: space-between; align-items: center; height: 56px; }
+  .ctx { font-size: var(--zd-text-footnote); color: var(--zd-text-secondary); }
+  h1 { font-size: var(--zd-text-title-1); line-height: var(--zd-text-title-1-lh); letter-spacing: var(--zd-text-title-1-ls); margin: 12px 0 8px; }
+  .lead { color: var(--zd-text-secondary); margin: 0; }
+  .datebox { display: flex; gap: 12px; align-items: center; margin-top: 16px; padding: 12px 16px; border-radius: var(--zd-radius-md); background: var(--zd-bg-subtle); box-shadow: inset 0 0 0 1px var(--zd-border-subtle); }
+  .statements { margin-top: 8px; }
+  .statements .check { border-bottom: 1px solid var(--zd-border-subtle); padding: 14px 0; }
+  .pad-wrap { margin-top: 16px; }
+  .sigpad { position: relative; height: 168px; border-radius: var(--zd-radius-md); background: var(--zd-bg-raised); box-shadow: inset 0 0 0 var(--zd-border-control) var(--zd-border-strong); touch-action: none; overflow: hidden; }
+  .sigpad .base { position: absolute; left: 20px; right: 20px; bottom: 44px; border-bottom: 1.5px dashed var(--zd-border-default); }
+  .sigpad .x { position: absolute; left: 20px; bottom: 50px; color: var(--zd-text-tertiary); font-weight: 700; }
+  .sigpad svg.ink { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .sigpad svg.ink path { fill: none; stroke: var(--zd-ink); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  .sigpad .clear { position: absolute; right: 4px; top: 4px; }
+  .sticky { position: fixed; left: 0; right: 0; bottom: 0; background: var(--zd-bg-canvas); border-top: 1px solid var(--zd-border-subtle); padding: 12px var(--zd-screen-margin) calc(12px + env(safe-area-inset-bottom)); }
+  .legal { font-size: var(--zd-text-caption); line-height: var(--zd-text-caption-lh); color: var(--zd-text-secondary); margin-top: 12px; }
+</style>
+</head>
+<body>
+<main class="page">
+  <div class="top"><span class="wordmark"><span class="mark" aria-hidden="true"></span>Zdravka</span><span class="ctx">Tomáš · Bobří řeka 2026</span></div>
+
+  <p class="demo-note"><i data-lucide="info"></i>Ukázková data · nejde o právní ani zdravotní radu</p>
+  <h1>Prohlášení o bezinfekčnosti</h1>
+  <p class="lead">Podle zákona se podepisuje v den odjezdu nebo den předem. Zabere to minutu.</p>
+
+  <div class="datebox"><i data-lucide="calendar-check-2" class="i24 c-accent"></i><div><div class="w7 num">Neděle 12. 7. 2026</div><div class="t-foot c2">Dnes je den odjezdu — prohlášení platí.</div></div></div>
+
+  <div class="statements" role="group" aria-label="Prohlašuji, že">
+    <p class="w7" style="margin:20px 0 0">Prohlašuji, že Tomáš</p>
+    <label class="check on"><span class="box"><i data-lucide="check"></i></span><span>nejeví známky akutního onemocnění (horečka, průjem, kašel, vyrážka),</span></label>
+    <label class="check on"><span class="box"><i data-lucide="check"></i></span><span>nemá nařízenou karanténu ani jiné opatření hygienika nebo lékaře,</span></label>
+    <label class="check" data-show-state="default"><span class="box"></span><span>nemá za poslední 2 týdny známý kontakt s infekční nemocí.</span></label>
+    <label class="check on" data-show-state="typed"><span class="box"><i data-lucide="check"></i></span><span>nemá za poslední 2 týdny známý kontakt s infekční nemocí.</span></label>
+  </div>
+
+  <div class="field mt4">
+    <label for="name">Vaše jméno a příjmení</label>
+    <div class="input" id="name">Petra Nováková</div>
+  </div>
+
+  <div class="pad-wrap field" data-show-state="default">
+    <span class="label" id="sig-l">Podpis prstem</span>
+    <div class="sigpad" role="img" aria-labelledby="sig-l" aria-describedby="sig-h">
+      <span class="base"></span><span class="x">×</span>
+      <svg class="ink" viewBox="0 0 343 168" preserveAspectRatio="none" aria-hidden="true"><path d="M44 104 C 52 70, 62 58, 66 74 C 70 92, 58 118, 64 120 C 72 122, 80 84, 92 80 C 100 78, 96 104, 104 104 C 114 104, 116 86, 126 88 C 134 90, 128 108, 138 106 C 150 103, 156 70, 168 66 C 176 64, 170 100, 180 102 C 194 105, 200 84, 214 86 C 226 88, 222 102, 236 98 C 252 93, 262 80, 286 82"/></svg>
+      <button class="btn ghost sm clear">Smazat</button>
+    </div>
+    <span class="help" id="sig-h">Podepište se v rámečku. Telefon můžete otočit na šířku.</span>
+    <button class="btn ghost sm" style="justify-self:start;padding-left:0"><i data-lucide="type" class="i20"></i>Nemůžu se podepsat prstem</button>
+  </div>
+  <div class="pad-wrap field" data-show-state="typed">
+    <span class="label">Podpis</span>
+    <div class="callout info" style="background:var(--zd-bg-subtle);box-shadow:inset 0 0 0 1px var(--zd-border-subtle)"><i data-lucide="type" class="ic i20" style="color:var(--zd-text-secondary)"></i><div><h3 style="color:var(--zd-text-primary)">Podepíšete se jménem</h3><p style="color:var(--zd-text-secondary)">Vaše jméno výše a zaškrtnutá prohlášení stačí jako podpis.</p></div></div>
+    <button class="btn ghost sm" style="justify-self:start;padding-left:0"><i data-lucide="pen-line" class="i20"></i>Zpět k podpisu prstem</button>
+  </div>
+  <p class="legal">Odesláním potvrzujete, že údaje jsou pravdivé. Prohlášení uvidí jen zdravotník tábora; po 6 měsících od konce tábora se smaže. <b>Ukázková data · nejde o právní ani zdravotní radu.</b></p>
+</main>
+<div class="sticky">
+  <button class="btn primary lg block">Podepsat a odeslat</button>
+  <div class="t-foot c2 mt2" style="text-align:center" data-show-state="default">Zbývá zaškrtnout 1 prohlášení</div>
+</div>
+<script src="https://unpkg.com/lucide@1.89.0/dist/umd/lucide.min.js"></script>
+<script src="assets/body.js"></script>
+<script src="assets/proto.js"></script>
+</body>
+</html>

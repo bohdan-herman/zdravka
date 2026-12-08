@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dnes — medic's day</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;700&display=block">
+<link rel="stylesheet" href="../../../packages/tokens/src/styles/tokens.css">
+<link rel="stylesheet" href="assets/proto.css">
+<style>
+  .alert-wrap { margin-top: var(--zd-space-4); }
+  .hint {
+    display: flex; gap: 16px; flex-wrap: wrap;
+    font-size: var(--zd-text-caption); line-height: var(--zd-text-caption-lh);
+    color: var(--zd-text-secondary); padding: 10px 0 0;
+  }
+  .hint span { display: inline-flex; align-items: center; gap: 4px; }
+  .hint svg { width: 14px; height: 14px; }
+  .next-round .time { font-weight: 700; font-variant-numeric: tabular-nums; width: 52px; flex: none; }
+  .scroll-inner { padding-bottom: 200px; }
+</style>
+</head>
+<body>
+<div class="screen">
+  <!-- Status bar: airplane mode is on in this state -->
+  <div class="statusbar sys">
+    <span class="num">7:41</span>
+    <span class="icons"><i data-lucide="plane"></i><i data-lucide="battery-medium"></i></span>
+  </div>
+
+  <!-- iOS: native stack header with a large title -->
+  <div class="ios-only">
+    <div class="navbar-ios">
+      <span></span>
+      <button class="sync-pill" data-state="pending" aria-label="Offline, 2 záznamy čekají na odeslání">
+        <i data-lucide="cloud-off"></i> Offline · 2 čekají
+      </button>
+    </div>
+    <div class="pad">
+      <h1 class="large-title">Dnes</h1>
+      <p class="subtitle">pá 17. 7. · den 6 ze 14 · Bobří řeka 2026</p>
+    </div>
+  </div>
+
+  <!-- Android: medium top app bar -->
+  <div class="android-only appbar-md">
+    <div class="bar">
+      <span></span>
+      <button class="sync-pill" data-state="pending" aria-label="Offline, 2 záznamy čekají na odeslání" style="margin-right:12px">
+        <i data-lucide="cloud-off"></i> Offline · 2 čekají
+      </button>
+    </div>
+    <h1>Dnes</h1>
+    <p class="subtitle">pá 17. 7. · den 6 ze 14 · Bobří řeka 2026</p>
+  </div>
+
+  <div class="scroll">
+    <div class="scroll-inner pad">
+
+      <!-- Safety conflict -->
+      <div class="alert-wrap" data-show-state="default undo">
+        <button class="callout danger" role="alert" style="width:100%;border:0;text-align:left;font:inherit" aria-label="Možná dvojitá dávka: Jakub Veselý, Zyrtec ve čtvrtek 19:30, zapsali Tereza 19:34 a Jana 19:41. Vyřešit">
+          <i data-lucide="triangle-alert" class="ic i20"></i>
+          <span class="grow">
+            <span class="flex between center"><strong class="ctitle">Možná dvojitá dávka</strong><span class="w7 flex center" style="color:var(--zd-danger-text)">Vyřešit<i data-lucide="chevron-right" class="i20"></i></span></span>
+            <p><b>Jakub Veselý</b> · Zyrtec, čt 19:30<br><span class="num">Tereza 19:34 · Jana 19:41</span></p>
+          </span>
+        </button>
+      </div>
+
+      <!-- Current round -->
+      <section class="section" aria-label="Ranní léky v 7:30" data-show-state="default undo">
+        <div class="round-head">
+          <div class="ring" role="img" aria-label="Podáno 1 ze 3" data-show-state="default">
+            <svg viewBox="0 0 44 44"><circle class="track" cx="22" cy="22" r="19.5" fill="none" stroke-width="5"/><circle class="fill" cx="22" cy="22" r="19.5" fill="none" stroke-width="5" stroke-dasharray="122.5" stroke-dashoffset="81.7"/></svg>
+            <span class="label">1/3</span>
+          </div>
+          <div class="ring" role="img" aria-label="Podáno 2 ze 3" data-show-state="undo">
+            <svg viewBox="0 0 44 44"><circle class="track" cx="22" cy="22" r="19.5" fill="none" stroke-width="5"/><circle class="fill" cx="22" cy="22" r="19.5" fill="none" stroke-width="5" stroke-dasharray="122.5" stroke-dashoffset="40.8"/></svg>
+            <span class="label">2/3</span>
+          </div>
+          <div class="grow">
+            <div class="now-tag">PRÁVĚ TEĎ</div>
+            <div class="flex gap2 center"><span class="time">07:30</span><span class="name">Ranní léky</span></div>
+          </div>
+        </div>
+
+        <div class="rows">
+          <!-- given -->
+          <div class="dose bleed" data-state="given">
+            <div class="face">
+              <span class="status"><i data-lucide="check"></i></span>
+              <div class="grow">
+                <div class="who">Anička Dvořáková</div>
+                <div class="what"><b>Ventolin</b> · 2 vdechy</div>
+              </div>
+              <div class="outcome"><span class="s">Podáno</span><span class="t num">07:32 · Tereza</span></div>
+            </div>
+          </div>
+
+          <!-- mid-swipe right (default state) -->
+          <div class="dose bleed swiping" data-show-state="default">
+            <div class="reveal given"><i data-lucide="check" class="armed"></i> Podáno</div>
+            <div class="face" style="transform: translateX(132px)">
+              <span class="status"></span>
+              <div class="grow">
+                <div class="who">Matyáš Procházka</div>
+                <div class="what"><b>Euthyrox</b> · 50 µg, nalačno</div>
+              </div>
+            </div>
+          </div>
+          <!-- given (undo state) -->
+          <div class="dose bleed" data-state="given" data-show-state="undo">
+            <div class="face">
+              <span class="status"><i data-lucide="check"></i></span>
+              <div class="grow">
+                <div class="who">Matyáš Procházka</div>
+                <div class="what"><b>Euthyrox</b> · 50 µg, nalačno</div>
+              </div>
+              <div class="outcome"><span class="s">Podáno</span><span class="t num"><i data-lucide="clock-3" class="i16 pending-clock" aria-label="čeká na odeslání"></i>07:41</span></div>
+            </div>
+          </div>
+
+          <!-- open, with allergy marker -->
+          <div class="dose bleed">
+            <div class="face">
+              <span class="status" aria-label="Nepodáno"></span>
+              <div class="grow">
+                <div class="who">Sofie Králová <span class="allergy-mark"><i data-lucide="triangle-alert"></i>alergie</span></div>
+                <div class="what"><b>Medikinet</b> · 10 mg, 1 tableta</div>
+              </div>
+              <i data-lucide="chevron-right" class="i20 c3"></i>
+            </div>
+          </div>
+        </div>
+        <div class="hint" aria-hidden="true">
+          <span><i data-lucide="arrow-right"></i>podáno</span>
+          <span><i data-lucide="arrow-left"></i>odmítnuto</span>
+          <span><i data-lucide="chevrons-left"></i>dlouze: není tu</span>
+        </div>
+      </section>
+
+      <!-- Follow-ups -->
+      <section class="section" data-show-state="default undo">
+        <h2 class="section-label"><span>Kontroly</span></h2>
+        <div class="rows">
+          <div class="row bleed">
+            <i data-lucide="search-check" class="i24 c2"></i>
+            <div class="main">
+              <div class="title">Eliška Černá</div>
+              <div class="meta">Klíště, pravé podpaží · kontrola den 3</div>
+            </div>
+            <span class="trail">dnes</span><i data-lucide="chevron-right" class="i20 chev"></i>
+          </div>
+        </div>
+      </section>
+
+      <!-- Upcoming rounds -->
+      <section class="section" data-show-state="default undo">
+        <h2 class="section-label"><span>Další kola</span></h2>
+        <div class="rows">
+          <div class="row single next-round bleed"><span class="time">12:00</span><div class="main"><div class="title">Polední léky</div></div><span class="trail">1 dítě</span><i data-lucide="chevron-right" class="i20 chev"></i></div>
+          <div class="row single next-round bleed"><span class="time">19:30</span><div class="main"><div class="title">Večerní léky</div></div><span class="trail">4 děti</span><i data-lucide="chevron-right" class="i20 chev"></i></div>
+          <div class="row single next-round bleed"><span class="time">21:00</span><div class="main"><div class="title">Na noc</div></div><span class="trail">2 děti</span><i data-lucide="chevron-right" class="i20 chev"></i></div>
+        </div>
+      </section>
+
+      <!-- Empty state: quiet day -->
+      <section data-show-state="empty" style="padding-top: 96px; max-width: 320px">
+        <i data-lucide="sun" class="i24 c-accent" style="width:32px;height:32px"></i>
+        <h2 class="t-title3" style="margin:12px 0 4px">Dnes žádné léky ani kontroly</h2>
+        <p class="c2" style="margin:0">Až přidáte dítěti lék s časem podání, objeví se tady jako kolo s připomínkou. Úraz nebo klíště zapíšete tlačítkem Zapsat.</p>
+        <div class="flex gap2 mt4"><button class="btn secondary"><i data-lucide="pill"></i>Přidat lék</button></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Undo toast -->
+  <div class="toast" role="status" data-show-state="undo">
+    <span class="msg"><b>Podáno</b> · Matyáš Procházka</span>
+    <button class="undo">Zpět</button>
+    <span class="timer"></span>
+  </div>
+
+  <button class="fab" aria-label="Zapsat"><i data-lucide="plus"></i><span>Zapsat</span></button>
+
+  <nav class="tabbar-ios sys ios-only" aria-label="Hlavní navigace">
+    <div class="tab on"><i data-lucide="sun"></i>Dnes</div>
+    <div class="tab"><i data-lucide="users-round"></i>Děti</div>
+    <div class="tab"><i data-lucide="inbox"></i>Došlé<span class="badge">3</span></div>
+    <div class="tab"><i data-lucide="tent"></i>Tábor</div>
+  </nav>
+  <nav class="navbar-md sys android-only" aria-label="Hlavní navigace">
+    <div class="tab on"><span class="ind"><i data-lucide="sun"></i></span>Dnes</div>
+    <div class="tab"><span class="ind"><i data-lucide="users-round"></i></span>Děti</div>
+    <div class="tab"><span class="ind"><i data-lucide="inbox"></i></span>Došlé<span class="badge">3</span></div>
+    <div class="tab"><span class="ind"><i data-lucide="tent"></i></span>Tábor</div>
+  </nav>
+  <div class="home-indicator ios-only"></div>
+  <div class="gesture-bar android-only"></div>
+</div>
+<script src="https://unpkg.com/lucide@1.89.0/dist/umd/lucide.min.js"></script>
+<script src="assets/body.js"></script>
+<script src="assets/proto.js"></script>
+</body>
+</html>

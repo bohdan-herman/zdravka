@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parent report</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;600;700&display=block">
+<link rel="stylesheet" href="../../../packages/tokens/src/styles/tokens.css">
+<link rel="stylesheet" href="assets/proto.css">
+<style>
+  .page { max-width: var(--zd-container-report); margin: 0 auto; padding: 0 var(--zd-screen-margin) 64px; }
+  .top { display: flex; justify-content: space-between; align-items: center; height: 56px; }
+  h1 { font-size: var(--zd-text-title-1); line-height: var(--zd-text-title-1-lh); letter-spacing: var(--zd-text-title-1-ls); margin: 16px 0 4px; }
+  @media (min-width: 768px) { h1 { font-size: var(--zd-text-display); line-height: var(--zd-text-display-lh); } }
+  .meta { color: var(--zd-text-secondary); margin: 0; }
+  .glance { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 20px; border-top: 1px solid var(--zd-border-subtle); border-bottom: 1px solid var(--zd-border-subtle); }
+  .glance > div { padding: 12px 0; }
+  .glance > div + div { padding-left: 14px; border-left: 1px solid var(--zd-border-subtle); }
+  .glance .n { font-size: var(--zd-text-title-2); line-height: var(--zd-text-title-2-lh); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .glance .l { font-size: var(--zd-text-footnote); color: var(--zd-text-secondary); }
+  h2 { font-size: var(--zd-text-title-3); line-height: var(--zd-text-title-3-lh); margin: 32px 0 8px; }
+  .watch { margin-top: 24px; }
+  .two { display: grid; gap: 24px; }
+  @media (min-width: 768px) { .two { grid-template-columns: 220px 1fr; align-items: start; } }
+  .mini-map { display: flex; gap: 8px; justify-content: center; }
+  .mini-map figure { margin: 0; text-align: center; }
+  .mini-map svg { height: 220px; width: auto; }
+  .mini-map figcaption { font-size: var(--zd-text-caption); color: var(--zd-text-secondary); }
+  .ev { display: grid; grid-template-columns: 76px 1fr; gap: 0 12px; padding: 12px 0; border-bottom: 1px solid var(--zd-border-subtle); }
+  .ev time { color: var(--zd-text-secondary); font-size: var(--zd-text-footnote); line-height: var(--zd-text-body-lh); }
+  .ev .k { font-weight: 700; }
+  .ev .d { color: var(--zd-text-secondary); font-size: var(--zd-text-footnote); line-height: var(--zd-text-footnote-lh); }
+  .pnum { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--zd-pin); color: var(--zd-pin-ring); font-size: 13px; margin-right: 8px; vertical-align: 1px; }
+  table { width: 100%; border-collapse: collapse; font-size: var(--zd-text-footnote); }
+  th, td { text-align: left; padding: 10px 0; border-bottom: 1px solid var(--zd-border-subtle); }
+  th { color: var(--zd-text-secondary); font-weight: 600; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .foot { margin-top: 32px; font-size: var(--zd-text-footnote); color: var(--zd-text-secondary); }
+  @media print {
+    .noprint { display: none !important; }
+    .page { max-width: none; padding: 0; }
+  }
+</style>
+</head>
+<body>
+<main class="page">
+  <div class="top noprint">
+    <span class="wordmark"><span class="mark" aria-hidden="true"></span>Zdravka</span>
+    <button class="btn ghost sm"><i data-lucide="printer" class="i20"></i>Vytisknout</button>
+  </div>
+
+  <p class="demo-note noprint-keep" style="margin-top:8px"><i data-lucide="info"></i>Ukázková data · nejde o právní ani zdravotní radu</p>
+  <p class="meta" style="margin-top:16px">Zdravotní zpráva z tábora</p>
+  <h1>Tomáš Novák</h1>
+  <p class="meta">Bobří řeka 2026 · 12.–25. 7. 2026 · zdravotník: Tereza Malá</p>
+
+  <div class="glance">
+    <div><div class="n">1</div><div class="l">klíště</div></div>
+    <div><div class="n">1</div><div class="l">drobný úraz</div></div>
+    <div><div class="n">13 z 13</div><div class="l">dávek léku</div></div>
+  </div>
+
+  <div class="callout warning watch">
+    <i data-lucide="eye" class="ic i20"></i>
+    <div>
+      <h3>Na co dávat pozor</h3>
+      <p>Klíště z <b>pá 17. 7.</b> (levé koleno) bylo odstraněno celé. Do <b class="num">pá 14. 8.</b> sledujte místo přisátí. Při zarudnutí, které se zvětšuje, nebo při horečce zavolejte svému lékaři.</p>
+    </div>
+  </div>
+
+  <h2>Klíšťata a úrazy</h2>
+  <div class="two">
+    <div class="mini-map bodymap">
+      <figure><svg class="fig" data-body data-view="front" data-pins="124,318,,1" role="img" aria-label="Zepředu: levé koleno"></svg><figcaption>zepředu</figcaption></figure>
+      <figure><svg class="fig" data-body data-view="back" data-pins="161,182,,2" role="img" aria-label="Zezadu: pravý loket"></svg><figcaption>zezadu</figcaption></figure>
+    </div>
+    <div>
+      <div class="ev" style="border-top:1px solid var(--zd-border-subtle)"><time class="num">pá 17. 7.<br>7:44</time><div><div class="k"><span class="pnum">1</span>Klíště · levé koleno</div><div class="d">Odstraněno celé. Kontrola po 20. 7.: bez zarudnutí.</div></div></div>
+      <div class="ev"><time class="num">st 15. 7.<br>14:20</time><div><div class="k"><span class="pnum">2</span>Odřený pravý loket</div><div class="d">Vydezinfikováno, náplast. Zahojeno.</div></div></div>
+    </div>
+  </div>
+
+  <h2>Léky</h2>
+  <table>
+    <thead><tr><th>Lék</th><th>Kdy</th><th class="n">Podáno</th></tr></thead>
+    <tbody>
+      <tr><td>Zyrtec 10 mg</td><td class="num">večer 19:30</td><td class="n">13 z 13</td></tr>
+      <tr><td>EpiPen 0,3 mg</td><td>při anafylaxi</td><td class="n">nepoužito</td></tr>
+    </tbody>
+  </table>
+
+  <p class="foot">Zprávu uvidíte do 25. 1. 2027. Potom se podle zákona 258/2000 Sb. smaže spolu se všemi záznamy z tábora.</p>
+</main>
+<script src="https://unpkg.com/lucide@1.89.0/dist/umd/lucide.min.js"></script>
+<script src="assets/body.js"></script>
+<script src="assets/proto.js"></script>
+</body>
+</html>
