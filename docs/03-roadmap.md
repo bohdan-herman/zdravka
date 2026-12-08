@@ -77,9 +77,9 @@ technical assumptions proven or replaced.
 - [x] M0.5 **Spike A — data path:** Prisma 7 (`prisma-client`, `runtime = "workerd"`, `adapter-pg`) over Hyperdrive (caching off) from the deployed preview; interactive transaction with `set_config('app.user_id', …, true)`; prove a second request on a reused connection sees no actor; record CPU ms of a 50-row insert in Workers Logs
   — *done 2026-12-08 on the preview* (ADR-0004 § M0 outcome): the actor never outlives its transaction, also on a reused backend; 50 sequential inserts ≈ 1.2 s wall (round trips, so M2.3 batches), Worker CPU 76–233 ms for the spike, 0–6 ms for health; the spike route is removed
 - [ ] M0.6 **Spike B — device store:** Expo SDK 58 app with expo-router; Android dev build via EAS and the same JS in Expo Go on the iPhone; `expo-sqlite` with `useSQLCipher` (Android), key from SecureStore; runtime mode detection (`PRAGMA cipher_version` + Expo Go check): encrypted mode required in builds, unencrypted demo-only mode in Expo Go; Drizzle migration runs in both; `allowBackup: false`; CI check that every native dependency is an Expo SDK module included in Expo Go
-  — *code, tests and CI check done* (ADR-0012 § M0 outcome); pending: EAS Android dev build and the check on the iPhone in Expo Go
+  — *code, tests and CI check done* (ADR-0012 § M0 outcome). **On-device check deferred to after M9 by the author's decision (2026-12-08)**: the EAS Android dev build and the Expo Go check on the iPhone run once, on the finished app.
 - [ ] M0.7 **Spike C — auth:** Better Auth anonymous + bearer in the Worker with the Prisma adapter; sign in from the Android dev build and from Expo Go; token in SecureStore
-  — *Worker side done and tested; app code done* (ADR-0006 § M0 outcome); pending: sign-in on both phones
+  — *Worker side done and tested; app code done* (ADR-0006 § M0 outcome). **Sign-in on both phones deferred to after M9 by the author's decision (2026-12-08).**
 - [x] M0.8 Deploy to `zdravka-preview` (manual `wrangler deploy --env preview` with the author's yes); Neon `preview` branch migrated
   — *done 2026-12-08:* migration `20261208144919_init` on Neon `preview`; Hyperdrive `zdravka-preview`; https://zdravka-preview.bohdan-herman.workers.dev serves the placeholder (per-page CSP) and `/api/v1/health`
 - [x] M0.9 `packages/tokens`: placeholder `tokens.css` + generator to `dist/native.ts` (values come from the design-director)
@@ -90,6 +90,7 @@ landing placeholder and `/api/v1/health`; the Android dev build opens an encrypt
 iPhone runs in the detected unencrypted demo mode without crashing;
 the three spikes have a written outcome (works / fallback chosen) appended to
 the relevant ADRs.
+*M0 closed on 2026-12-08 without the on-device part:* CI green, preview live, spikes A–C written up; the two phone checks above are deferred to after M9 by the author's decision.
 **Tests:** unit (logger redaction, header middleware), integration (RLS context
 does not leak across pooled connections), CI gitleaks.
 **Closes:** T-01 (partly), T-05, T-28, T-29, T-31, T-32, T-39, T-40, T-41.
