@@ -111,6 +111,36 @@ batch transactions per query (Prisma's extension pattern) for reads and keep
 one interactive transaction only for sync push. CPU is not a constraint: the
 account is on Workers Paid (30 s default per request).
 
+
+## M0 outcome — spike A (2026-12-08)
+
+**Local part: works.** Prisma 7.10.1 (`prisma-client`, `runtime = "workerd"`)
+with `@prisma/adapter-pg` and `pg` 8.23.1 runs inside workerd and reaches
+Postgres 18 through the Hyperdrive binding (`localConnectionString`) as
+`zdravka_app`. `withRequestContext` (`apps/api/src/server/db/request-context.ts`)
+is implemented as decided above; integration tests prove on one pooled
+connection that the actor set with `set_config(…, true)` is gone after COMMIT
+and ROLLBACK, that the next transaction sees only its own actor and that
+concurrent requests stay apart. `POST /api/v1/spike/data-path` on `wrangler
+dev`: actor `null` before and after the transaction, the caller inside, 50
+Prisma inserts rolled back in 31–37 ms wall time.
+
+Facts found on the way:
+
+- The Prisma CLI resets only the schemas it manages, so a hand-made table in
+  schema `app` broke shadow-database replays. `app.camp_sync_counters` is
+  therefore a Prisma model in schema `app` (datasource `schemas` now lists
+  `app`); helper functions in `app` stay hand-written SQL.
+- Tests run with `@cloudflare/vitest-plugin` per project config; in a
+  multi-project Vitest run its module fallback resolved `pg-cloudflare`
+  without the `workerd` condition.
+
+**Deployed part: pending** the author's yes for the preview deployment
+(roadmap M0.5/M0.8): the same request against `zdravka-preview` over the real
+Hyperdrive, twice, to see a reused backend pid with no actor, and the request's
+`cpuTime` from Workers Logs. The spike route is deleted once the numbers are
+recorded here.
+
 ## Links
 
 - [Prisma v7 transactions](https://www.prisma.io/docs/orm/v7/prisma-client/queries/transactions)

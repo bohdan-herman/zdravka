@@ -47,6 +47,18 @@ apart.
 - Prisma does not know about policies; `migrate dev` will not regenerate them.
   Changing a table's RLS means writing a new migration by hand.
 
+
+## M0 notes (2026-12-08)
+
+The first migration (`prisma/migrations/20261208144919_init`) contains
+db/rls.sql §§ 1–2 in the order above. One change to the draft: the per-camp
+counter is a Prisma model (`CampSyncCounter`, schema `app`), because Prisma
+resets only the schemas it manages and a hand-made table in `app` broke
+shadow-database replays. Grants, CHECK constraints and the partial unique
+index stay hand-written. `pnpm db:check` (`prisma migrate diff
+--from-migrations … --to-schema … --exit-code`) runs in CI after `prisma
+migrate deploy` on a fresh database.
+
 ## Links
 
 - [Prisma config reference (v7)](https://www.prisma.io/docs/orm/v7/reference/prisma-config-reference)

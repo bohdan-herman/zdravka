@@ -11,8 +11,13 @@ offline-first mobile app.
 
 ## Status
 
-Stage: architecture approved by the author (2026-12-08; full scope, ~16.5
-engineer-days ≈ 3.5 weeks). Next: design-director, then M0.
+Stage: **M0 (foundation and spikes) built locally** on branch
+`feat/m0-foundation` (2026-12-08): workspace, CI, local Postgres 18 + first
+migration, Worker skeleton, Better Auth anonymous + bearer, static web export
+with CSP hashes, Expo app with runtime storage-mode detection. Waiting for the
+author: push, preview deploy (Worker secret, Hyperdrive), migrations on the
+Neon `preview` branch, EAS Android dev build, checks on both phones (roadmap
+M0.5–M0.8). Then M1.
 Release target: **store-ready, not published** — Android APK (GitHub Release)
 + an iPhone screen recording of the app in Expo Go. No TestFlight / Google Play (author's decision,
 2026-12-08). Optional M9 ships to TestFlight if the Apple account is bought.
@@ -50,25 +55,40 @@ db/rls.sql       architect's draft of roles, functions, triggers, RLS → moved 
 - `docs/02-architecture.md` — diagrams, data model, auth model, sync, API contracts, NFRs, env vars, AWS mapping
 - `docs/adr/` — 0001 Expo · 0002 one Worker (Hono + static Next) · 0003 Neon · 0004 Prisma + RLS · 0005 migrations · 0006 auth · 0007 R2 · 0008 offline sync · 0009 notifications · 0010 build/release · 0011 AI · 0012 on-device protection
 - `docs/security/threat-model.md` — T-01…T-44 mapped to roadmap tasks
+- `docs/security/checklist.md` — OWASP ASVS 5.0 L2 controls → code and tests (engineer)
+- `docs/perf/` — measured performance numbers (M0 baseline first)
 - `docs/infra/cloudflare.md` — Cloudflare setup, free-tier budget; config in `apps/api/wrangler.jsonc`
 - `docs/03-roadmap.md` — milestones M0…M9, estimate, manual tasks per milestone
 - `docs/design/**` — design direction, system, components, screens (design-director)
 
 ## Commands
 
-Planned; the engineer replaces this list with real commands in M0.
+Node 24 and pnpm 12 (`packageManager` in package.json); Docker for Postgres.
 
 ```
-pnpm install
-docker compose up -d                 # local Postgres 18
-pnpm db:migrate                      # prisma migrate dev (owner URL from .env)
-pnpm dev:api                         # wrangler dev → http://localhost:8787 (API + static web)
-pnpm dev:mobile                      # expo start --dev-client
-pnpm test                            # unit + component + integration
-pnpm test:e2e                        # Playwright (web)
-pnpm lint && pnpm typecheck
-eas build --profile apk -p android   # release APK (author's Expo login)
-npx expo start                       # iPhone: Expo Go, signed in to the same Expo account
+pnpm install                          # also runs `prepare`: native tokens, Prisma client, Worker Env types
+cp .env.example .env                  # owner URL for Prisma Migrate (local values are in the file's comments)
+cp apps/api/.dev.vars.example apps/api/.dev.vars   # APP_ENV=development, http://localhost:8787 URLs, a 32+ char secret
+pnpm db:up                            # Postgres 18 in Docker on 127.0.0.1:56432 (creates zdravka_app LOGIN locally)
+pnpm db:deploy                        # apply migrations (pnpm db:migrate = prisma migrate dev for new ones)
+pnpm db:check                         # schema and migrations agree (prisma migrate diff --exit-code)
+
+pnpm dev:api                          # web static export + wrangler dev on http://0.0.0.0:8787 (API + pages)
+pnpm dev:mobile                       # expo start (dev build); `pnpm --filter @zdravka/mobile start:go` for Expo Go
+                                      # set EXPO_PUBLIC_API_BASE_URL in apps/mobile/.env (Mac's LAN IP or the preview URL)
+
+pnpm lint && pnpm typecheck && pnpm format:check
+pnpm test                             # unit (Vitest, Node) + API in workerd + mobile (jest-expo)
+pnpm test:integration                 # API in workerd against Docker Postgres as zdravka_app (needs db:up + db:deploy)
+pnpm build                            # static export + Worker bundle (wrangler deploy --dry-run, nothing uploaded)
+pnpm check:bundle-secrets             # canary scan: no secret or env file in the Worker bundle or static assets
+pnpm check:expo-go                    # every native dependency of the app is part of Expo Go
+pnpm --filter @zdravka/tokens check   # dist/native.ts matches tokens.css
+pnpm --filter @zdravka/mobile run doctor   # expo-doctor + expo install --check
+
+# Only with the author's yes (external):
+pnpm --filter @zdravka/api exec wrangler deploy --env preview
+cd apps/mobile && eas build --profile development -p android
 ```
 
 ## Conventions
@@ -121,5 +141,7 @@ roadmap checkboxes updated · committed.
 ## Never
 
 - Never push, deploy, create cloud resources or spend money without the author's yes.
+- Never apply migrations to Neon from a feature branch or a development session: they reach the
+  `preview` branch only after a merge to `main` with green CI, through a separate release step.
 - Never weaken a security control or a test to get green.
 - Private planning notes stay outside the repository.

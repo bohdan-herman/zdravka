@@ -125,6 +125,16 @@ which is why the MVP uses plain camera capture), drop it. If Expo tooling
 blocks a native need, `expo prebuild` output can be edited with a local config
 plugin; abandoning Expo is not expected.
 
+
+## M0 notes (2026-12-08)
+
+Pinned to the versions of Expo SDK 58's `bundledNativeModules.json` (expo
+58.1.1, React Native 0.88.1, React 19.3.0); `expo-doctor` and `expo install
+--check` pass. `pnpm check:expo-go` (scripts/check-expo-go.ts) fails CI when a
+native dependency is not in the allow-list of modules checked against React
+Native Directory's `expoGo` flag. Fonts (Atkinson Hyperlegible Next) are not
+loaded yet; the M0 diagnostics screen uses the system font.
+
 ## Links
 
 - [Expo SDK 58 changelog](https://expo.dev/changelog/sdk-58)
