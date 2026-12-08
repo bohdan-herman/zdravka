@@ -24,9 +24,9 @@
 //   plain UUID plus a name snapshot, deliberately without a foreign key, so deleting
 //   an account never deletes or blanks the legal record.
 // - Objects Prisma cannot express (RLS, FORCE RLS, roles, grants, SECURITY DEFINER
-//   functions, triggers, partial unique indexes, check constraints, the app schema
-//   with app.camp_sync_counters) are in db/rls.sql and become hand-written SQL in
-//   the migrations.
+//   functions, triggers, partial unique indexes, check constraints) are
+//   hand-written SQL inside the Prisma migrations (ADR-0005); db/rls.sql holds
+//   the parts not migrated yet.
 
 generator client {
   provider = "prisma-client"
@@ -36,18 +36,20 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  schemas  = ["public", "auth"]
+  schemas  = ["public", "auth", "app"]
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // auth schema — Better Auth core tables (anonymous + bearer plugins).
-// The shape is indicative: at M1 the engineer regenerates it with the Better Auth
-// CLI for the pinned version and keeps the @@map / @map / @@schema conventions.
+// Checked against better-auth 1.7.30 in M0 (core tables + anonymous plugin +
+// database rate-limit storage). Better Auth 1.7 validates this shape at runtime
+// (advanced.database.validateSchema). With generateId: "uuid" it omits ids on
+// insert, so every id has a database default.
 // Only zdravka_app can reach this schema; RLS is not used here (see ADR-0004).
 // ─────────────────────────────────────────────────────────────────────────────
 
 model User {
-  id            String    @id @db.Uuid // Better Auth advanced.database.generateId = "uuid"
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid // generateId: "uuid" → Better Auth omits the id and relies on this default
   name          String
   email         String    @unique // anonymous plugin generates a placeholder address
   emailVerified Boolean   @default(false) @map("email_verified")
@@ -64,7 +66,7 @@ model User {
 }
 
 model Session {
-  id        String   @id @db.Uuid
+  id        String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   token     String   @unique
   expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
   ipAddress String?  @map("ip_address") // IP tracking disabled in config; column kept for the library
@@ -81,7 +83,7 @@ model Session {
 }
 
 model Account {
-  id                    String    @id @db.Uuid
+  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   accountId             String    @map("account_id")
   providerId            String    @map("provider_id")
   userId                String    @map("user_id") @db.Uuid
@@ -102,7 +104,7 @@ model Account {
 }
 
 model Verification {
-  id         String   @id @db.Uuid
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   identifier String
   value      String
   expiresAt  DateTime @map("expires_at") @db.Timestamptz(6)
@@ -115,7 +117,7 @@ model Verification {
 }
 
 model RateLimit {
-  id          String @id @db.Uuid
+  id          String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   key         String @unique
   count       Int
   lastRequest BigInt @map("last_request")
@@ -330,6 +332,7 @@ model Camp {
   documents         ChildDocument[]
   appliedMutations  AppliedMutation[]
   syncChanges       SyncChange[]
+  syncCounter       CampSyncCounter?
   auditEvents       AuditEvent[]
 
   @@index([purgeAfter]) // purge job
@@ -672,6 +675,17 @@ model SyncChange {
   @@index([campId, entity, rowId, seq]) // compaction
   @@map("sync_changes")
   @@schema("public")
+}
+
+/// Per-camp sequence for the change log (ADR-0008). Lives in schema app: only the
+/// SECURITY DEFINER capture function touches it (zdravka_app has no grant).
+model CampSyncCounter {
+  campId String @id @map("camp_id") @db.Uuid
+  camp   Camp   @relation(fields: [campId], references: [id], onDelete: Cascade)
+  seq    BigInt @default(0)
+
+  @@map("camp_sync_counters")
+  @@schema("app")
 }
 
 /// Security-relevant events, readable by the camp's medic. Deleted with the camp.
