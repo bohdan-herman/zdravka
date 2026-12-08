@@ -1,0 +1,561 @@
+/*
+ * Zdravka design tokens — the single source of truth for the web pages
+ * (Tailwind CSS 4) and the Expo app (generated React Native tokens).
+ *
+ * Owner: design-director. Spec: docs/design/02-design-system.md.
+ * Contrast of every text and boundary pair is checked by
+ * docs/design/scripts/contrast.mjs (results in docs/design/contrast.md).
+ *
+ * Structure (the native generator relies on it — keep it):
+ *   1. :root                      primitives (light) + theme-independent tokens
+ *   2. [data-theme="dark"]        primitives (dark) — designed, not inverted
+ *   3. :root (roles)              semantic roles that reference primitives
+ *   4. [data-theme] role overrides that differ by theme
+ *   5. [data-contrast="more"]     stronger text and borders (iOS Increase
+ *                                 Contrast, Android high-contrast text,
+ *                                 prefers-contrast: more)
+ *   6. @theme inline              Tailwind 4 namespaces mapped onto the roles;
+ *                                 Tailwind's default palette is removed
+ *
+ * Rules for the generator (packages/tokens/scripts/build-native.ts):
+ *   - Colours are authored in OKLCH inside the sRGB gamut; convert to hex.
+ *   - Resolve var() chains; emit { light, dark, lightMore, darkMore } maps.
+ *   - Lengths are px → React Native dp numbers (1px = 1dp).
+ *   - --zd-spring-* hold "stiffness damping mass" → Reanimated withSpring config.
+ *   - --zd-ease-* hold cubic-bezier() → Reanimated Easing.bezier(x1, y1, x2, y2).
+ *   - --zd-font-weight-* map to the loaded family names (see 02-design-system.md §2).
+ *
+ * The web sets data-theme on <html> before first paint (tiny inline script,
+ * hashed in the CSP): stored choice, else prefers-color-scheme.
+ */
+
+/* ───────────────────────── 1. Primitives — light ───────────────────────── */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+
+  /* Neutral, tinted toward the accent hue (155). Steps follow Radix semantics:
+     1–2 backgrounds · 3–5 controls · 6–8 borders · 9–10 solids · 11–12 text.
+     Step 8 is deliberately dark: it is the boundary of inputs (≥ 3:1). */
+  --zd-gray-1: oklch(0.993 0.002 155);
+  --zd-gray-2: oklch(0.975 0.004 155);
+  --zd-gray-3: oklch(0.953 0.005 155);
+  --zd-gray-4: oklch(0.932 0.006 155);
+  --zd-gray-5: oklch(0.91 0.007 155);
+  --zd-gray-6: oklch(0.885 0.008 155);
+  --zd-gray-7: oklch(0.81 0.009 155);
+  --zd-gray-8: oklch(0.6 0.01 155);
+  --zd-gray-9: oklch(0.56 0.01 155);
+  --zd-gray-10: oklch(0.5 0.01 155);
+  --zd-gray-11: oklch(0.42 0.012 155);
+  --zd-gray-12: oklch(0.22 0.012 155);
+
+  /* Accent — "first-aid green" (the green of the first-aid safety sign, not
+     the protected red cross). Also the colour of a given dose (success). */
+  --zd-green-1: oklch(0.988 0.012 152);
+  --zd-green-2: oklch(0.97 0.025 152);
+  --zd-green-3: oklch(0.945 0.045 152);
+  --zd-green-4: oklch(0.918 0.062 152);
+  --zd-green-5: oklch(0.885 0.08 152);
+  --zd-green-6: oklch(0.84 0.095 152);
+  --zd-green-7: oklch(0.77 0.115 152);
+  --zd-green-8: oklch(0.68 0.14 152);
+  --zd-green-9: oklch(0.5 0.125 152);
+  --zd-green-10: oklch(0.455 0.115 152);
+  --zd-green-11: oklch(0.45 0.112 152);
+  --zd-green-12: oklch(0.28 0.06 152);
+
+  /* Danger — allergies, possible double dose, missing declaration. */
+  --zd-red-1: oklch(0.99 0.003 27);
+  --zd-red-2: oklch(0.975 0.01 27);
+  --zd-red-3: oklch(0.952 0.02 27);
+  --zd-red-4: oklch(0.928 0.032 27);
+  --zd-red-5: oklch(0.9 0.046 27);
+  --zd-red-6: oklch(0.86 0.066 27);
+  --zd-red-7: oklch(0.8 0.11 27);
+  --zd-red-8: oklch(0.7 0.15 27);
+  --zd-red-9: oklch(0.53 0.195 27);
+  --zd-red-10: oklch(0.49 0.185 27);
+  --zd-red-11: oklch(0.49 0.18 27);
+  --zd-red-12: oklch(0.3 0.09 27);
+
+  /* Warning — refused dose, declaration signed too early, inexact alarms.
+     The solid is bright amber and carries dark text. */
+  --zd-amber-1: oklch(0.992 0.007 85);
+  --zd-amber-2: oklch(0.98 0.019 85);
+  --zd-amber-3: oklch(0.96 0.038 85);
+  --zd-amber-4: oklch(0.938 0.054 82);
+  --zd-amber-5: oklch(0.912 0.074 80);
+  --zd-amber-6: oklch(0.875 0.1 78);
+  --zd-amber-7: oklch(0.82 0.14 76);
+  --zd-amber-8: oklch(0.76 0.15 72);
+  --zd-amber-9: oklch(0.8 0.16 78);
+  --zd-amber-10: oklch(0.76 0.16 72);
+  --zd-amber-11: oklch(0.48 0.105 58);
+  --zd-amber-12: oklch(0.3 0.06 55);
+
+  /* Info — "not here" (the slot stays open), neutral system notices. */
+  --zd-blue-1: oklch(0.99 0.003 250);
+  --zd-blue-2: oklch(0.975 0.01 250);
+  --zd-blue-3: oklch(0.953 0.02 250);
+  --zd-blue-4: oklch(0.93 0.03 250);
+  --zd-blue-5: oklch(0.9 0.045 250);
+  --zd-blue-6: oklch(0.86 0.064 250);
+  --zd-blue-7: oklch(0.8 0.1 250);
+  --zd-blue-8: oklch(0.7 0.13 250);
+  --zd-blue-9: oklch(0.52 0.135 250);
+  --zd-blue-10: oklch(0.48 0.13 250);
+  --zd-blue-11: oklch(0.48 0.13 250);
+  --zd-blue-12: oklch(0.3 0.07 250);
+
+  --zd-white: oklch(1 0 0);
+  --zd-scrim: oklch(0.2 0.012 155 / 0.4);
+  --zd-shadow-color: 0.2 0.012 155;
+}
+
+/* ───────────────────────── 2. Primitives — dark ───────────────────────── */
+/* Designed for night rounds in a tent: no pure black (it smears on OLED and
+   makes white text halate), surfaces get lighter as they rise, solids carry
+   dark text, primary text is 0.95 not 1.0. */
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --zd-gray-1: oklch(0.18 0.008 155);
+  --zd-gray-2: oklch(0.205 0.009 155);
+  --zd-gray-3: oklch(0.235 0.01 155);
+  --zd-gray-4: oklch(0.26 0.011 155);
+  --zd-gray-5: oklch(0.285 0.012 155);
+  --zd-gray-6: oklch(0.31 0.012 155);
+  --zd-gray-7: oklch(0.37 0.013 155);
+  --zd-gray-8: oklch(0.56 0.012 155);
+  --zd-gray-9: oklch(0.62 0.012 155);
+  --zd-gray-10: oklch(0.7 0.01 155);
+  --zd-gray-11: oklch(0.8 0.008 155);
+  --zd-gray-12: oklch(0.95 0.005 155);
+
+  --zd-green-1: oklch(0.2 0.02 152);
+  --zd-green-2: oklch(0.225 0.03 152);
+  --zd-green-3: oklch(0.26 0.045 152);
+  --zd-green-4: oklch(0.29 0.058 152);
+  --zd-green-5: oklch(0.325 0.07 152);
+  --zd-green-6: oklch(0.37 0.085 152);
+  --zd-green-7: oklch(0.43 0.1 152);
+  --zd-green-8: oklch(0.52 0.12 152);
+  --zd-green-9: oklch(0.74 0.16 152);
+  --zd-green-10: oklch(0.78 0.15 152);
+  --zd-green-11: oklch(0.8 0.14 152);
+  --zd-green-12: oklch(0.92 0.06 152);
+
+  --zd-red-1: oklch(0.205 0.025 27);
+  --zd-red-2: oklch(0.23 0.04 27);
+  --zd-red-3: oklch(0.265 0.06 27);
+  --zd-red-4: oklch(0.295 0.075 27);
+  --zd-red-5: oklch(0.33 0.09 27);
+  --zd-red-6: oklch(0.38 0.105 27);
+  --zd-red-7: oklch(0.44 0.125 27);
+  --zd-red-8: oklch(0.53 0.15 27);
+  --zd-red-9: oklch(0.7 0.17 27);
+  --zd-red-10: oklch(0.74 0.15 27);
+  --zd-red-11: oklch(0.78 0.12 27);
+  --zd-red-12: oklch(0.92 0.04 27);
+
+  --zd-amber-1: oklch(0.205 0.02 75);
+  --zd-amber-2: oklch(0.23 0.032 75);
+  --zd-amber-3: oklch(0.265 0.045 75);
+  --zd-amber-4: oklch(0.295 0.052 75);
+  --zd-amber-5: oklch(0.33 0.062 75);
+  --zd-amber-6: oklch(0.38 0.072 75);
+  --zd-amber-7: oklch(0.45 0.088 75);
+  --zd-amber-8: oklch(0.56 0.108 75);
+  --zd-amber-9: oklch(0.82 0.15 80);
+  --zd-amber-10: oklch(0.86 0.14 82);
+  --zd-amber-11: oklch(0.85 0.13 80);
+  --zd-amber-12: oklch(0.94 0.05 85);
+
+  --zd-blue-1: oklch(0.205 0.025 250);
+  --zd-blue-2: oklch(0.23 0.04 250);
+  --zd-blue-3: oklch(0.265 0.055 250);
+  --zd-blue-4: oklch(0.295 0.068 250);
+  --zd-blue-5: oklch(0.33 0.08 250);
+  --zd-blue-6: oklch(0.38 0.095 250);
+  --zd-blue-7: oklch(0.44 0.11 250);
+  --zd-blue-8: oklch(0.53 0.13 250);
+  --zd-blue-9: oklch(0.74 0.12 250);
+  --zd-blue-10: oklch(0.78 0.11 250);
+  --zd-blue-11: oklch(0.8 0.1 250);
+  --zd-blue-12: oklch(0.93 0.03 250);
+
+  --zd-scrim: oklch(0.08 0.005 155 / 0.6);
+  --zd-shadow-color: 0.05 0.005 155;
+}
+
+/* ───────────────── 1b. Theme-independent tokens (all platforms) ───────────────── */
+:root {
+  /* Typography — one family: Atkinson Hyperlegible Next (Braille Institute).
+     App scale: body 17, ratio 1.2 above body, 1.125 below. Fixed sizes in the
+     app (scaled by the OS text-size setting); fluid sizes only on the landing. */
+  --zd-font-sans: "Atkinson Hyperlegible Next", ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", Roboto, sans-serif;
+  --zd-font-weight-regular: 400;
+  --zd-font-weight-medium: 500;
+  --zd-font-weight-semibold: 600;
+  --zd-font-weight-bold: 700;
+  /* React Native: each weight is its own family (@expo-google-fonts). */
+  --zd-font-native-regular: AtkinsonHyperlegibleNext_400Regular;
+  --zd-font-native-medium: AtkinsonHyperlegibleNext_500Medium;
+  --zd-font-native-semibold: AtkinsonHyperlegibleNext_600SemiBold;
+  --zd-font-native-bold: AtkinsonHyperlegibleNext_700Bold;
+
+  --zd-text-caption: 13px;      /* timestamps, tab labels (web), meta */
+  --zd-text-caption-lh: 18px;
+  --zd-text-caption-ls: 0.01em;
+  --zd-text-footnote: 15px;     /* secondary lines, helper text */
+  --zd-text-footnote-lh: 20px;
+  --zd-text-footnote-ls: 0;
+  --zd-text-body: 17px;         /* default: rows, inputs, buttons, paragraphs */
+  --zd-text-body-lh: 24px;
+  --zd-text-body-ls: 0;
+  --zd-text-title-3: 20px;      /* section headers, sheet titles */
+  --zd-text-title-3-lh: 26px;
+  --zd-text-title-3-ls: -0.005em;
+  --zd-text-title-2: 24px;      /* round time, child name in card */
+  --zd-text-title-2-lh: 30px;
+  --zd-text-title-2-ls: -0.01em;
+  --zd-text-title-1: 28px;      /* screen titles (Android top app bar large) */
+  --zd-text-title-1-lh: 34px;
+  --zd-text-title-1-ls: -0.012em;
+  --zd-text-display: 34px;      /* iOS large title, web page title on phone */
+  --zd-text-display-lh: 40px;
+  --zd-text-display-ls: -0.015em;
+  /* Largest OS text-size multiplier each role accepts (React Native
+     maxFontSizeMultiplier). Body text reaches 200 %; titles stop earlier
+     because they are already large and must not push content off screen. */
+  --zd-text-caption-max-scale: 2;
+  --zd-text-footnote-max-scale: 2;
+  --zd-text-body-max-scale: 2;
+  --zd-text-title-3-max-scale: 1.8;
+  --zd-text-title-2-max-scale: 1.6;
+  --zd-text-title-1-max-scale: 1.5;
+  --zd-text-display-max-scale: 1.35;
+  /* Landing page only (fluid, Utopia 375 → 1440 px). */
+  --zd-text-hero: clamp(2.25rem, 1.8rem + 1.9vw, 3.5rem);
+  --zd-text-hero-lh: 1.08;
+  --zd-text-lead: clamp(1.125rem, 1.05rem + 0.35vw, 1.375rem);
+  --zd-text-lead-lh: 1.45;
+  --zd-measure: 68ch;           /* body line length on the web (60–75 characters) */
+
+  /* Space — 4 px base. */
+  --zd-space-unit: 4px;
+  --zd-space-1: 4px;
+  --zd-space-2: 8px;
+  --zd-space-3: 12px;
+  --zd-space-4: 16px;
+  --zd-space-5: 20px;
+  --zd-space-6: 24px;
+  --zd-space-8: 32px;
+  --zd-space-10: 40px;
+  --zd-space-12: 48px;
+  --zd-space-16: 64px;
+  --zd-space-24: 96px;
+  --zd-screen-margin: 16px;     /* horizontal page margin on phones (both OS) */
+
+  /* Sizes — targets sized for hurried taps and gloves (above HIG 44 pt). */
+  --zd-size-target-min: 48px;   /* every tappable thing */
+  --zd-size-target-primary: 56px; /* primary buttons, FAB, swipe rows' min height */
+  --zd-size-row-single: 56px;
+  --zd-size-row-double: 72px;
+  --zd-size-icon-sm: 16px;
+  --zd-size-icon-md: 20px;
+  --zd-size-icon-lg: 24px;
+  --zd-icon-stroke: 2px;        /* Lucide, one stroke width everywhere */
+  --zd-size-ring: 44px;         /* round progress ring */
+  --zd-size-ring-stroke: 5px;
+  --zd-container-form: 560px;   /* parent form, declaration */
+  --zd-container-report: 720px; /* parent report (screen and print) */
+  --zd-container-page: 1200px;  /* landing */
+
+  /* Radius — three values plus a pill. Nesting: inner = outer − padding. */
+  --zd-radius-sm: 8px;          /* chips, inputs inside groups, small buttons */
+  --zd-radius-md: 12px;         /* buttons, callouts, inputs, list groups */
+  --zd-radius-lg: 20px;         /* sheets (JS fallback), dialogs, large media */
+  --zd-radius-full: 999px;      /* sync pill, badges, iOS round FAB */
+
+  /* Borders */
+  --zd-border-hairline: 1px;    /* RN: StyleSheet.hairlineWidth */
+  --zd-border-control: 1.5px;
+  --zd-focus-width: 2px;
+  --zd-focus-offset: 2px;
+
+  /* Elevation — borders and surface steps first; three soft, layered shadows
+     for things that float over content. Dark theme relies on surface steps. */
+  --zd-shadow-1: 0 1px 2px oklch(var(--zd-shadow-color) / 0.06),
+    0 1px 1px oklch(var(--zd-shadow-color) / 0.04);
+  --zd-shadow-2: 0 2px 4px oklch(var(--zd-shadow-color) / 0.06),
+    0 8px 24px oklch(var(--zd-shadow-color) / 0.1);
+  --zd-shadow-3: 0 4px 8px oklch(var(--zd-shadow-color) / 0.08),
+    0 16px 40px oklch(var(--zd-shadow-color) / 0.16);
+
+  /* Motion — durations (ms). UI feedback ≤ 200 ms; 300 ms only for things
+     that travel (sheets, ring fill, screen-level changes). */
+  --zd-duration-instant: 100ms; /* press states, colour changes */
+  --zd-duration-fast: 150ms;    /* toggles, pill morph, row status change */
+  --zd-duration-base: 200ms;    /* toast in, segment swap, chip appear */
+  --zd-duration-slow: 300ms;    /* sheet (JS), ring fill, collapse/expand */
+  --zd-duration-undo: 5000ms;   /* undo window (US-06) */
+
+  /* Easing — enter decelerates, exit accelerates, on-screen moves ease both. */
+  --zd-ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --zd-ease-in: cubic-bezier(0.3, 0, 1, 1);
+  --zd-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+  --zd-ease-emphasized: cubic-bezier(0.05, 0.7, 0.1, 1);
+
+  /* Springs for gestures: "stiffness damping mass" (damping ratio in comment).
+     snap: swipe rows settle, no visible bounce (ζ ≈ 0.9).
+     pin:  body-map pin drop, one small overshoot (ζ ≈ 0.6) — the only bounce. */
+  --zd-spring-snap: 420 37 1;
+  --zd-spring-pin: 320 22 1;
+
+  /* Gesture thresholds for swipe-to-record (fractions of row width). */
+  --zd-swipe-commit: 0.28;      /* right = given, left = refused */
+  --zd-swipe-long: 0.62;        /* long left = not here */
+
+  /* Z order (web) */
+  --zd-z-sticky: 10;
+  --zd-z-overlay: 40;
+  --zd-z-toast: 50;
+}
+
+/* ───────────────────────── 3. Semantic roles ───────────────────────── */
+:root,
+[data-theme] {
+  /* Surfaces */
+  --zd-bg-canvas: var(--zd-gray-1);
+  --zd-bg-subtle: var(--zd-gray-2);
+  --zd-bg-control: var(--zd-gray-3);
+  --zd-bg-control-hover: var(--zd-gray-4);
+  --zd-bg-control-pressed: var(--zd-gray-5);
+
+  /* Borders */
+  --zd-border-subtle: var(--zd-gray-6);   /* dividers between rows (decorative) */
+  --zd-border-default: var(--zd-gray-7);  /* containers, non-essential outlines */
+  --zd-border-strong: var(--zd-gray-8);   /* input and checkbox boundaries (≥ 3:1) */
+
+  /* Text */
+  --zd-text-primary: var(--zd-gray-12);
+  --zd-text-secondary: var(--zd-gray-11);
+  --zd-text-tertiary: var(--zd-gray-10);  /* still ≥ 4.5:1 — no grey-on-grey */
+  --zd-text-disabled: var(--zd-gray-9);
+
+  /* Accent — spent on the primary action, selection and focus only */
+  --zd-accent-subtle: var(--zd-green-3);
+  --zd-accent-subtle-hover: var(--zd-green-4);
+  --zd-accent-border: var(--zd-green-7);
+  --zd-accent-solid: var(--zd-green-9);
+  --zd-accent-solid-hover: var(--zd-green-10);
+  --zd-accent-text: var(--zd-green-11);
+  --zd-focus-ring: var(--zd-green-9);
+
+  /* Status — success shares the accent hue on purpose (one green). */
+  --zd-success-subtle: var(--zd-green-3);
+  --zd-success-border: var(--zd-green-7);
+  --zd-success-solid: var(--zd-green-9);
+  --zd-success-text: var(--zd-green-11);
+  --zd-danger-subtle: var(--zd-red-3);
+  --zd-danger-border: var(--zd-red-7);
+  --zd-danger-solid: var(--zd-red-9);
+  --zd-danger-text: var(--zd-red-11);
+  --zd-danger-strong: var(--zd-red-12);
+  --zd-warning-subtle: var(--zd-amber-3);
+  --zd-warning-border: var(--zd-amber-7);
+  --zd-warning-solid: var(--zd-amber-9);
+  --zd-warning-text: var(--zd-amber-11);
+  --zd-warning-strong: var(--zd-amber-12);
+  --zd-info-subtle: var(--zd-blue-3);
+  --zd-info-border: var(--zd-blue-7);
+  --zd-info-solid: var(--zd-blue-9);
+  --zd-info-text: var(--zd-blue-11);
+
+  /* Domain roles — dose states (always paired with an icon and a word) */
+  --zd-dose-given: var(--zd-success-solid);
+  --zd-dose-refused: var(--zd-warning-solid);
+  --zd-dose-absent: var(--zd-info-solid);
+  --zd-dose-double: var(--zd-danger-solid);
+  --zd-dose-open: var(--zd-border-strong);
+  --zd-ring-track: var(--zd-gray-5);
+  --zd-ring-fill: var(--zd-success-solid);
+
+  /* Body map */
+  --zd-body-fill: var(--zd-gray-2);
+  --zd-body-stroke: var(--zd-gray-8);
+  --zd-body-region-hover: var(--zd-gray-4);
+  --zd-pin: var(--zd-gray-12);
+  --zd-pin-selected: var(--zd-accent-solid);
+  --zd-pin-ring: var(--zd-gray-1);
+
+  /* Signature pad */
+  --zd-ink: var(--zd-gray-12);
+}
+
+/* ───────────────── 4. Role overrides that differ by theme ───────────────── */
+:root,
+[data-theme="light"] {
+  --zd-bg-raised: var(--zd-white);          /* sheets, menus, toasts */
+  --zd-bg-segment-selected: var(--zd-white); /* selected segment, switch thumb track */
+  --zd-bg-inverse: var(--zd-gray-12);        /* toast, tooltip */
+  --zd-text-inverse: var(--zd-gray-1);
+  --zd-toast-action: var(--zd-green-8);     /* "Zpět" on the inverse toast */
+  --zd-text-on-accent: var(--zd-white);
+  --zd-text-on-danger: var(--zd-white);
+  --zd-text-on-warning: var(--zd-gray-12);
+  --zd-text-on-info: var(--zd-white);
+}
+[data-theme="dark"] {
+  --zd-bg-raised: var(--zd-gray-3);
+  /* Controls sit one step higher in dark so they stay visible on sheets. */
+  --zd-bg-control: var(--zd-gray-4);
+  --zd-bg-control-hover: var(--zd-gray-5);
+  --zd-bg-control-pressed: var(--zd-gray-6);
+  --zd-bg-segment-selected: var(--zd-gray-7);
+  --zd-body-fill: var(--zd-gray-5);
+  --zd-bg-inverse: var(--zd-gray-12);
+  --zd-text-inverse: var(--zd-gray-1);
+  --zd-toast-action: var(--zd-green-7);
+  --zd-text-on-accent: var(--zd-gray-1);
+  --zd-text-on-danger: var(--zd-gray-1);
+  --zd-text-on-warning: var(--zd-gray-1);
+  --zd-text-on-info: var(--zd-gray-1);
+}
+
+/* ───────────────── 5. More contrast (accessibility setting) ───────────────── */
+[data-contrast="more"] {
+  --zd-text-secondary: var(--zd-gray-12);
+  --zd-text-tertiary: var(--zd-gray-11);
+  --zd-border-subtle: var(--zd-gray-8);
+  --zd-border-default: var(--zd-gray-8);
+  --zd-border-strong: var(--zd-gray-11);
+}
+@media (prefers-contrast: more) {
+  :root:not([data-contrast="normal"]) {
+    --zd-text-secondary: var(--zd-gray-12);
+    --zd-text-tertiary: var(--zd-gray-11);
+    --zd-border-subtle: var(--zd-gray-8);
+    --zd-border-default: var(--zd-gray-8);
+    --zd-border-strong: var(--zd-gray-11);
+  }
+}
+
+/* Reduced motion on the web: collapse durations; transforms become fades. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --zd-duration-fast: 1ms;
+    --zd-duration-base: 1ms;
+    --zd-duration-slow: 1ms;
+  }
+}
+
+/* ───────────────── 6. Tailwind 4 theme (web: apps/web) ─────────────────
+ * Import after `@import "tailwindcss";`. Defaults are cleared so the default
+ * palette, radii and shadows cannot leak into components. */
+@theme inline {
+  --color-*: initial;
+  --font-*: initial;
+  --text-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --ease-*: initial;
+  --animate-*: initial;
+
+  --color-canvas: var(--zd-bg-canvas);
+  --color-subtle: var(--zd-bg-subtle);
+  --color-raised: var(--zd-bg-raised);
+  --color-segment-selected: var(--zd-bg-segment-selected);
+  --color-control: var(--zd-bg-control);
+  --color-control-hover: var(--zd-bg-control-hover);
+  --color-control-pressed: var(--zd-bg-control-pressed);
+  --color-inverse: var(--zd-bg-inverse);
+  --color-scrim: var(--zd-scrim);
+
+  --color-border-subtle: var(--zd-border-subtle);
+  --color-border: var(--zd-border-default);
+  --color-border-strong: var(--zd-border-strong);
+
+  --color-fg: var(--zd-text-primary);
+  --color-fg-secondary: var(--zd-text-secondary);
+  --color-fg-tertiary: var(--zd-text-tertiary);
+  --color-fg-disabled: var(--zd-text-disabled);
+  --color-fg-inverse: var(--zd-text-inverse);
+  --color-toast-action: var(--zd-toast-action);
+  --color-fg-on-accent: var(--zd-text-on-accent);
+  --color-fg-on-danger: var(--zd-text-on-danger);
+  --color-fg-on-warning: var(--zd-text-on-warning);
+
+  --color-accent: var(--zd-accent-solid);
+  --color-accent-hover: var(--zd-accent-solid-hover);
+  --color-accent-subtle: var(--zd-accent-subtle);
+  --color-accent-subtle-hover: var(--zd-accent-subtle-hover);
+  --color-accent-border: var(--zd-accent-border);
+  --color-accent-fg: var(--zd-accent-text);
+  --color-focus: var(--zd-focus-ring);
+
+  --color-success: var(--zd-success-solid);
+  --color-success-subtle: var(--zd-success-subtle);
+  --color-success-fg: var(--zd-success-text);
+  --color-danger: var(--zd-danger-solid);
+  --color-danger-subtle: var(--zd-danger-subtle);
+  --color-danger-border: var(--zd-danger-border);
+  --color-danger-fg: var(--zd-danger-text);
+  --color-warning: var(--zd-warning-solid);
+  --color-warning-subtle: var(--zd-warning-subtle);
+  --color-warning-border: var(--zd-warning-border);
+  --color-warning-fg: var(--zd-warning-text);
+  --color-info: var(--zd-info-solid);
+  --color-info-subtle: var(--zd-info-subtle);
+  --color-info-fg: var(--zd-info-text);
+  --color-ink: var(--zd-ink);
+
+  --font-sans: var(--zd-font-sans);
+
+  --text-caption: var(--zd-text-caption);
+  --text-caption--line-height: var(--zd-text-caption-lh);
+  --text-caption--letter-spacing: var(--zd-text-caption-ls);
+  --text-footnote: var(--zd-text-footnote);
+  --text-footnote--line-height: var(--zd-text-footnote-lh);
+  --text-body: var(--zd-text-body);
+  --text-body--line-height: var(--zd-text-body-lh);
+  --text-title-3: var(--zd-text-title-3);
+  --text-title-3--line-height: var(--zd-text-title-3-lh);
+  --text-title-3--letter-spacing: var(--zd-text-title-3-ls);
+  --text-title-2: var(--zd-text-title-2);
+  --text-title-2--line-height: var(--zd-text-title-2-lh);
+  --text-title-2--letter-spacing: var(--zd-text-title-2-ls);
+  --text-title-1: var(--zd-text-title-1);
+  --text-title-1--line-height: var(--zd-text-title-1-lh);
+  --text-title-1--letter-spacing: var(--zd-text-title-1-ls);
+  --text-display: var(--zd-text-display);
+  --text-display--line-height: var(--zd-text-display-lh);
+  --text-display--letter-spacing: var(--zd-text-display-ls);
+  --text-hero: var(--zd-text-hero);
+  --text-hero--line-height: var(--zd-text-hero-lh);
+  --text-lead: var(--zd-text-lead);
+  --text-lead--line-height: var(--zd-text-lead-lh);
+
+  --spacing: var(--zd-space-unit);
+
+  --radius-sm: var(--zd-radius-sm);
+  --radius-md: var(--zd-radius-md);
+  --radius-lg: var(--zd-radius-lg);
+  --radius-full: var(--zd-radius-full);
+
+  --shadow-1: var(--zd-shadow-1);
+  --shadow-2: var(--zd-shadow-2);
+  --shadow-3: var(--zd-shadow-3);
+
+  --ease-out: var(--zd-ease-out);
+  --ease-in: var(--zd-ease-in);
+  --ease-in-out: var(--zd-ease-in-out);
+  --ease-emphasized: var(--zd-ease-emphasized);
+
+  --container-form: var(--zd-container-form);
+  --container-report: var(--zd-container-report);
+  --container-page: var(--zd-container-page);
+}
