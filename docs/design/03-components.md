@@ -488,6 +488,20 @@ Wraps to two lines at large text sizes; never truncated.
 
 **A11y:** plain text (not a live region); read in order with the content.
 
+**Variant — *Nešifrovaný demo režim*** (Expo Go, unencrypted database;
+ADR-0012 § 1a; copy reviewed in M0, 2026-12-08). Expo Go can only hold demo
+camps, so this variant replaces the demo notice everywhere it appears, and it
+is also the first element of *Diagnostika*. Same anatomy, plus a title line:
+
+- title (footnote, semibold): *Nešifrovaný demo režim*
+- text (footnote): *V Expo Go není databáze v telefonu šifrovaná. Ukázka
+  používá jen smyšlená data.*
+
+`info-text` on `info-subtle` (5.71 : 1 light, 8.23 : 1 dark), no close button,
+never animated, wraps freely at 200 % (footnote cap). One accessibility element
+(title + text read together), no live region. It sits at the end of tab-root
+lists like the plain notice — never above the round on *Dnes* (P1).
+
 ## AI components
 
 None. The MVP has no AI (ADR-0011), so there are no chat, streaming, citation

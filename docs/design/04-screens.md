@@ -452,6 +452,23 @@ Poslední synchronizace dnes 7:41.* **Diagnostika:** outbox size, last sync,
 cursor, scheduled notifications (*48 naplánováno do so 18. 7. 7:30*), exact
 alarm permission, app version — tabular, copyable.
 
+**Diagnostika — rows that exist since M0** (the engineer's copy, reviewed
+2026-12-08). Two-line rows (label footnote `text-secondary`, value body), the
+row is one accessibility element (*Server, Dostupný · verze 0.1.0*). In
+Expo Go the *Nešifrovaný demo režim* notice (03) is the first element.
+
+| Row | Values |
+|---|---|
+| *Databáze v telefonu* (M0: *Lokální databáze*) | *Otevírám…* · *Šifrovaná (SQLCipher 4.6.1)* · *Nešifrovaná (Expo Go)* · *Nejde otevřít. Zavřete aplikaci a otevřete ji znovu.* |
+| *Prostředí* | *Expo Go* · *Samostatná aplikace* (M0: *Vlastní build* — jargon) |
+| *Server* | *Ověřuji…* · *Dostupný · verze 0.1.0* · *Nedostupný. Zkontrolujte připojení.* · *Adresa serveru není nastavená* |
+| *Přihlášení zařízení* | *Ověřuji…* · *Nepřihlášeno* · *Přihlašuji…* · *Přihlášeno* · *Přihlášení se nepovedlo. Zkuste to znovu.* |
+
+The M0 spike button *Přihlásit zařízení* (primary, 56) stays only while sign-in
+is a manual spike; from M1 the device signs in during onboarding and the row
+is read-only. Progress words are first-person present (*Otevírám…*, as
+*Ukládám* in 03 § Buttons) — gender-neutral, no past tense.
+
 **Smazat účet (US-22):** explanation, last-medic guard (*Jste poslední
 zdravotník tábora. Nejdřív předejte tábor nebo ho ukončete.*), destructive
 alert, then wipe.
@@ -481,6 +498,33 @@ dnes moc. Zkuste to zítra, nebo si pusťte video na webu.*
 
 See components. Lock on cold start and after 5 min in the background; cover on
 every switch to the app switcher.
+
+### A17. Storage gate — *Data v telefonu nelze zašifrovat* (ADR-0012 § 1a)
+
+Added in the M0 review (2026-12-08); copy by the engineer, approved.
+
+**Purpose:** a build without SQLCipher must not store health data, and must say
+why and what to do. **Primary action:** none in M0; from M7.2 *Stáhnout
+aktuální verzi* (opens the landing page's Android download in the browser).
+
+**Layout (all widths):** rendered by the root layout *instead of* the
+navigator — no header, no tabs, nothing behind it (like the lock, A16).
+Error-state layout (03 § Error states, unrecoverable): canvas, left-aligned in a
+`ScrollView` with 16 margins, starting 96 below the safe-area top (not
+vertically centred); icon `shield-alert` 32 in `text-secondary`; title (title-3,
+`accessibilityRole="header"`); text (body, `text-secondary`); the action at the
+bottom of the content (secondary button, 48) once it exists. Tablet: the same
+column, max 560 wide.
+
+**Copy:**
+- Title: *Data v telefonu nelze zašifrovat*
+- Text: *Tato verze aplikace nemá šifrování databáze, a proto zdravotní záznamy
+  neukládá. Nainstalujte aktuální verzi aplikace.*
+- Action (M7.2+): *Stáhnout aktuální verzi*
+
+**States:** the only state is the block itself; first-run, empty, loading,
+offline and permission states cannot occur (nothing opens). At 200 % text the
+column scrolls; nothing clips. Screen readers start on the title.
 
 ---
 

@@ -15,6 +15,7 @@ children and health data shown here are fictional.
 | [`04-screens.md`](04-screens.md) | Every screen: purpose, hierarchy, layouts per width, all states, microinteractions, copy, edge content |
 | [`05-native-platforms.md`](05-native-platforms.md) | Expo Go module matrix, iOS vs Android adaptation, haptics vocabulary, Expo Go vs APK differences |
 | [`contrast.md`](contrast.md) | Generated WCAG contrast report for light, dark and "more contrast" |
+| [`reviews/`](reviews/) | Design reviews of built milestones: issues with severity, screenshots and fixes ([M0](reviews/2026-12-08-m0.md)) |
 
 Tokens: [`../../packages/tokens/src/styles/tokens.css`](../../packages/tokens/src/styles/tokens.css)
 (single source) → Tailwind 4 `@theme` for the web and, via
