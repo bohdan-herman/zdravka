@@ -60,6 +60,8 @@ export function typescript(tsconfigRootDir) {
         '@typescript-eslint/consistent-type-imports': 'error',
       },
     },
+    // Async mocks mirror async APIs without awaiting anything.
+    { files: ['**/*.test.{ts,tsx}'], rules: { '@typescript-eslint/require-await': 'off' } },
     { files: ['**/*.{js,mjs,cjs}'], ...tseslint.configs.disableTypeChecked },
   ];
 }
