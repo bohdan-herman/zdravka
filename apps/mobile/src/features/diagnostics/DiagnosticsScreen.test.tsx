@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { theme } from '@zdravka/tokens/native';
 import { isRunningInExpoGo } from 'expo';
 import { fetchHealth, fetchSessionUser, signInAnonymously } from '../../api/client';
 import { openLocalDatabase, type LocalDatabase } from '../../local-db/open-database';
@@ -13,6 +14,9 @@ jest.mock('../../api/client', () => ({
   signInAnonymously: jest.fn(),
 }));
 jest.mock('../../api/config', () => ({ readApiBaseUrl: () => 'http://192.168.1.20:8787' }));
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 59, right: 0, bottom: 34, left: 0 }),
+}));
 
 function databaseIn(mode: LocalDatabase['mode']) {
   const database = { mode, cipherVersion: mode === 'encrypted' ? '4.6.1 community' : null } as LocalDatabase;
@@ -32,6 +36,16 @@ describe('DiagnosticsScreen', () => {
     expect(await screen.findByText('Nešifrovaný demo režim')).toBeOnTheScreen();
     expect(screen.getByText('Nešifrovaná (Expo Go)')).toBeOnTheScreen();
     expect(await screen.findByText('Dostupný · verze 0.1.0')).toBeOnTheScreen();
+  });
+
+  it('keeps the content clear of a translucent header and the navigation bar', async () => {
+    databaseIn('demo-unencrypted');
+    await render(<DiagnosticsScreen />);
+    await screen.findByText('Nešifrovaný demo režim');
+
+    const scroll = screen.getByTestId('diagnostics-scroll');
+    expect(scroll.props.contentInsetAdjustmentBehavior).toBe('automatic');
+    expect(scroll.props.contentContainerStyle).toMatchObject({ paddingBottom: theme.screenMargin + 34 });
   });
 
   it('shows no banner when the database is encrypted', async () => {

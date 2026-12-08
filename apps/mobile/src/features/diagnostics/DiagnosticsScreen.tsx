@@ -1,5 +1,6 @@
 import { theme } from '@zdravka/tokens/native';
 import { Pressable, ScrollView, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '../../ui/AppText';
 import { useColors } from '../../ui/theme';
 import { DemoModeBanner } from './DemoModeBanner';
@@ -75,6 +76,7 @@ function StorageBlocked() {
 
 export function DiagnosticsScreen() {
   const colors = useColors();
+  const insets = useSafeAreaInsets();
   const { isExpoGo, database, server, session, signIn, canSignIn } = useDiagnostics();
 
   if (database.status === 'blocked') return <StorageBlocked />;
@@ -84,8 +86,16 @@ export function DiagnosticsScreen() {
 
   return (
     <ScrollView
+      testID="diagnostics-scroll"
+      // iOS 26 headers are translucent: let the system inset the content below them.
+      contentInsetAdjustmentBehavior="automatic"
       style={{ backgroundColor: colors.bgCanvas }}
-      contentContainerStyle={{ padding: theme.screenMargin, gap: theme.space[4] }}
+      contentContainerStyle={{
+        padding: theme.screenMargin,
+        // Android draws edge to edge: keep the last element above the navigation bar.
+        paddingBottom: theme.screenMargin + insets.bottom,
+        gap: theme.space[4],
+      }}
     >
       {database.status === 'ready' && database.mode === 'demo-unencrypted' ? <DemoModeBanner /> : null}
       <View>
