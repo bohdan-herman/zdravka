@@ -34,6 +34,9 @@ describe('DiagnosticsScreen', () => {
     await render(<DiagnosticsScreen />);
 
     expect(await screen.findByText('Nešifrovaný demo režim')).toBeOnTheScreen();
+    expect(
+      screen.getByText('V Expo Go není databáze v telefonu šifrovaná. Ukázka používá jen smyšlená data.'),
+    ).toBeOnTheScreen();
     expect(screen.getByText('Nešifrovaná (Expo Go)')).toBeOnTheScreen();
     expect(await screen.findByText('Dostupný · verze 0.1.0')).toBeOnTheScreen();
   });

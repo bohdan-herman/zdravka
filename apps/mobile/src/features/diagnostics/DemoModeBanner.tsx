@@ -3,8 +3,9 @@ import { Text, View } from 'react-native';
 import { useColors } from '../../ui/theme';
 
 /**
- * Persistent notice of the unencrypted demo mode in Expo Go (ADR-0012 § 1a,
- * copy from docs/design/05-native-platforms.md § 5). Not dismissible.
+ * Persistent notice of the unencrypted demo mode in Expo Go on either platform
+ * (ADR-0012 § 1a; the *Nešifrovaný demo režim* variant of the demo notice in
+ * docs/design/03-components.md). Not dismissible.
  */
 export function DemoModeBanner() {
   const colors = useColors();
@@ -31,7 +32,7 @@ export function DemoModeBanner() {
         maxFontSizeMultiplier={maxFontSizeMultiplier}
         style={{ fontSize, lineHeight, color: colors.infoText }}
       >
-        Na iPhonu v Expo Go není databáze v telefonu šifrovaná. Ukázka používá jen smyšlená data.
+        V Expo Go není databáze v telefonu šifrovaná. Ukázka používá jen smyšlená data.
       </Text>
     </View>
   );
