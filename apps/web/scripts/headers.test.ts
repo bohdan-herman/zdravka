@@ -15,6 +15,11 @@ describe('inlineScriptHashes', () => {
     );
   });
 
+  it('ends a script at an end tag with whitespace or attributes before >', () => {
+    const html = '<script>self.a=1</script\t\n bar><script>self.b=2</SCRIPT >';
+    expect(inlineScriptHashes(html)).toEqual([sha('self.a=1'), sha('self.b=2')].sort());
+  });
+
   it('hashes non-ASCII payloads as UTF-8', () => {
     expect(inlineScriptHashes('<script>"Bobří řeka"</script>')).toEqual([sha('"Bobří řeka"')]);
   });

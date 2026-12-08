@@ -12,7 +12,8 @@ import { COMMON_SECURITY_HEADERS } from '@zdravka/contracts';
 export const MAX_RULES = 100;
 export const MAX_LINE = 2000;
 
-const SCRIPT = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
+// An end tag may carry whitespace and junk before `>` (`</script\t\n bar>` is valid HTML).
+const SCRIPT = /<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi;
 const HAS_SRC = /\ssrc\s*=/i;
 
 /** CSP `'sha256-…'` sources for every inline `<script>` (one without `src`). */
