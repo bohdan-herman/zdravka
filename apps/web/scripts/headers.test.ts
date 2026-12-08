@@ -65,6 +65,11 @@ describe('buildHeadersFile', () => {
     );
   });
 
+  it('caches hashed build assets for a year and the theme script for a day', () => {
+    expect(file).toContain('/_next/static/*\n  Cache-Control: public, max-age=31536000, immutable');
+    expect(file).toContain('/theme.js\n  Cache-Control: public, max-age=86400');
+  });
+
   it('refuses a line over the Cloudflare limit', () => {
     const many = Array.from({ length: 60 }, (_, i) => `'sha256-${'x'.repeat(40)}${i}'`);
     expect(() => buildHeadersFile([], many)).toThrow(String(MAX_LINE));

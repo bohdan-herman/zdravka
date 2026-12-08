@@ -64,6 +64,8 @@ export function buildHeadersFile(pages: readonly Page[], notFoundScriptHashes: r
       `Content-Security-Policy: ${pageCsp(union([notFoundScriptHashes, ...pages.map((p) => p.scriptHashes)]))}`,
     ],
     ['/_next/static/*', 'Cache-Control: public, max-age=31536000, immutable'],
+    // Render-blocking but not content-hashed: cache it for a day so repeat visits skip the network.
+    ['/theme.js', 'Cache-Control: public, max-age=86400'],
     ...[...pages]
       .sort((a, b) => a.route.localeCompare(b.route))
       .map((page) => [
