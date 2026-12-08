@@ -63,8 +63,8 @@
       "hyperdrive": [
         {
           "binding": "HYPERDRIVE",
-          // Hyperdrive config `zdravka-preview` (Neon branch preview); paste its id here.
-          "id": "00000000000000000000000000000000",
+          // Hyperdrive config `zdravka-preview` (Neon branch preview, caching off).
+          "id": "f66f0f7285ee47a9b91cea438316e8bb",
           "localConnectionString": "postgresql://zdravka_app:zdravka_app_local@localhost:56432/zdravka",
         },
       ],
