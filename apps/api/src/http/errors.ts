@@ -1,0 +1,53 @@
+import type { ApiErrorBody, ApiErrorCode } from '@zdravka/contracts';
+import type { Context, ErrorHandler, NotFoundHandler } from 'hono';
+import { HTTPException } from 'hono/http-exception';
+import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import { log } from './logger.ts';
+import type { AppEnv } from './types.ts';
+
+/** An expected failure with a stable code; the message is safe to show to the client. */
+export class ApiError extends Error {
+  override readonly name = 'ApiError';
+  constructor(
+    readonly status: ContentfulStatusCode,
+    readonly code: ApiErrorCode,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+const CODE_BY_STATUS: Partial<Record<number, ApiErrorCode>> = {
+  400: 'bad_request',
+  401: 'unauthorized',
+  403: 'forbidden',
+  404: 'not_found',
+  413: 'payload_too_large',
+  415: 'unsupported_media_type',
+  429: 'rate_limited',
+};
+
+/** Accepts any context: also used by middleware typed without the app's env (bodyLimit). */
+export function errorJson(c: Context, status: ContentfulStatusCode, code: ApiErrorCode, message: string) {
+  const body: ApiErrorBody = { error: { code, message } };
+  return c.json(body, status);
+}
+
+export const onError: ErrorHandler<AppEnv> = (err, c) => {
+  if (err instanceof ApiError) return errorJson(c, err.status, err.code, err.message);
+  if (err instanceof HTTPException) {
+    const code = CODE_BY_STATUS[err.status];
+    if (code) return errorJson(c, err.status, code, 'Request rejected');
+  }
+  // Unexpected: log the error class and code only. Messages can carry row data
+  // (e.g. Postgres constraint details), and stack traces never leave the server.
+  log('error', {
+    event: 'unhandled_error',
+    requestId: c.get('requestId'),
+    errorName: err.name,
+    errorCode: 'code' in err && typeof err.code === 'string' ? err.code : undefined,
+  });
+  return errorJson(c, 500, 'internal', 'Internal error');
+};
+
+export const notFound: NotFoundHandler<AppEnv> = (c) => errorJson(c, 404, 'not_found', 'Not found');
