@@ -1,10 +1,11 @@
 import { CampDto, DemoParentLinkResponse, ParentContextResponse } from '@zdravka/contracts';
 import { SELF } from 'cloudflare:test';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { api, newStaff, nextIp } from '../test/api.ts';
+import { api, newStaff, nextIp, sameNetwork, utcDay } from '../test/api.ts';
 import { BASE } from '../test/auth.ts';
 import type { Tx } from '../server/db/request-context.ts';
 import { testPrisma } from '../test/db.ts';
+import { claimForNetwork } from '../test/quota.ts';
 import { pull } from '../test/sync.ts';
 
 /** M7.1 / M7.2b: demo provisioning, the daily cap and the Turnstile gate. */
@@ -21,6 +22,13 @@ function mockSiteverify(body: unknown) {
 afterEach(() => {
   vi.restoreAllMocks();
 });
+
+/** A demo camp created through the SQL entry point, as the user set in `tx`. */
+function createDemoCampInSql(tx: Tx) {
+  return tx.$queryRaw`
+    select app.create_camp(gen_random_uuid(), 'Ukázkový tábor', ${utcDay(-130)}::date, ${utcDay(-116)}::date,
+                           'Europe/Prague', ${utcDay(60)}::date, true)`;
+}
 
 describe('app demo (US-23)', () => {
   it('creates a private demo camp with the caller as medic and syncs ~2,000 changes', async () => {
@@ -58,7 +66,7 @@ describe('app demo (US-23)', () => {
     }
   });
 
-  it('limits demos per user and per network (M-2, SQL)', async () => {
+  it('limits demos per user and per network (M-2, N-2, SQL)', async () => {
     const medic = await newStaff();
     const prisma = testPrisma();
     const asMedic = (fn: (tx: Tx) => Promise<unknown>) =>
@@ -66,34 +74,58 @@ describe('app demo (US-23)', () => {
         await tx.$executeRaw`select set_config('app.user_id', ${medic.userId}, true)`;
         return fn(tx);
       });
+    const randomNetwork = () => crypto.getRandomValues(new Uint8Array(32));
     try {
-      for (let i = 0; i < 3; i += 1) {
-        await asMedic(
-          (tx) => tx.$queryRaw`
-            select app.create_camp(gen_random_uuid(), 'Ukázkový tábor', '2026-07-11', '2026-07-25',
-                                   'Europe/Prague', '2027-01-25', true)`,
-        );
-      }
-      await expect(asMedic((tx) => tx.$executeRaw`select app.claim_demo_quota(null)`)).rejects.toThrow(
-        /ZQ001|demo quota/,
-      );
+      for (let i = 0; i < 3; i += 1) await asMedic((tx) => createDemoCampInSql(tx));
+      await expect(
+        asMedic((tx) => tx.$executeRaw`select app.claim_demo_quota(${randomNetwork()})`),
+      ).rejects.toThrow(/ZQ001|demo quota/);
 
-      const network = crypto.getRandomValues(new Uint8Array(32));
+      const network = randomNetwork();
       for (let i = 0; i < 5; i += 1) await prisma.$executeRaw`select app.claim_demo_quota(${network})`;
       await expect(prisma.$executeRaw`select app.claim_demo_quota(${network})`).rejects.toThrow(
-        /ZQ001|demo quota/,
+        /ZQ001|network quota/,
       );
-      const other = crypto.getRandomValues(new Uint8Array(32));
-      await prisma.$executeRaw`select app.claim_demo_quota(${other})`;
-      // Without a user or a network there is no one to count.
+      await prisma.$executeRaw`select app.claim_demo_quota(${randomNetwork()})`;
+      // Every demo, app or web, needs a network to count.
       await expect(prisma.$executeRaw`select app.claim_demo_quota(null)`).rejects.toThrow();
-      // zdravka_app cannot read or clear the requests table.
-      await expect(prisma.$queryRaw`select count(*) from app.demo_requests`).rejects.toThrow(
+      await expect(asMedic((tx) => tx.$executeRaw`select app.claim_demo_quota(null)`)).rejects.toThrow();
+      // Unknown quota kinds are refused; zdravka_app cannot read or clear the claims.
+      await expect(
+        prisma.$executeRaw`select app.claim_network_quota('export', ${randomNetwork()})`,
+      ).rejects.toThrow();
+      await expect(prisma.$queryRaw`select count(*) from app.network_claims`).rejects.toThrow(
         /permission denied/,
       );
     } finally {
       await prisma.$disconnect();
     }
+  });
+
+  it('refuses a 4th app demo of one user a day (M-2)', async () => {
+    const medic = await newStaff();
+    const prisma = testPrisma();
+    try {
+      await prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`select set_config('app.user_id', ${medic.userId}, true)`;
+        for (let i = 0; i < 3; i += 1) await createDemoCampInSql(tx);
+      });
+    } finally {
+      await prisma.$disconnect();
+    }
+    const res = await api(medic, 'POST', '/demo/camps', {});
+    expect(res.status).toBe(429);
+    expect(await res.json()).toMatchObject({ error: { code: 'quota_exceeded' } });
+  });
+
+  it('counts app demos per network across accounts, by the /64 of the address (N-2, N-4)', async () => {
+    const medic = await newStaff();
+    // Five demos already taken from another address of the same network by other accounts.
+    await claimForNetwork(sameNetwork(medic.ip), 'demo', 5);
+
+    const res = await api(medic, 'POST', '/demo/camps', {});
+    expect(res.status).toBe(429);
+    expect(await res.json()).toMatchObject({ error: { code: 'quota_exceeded' } });
   });
 
   it('needs a session', async () => {
@@ -102,10 +134,10 @@ describe('app demo (US-23)', () => {
 });
 
 describe('web demo (US-24)', () => {
-  const post = (token: string) =>
+  const post = (token: string, ip = nextIp()) =>
     SELF.fetch(`${BASE}/api/v1/public/demo-parent-link`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'cf-connecting-ip': nextIp() },
+      headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip },
       body: JSON.stringify({ turnstileToken: token }),
     });
 
@@ -137,5 +169,16 @@ describe('web demo (US-24)', () => {
     const siteverify = mockSiteverify({ success: true });
     expect((await post('')).status).toBe(400);
     expect(siteverify).not.toHaveBeenCalled();
+  });
+
+  it('counts web demos per network with the app demos, keyed by the caller’s network (N-2)', async () => {
+    mockSiteverify({ success: true, hostname: 'example.com' });
+    const ip = nextIp();
+    await claimForNetwork(sameNetwork(ip), 'demo', 5);
+
+    const res = await post('XXXX.DUMMY.TOKEN.XXXX', ip);
+    expect(res.status).toBe(429);
+    expect(await res.json()).toMatchObject({ error: { code: 'quota_exceeded' } });
+    expect((await post('XXXX.DUMMY.TOKEN.XXXX')).status).toBe(201);
   });
 });

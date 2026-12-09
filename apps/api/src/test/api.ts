@@ -2,12 +2,19 @@ import { CampDto, InviteDto, type CreateCampRequest } from '@zdravka/contracts';
 import { SELF } from 'cloudflare:test';
 import { BASE, signInAnonymously } from './auth.ts';
 
-let ipCounter = 0;
-
-/** A fresh documentation-range IP per caller, so RL_AUTH (5/min per IP) never trips across tests. */
+/**
+ * An address in a fresh random /64 of the IPv6 documentation range per
+ * caller, so neither the rate limits nor the per-network daily quotas (N-2),
+ * which outlive a test run in the local database, ever trip across tests.
+ */
 export function nextIp(): string {
-  ipCounter += 1;
-  return `192.0.2.${(ipCounter % 250) + 1}`;
+  const [a = 0, b = 0] = crypto.getRandomValues(new Uint16Array(2));
+  return `2001:db8:${a.toString(16)}:${b.toString(16)}::1`;
+}
+
+/** Another address in the same /64 as `ip` (a `nextIp()` address). */
+export function sameNetwork(ip: string): string {
+  return ip.replace(/::1$/, '::beef');
 }
 
 export type Staff = { token: string; userId: string; ip: string };

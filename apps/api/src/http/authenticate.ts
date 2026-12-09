@@ -5,7 +5,8 @@ import { withPrisma } from '../server/db/client.ts';
 import { resolveAuthContext } from '../server/auth/session.ts';
 import { withRequestContext, type Tx } from '../server/db/request-context.ts';
 import { ApiError } from './errors.ts';
-import { clientIp, enforceLimit } from './rate-limit.ts';
+import { clientNetwork } from './network.ts';
+import { enforceLimit } from './rate-limit.ts';
 import type { AppEnv } from './types.ts';
 
 /**
@@ -15,7 +16,7 @@ import type { AppEnv } from './types.ts';
  * transaction.
  */
 export const requireSession = createMiddleware<AppEnv>(async (c, next) => {
-  await enforceLimit(c.env.RL_API, `ip:${clientIp(c)}`);
+  await enforceLimit(c.env.RL_API, `net:${clientNetwork(c)}`);
   const auth = createAuth(c.get('prisma'), c.get('config'));
   const ctx = await resolveAuthContext(auth, c.req.raw.headers);
   if (!ctx) throw new ApiError(401, 'unauthorized', 'Sign in first');

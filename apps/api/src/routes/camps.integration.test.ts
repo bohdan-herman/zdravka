@@ -2,7 +2,17 @@ import { ApiErrorBody, CampDto, CampListResponse, MemberListResponse } from '@zd
 import { SELF } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { BASE } from '../test/auth.ts';
-import { api, campInput, campWithTeam, createCamp, invite, newStaff } from '../test/api.ts';
+import {
+  api,
+  campInput,
+  campWithTeam,
+  createCamp,
+  invite,
+  newStaff,
+  nextIp,
+  sameNetwork,
+} from '../test/api.ts';
+import { claimForNetwork } from '../test/quota.ts';
 
 async function errorCode(res: Response) {
   return ApiErrorBody.parse(await res.json()).error.code;
@@ -65,14 +75,24 @@ describe('POST /api/v1/camps (US-01)', () => {
     }
   });
 
-  it('lets one user create at most 10 camps a day (M-2)', async () => {
+  it('lets one user create at most 10 camps a day, from any network (M-2)', async () => {
     const medic = await newStaff();
-    for (let i = 0; i < 10; i += 1) await createCamp(medic);
-    const res = await api(medic, 'POST', '/camps', campInput());
+    for (let i = 0; i < 10; i += 1) await createCamp({ ...medic, ip: nextIp() });
+    const res = await api({ ...medic, ip: nextIp() }, 'POST', '/camps', campInput());
     expect(res.status).toBe(429);
     expect(await errorCode(res)).toBe('quota_exceeded');
     // Another user is not affected.
     await createCamp(await newStaff());
+  });
+
+  it('lets one network create at most 10 camps a day, whatever its accounts (N-2)', async () => {
+    const medic = await newStaff();
+    await claimForNetwork(sameNetwork(medic.ip), 'camp', 10);
+    const res = await api(medic, 'POST', '/camps', campInput());
+    expect(res.status).toBe(429);
+    expect(await errorCode(res)).toBe('quota_exceeded');
+    // The same user from another network is not affected.
+    await createCamp({ ...medic, ip: nextIp() });
   });
 
   it('requires a session', async () => {

@@ -10,6 +10,7 @@ import {
 } from '@zdravka/contracts';
 import { z } from 'zod';
 import { asMember, staffRouter } from '../http/authenticate.ts';
+import { clientNetworkHash } from '../http/network.ts';
 import { parseJson, parseValue } from '../http/parse.ts';
 import { createCamp, getCamp, listCamps } from '../server/camps/camps.ts';
 import { createInvite, revokeInvite } from '../server/camps/invites.ts';
@@ -30,7 +31,8 @@ export const campsRoutes = staffRouter()
   })
   .post('/', async (c) => {
     const input = await parseJson(c, CreateCampRequest);
-    return c.json(await asMember(c, (tx) => createCamp(tx, c.get('auth'), input)), 201);
+    const requester = await clientNetworkHash(c);
+    return c.json(await asMember(c, (tx) => createCamp(tx, c.get('auth'), input, requester)), 201);
   })
   .get('/:campId', async (c) => {
     const { campId } = parseValue(CampParams, c.req.param());

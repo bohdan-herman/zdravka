@@ -6,6 +6,7 @@ import { authorize } from '../auth/policies.ts';
 import type { AuthContext } from '../auth/session.ts';
 import { isQuotaExceeded, isUniqueViolation } from '../db/errors.ts';
 import type { Tx } from '../db/request-context.ts';
+import { claimNetworkQuota } from '../security/network-quota.ts';
 import { toInstant, toIsoDate } from '../shared/dates.ts';
 
 export const CAMP_SELECT = {
@@ -54,11 +55,13 @@ export function toCampDto(camp: CampRow, role: MemberRole): CampDto {
  * US-01: any signed-in device creates a camp and becomes its medic. The id
  * comes from the device, so a retry after a lost response returns the camp
  * instead of failing; an id that belongs to someone else's camp is a 409.
+ * New camps count against the user's and the network's daily quota (M-2, N-2).
  */
 export async function createCamp(
   tx: Tx,
   ctx: AuthContext,
   input: z.output<typeof CreateCampRequest>,
+  requester: Uint8Array<ArrayBuffer>,
   now = new Date(),
 ): Promise<CampDto> {
   const mine = await tx.campMember.findUnique({
@@ -72,6 +75,8 @@ export async function createCamp(
     throw new ApiError(400, 'bad_request', 'A camp starts within a year back and two years ahead');
   }
 
+  // N-2: a network creates a bounded number of camps a day, whatever its accounts.
+  await claimNetworkQuota(tx, 'camp', requester);
   try {
     await tx.$queryRaw`
       select app.create_camp(${input.id}::uuid, ${input.name}, ${input.startsOn}::date, ${input.endsOn}::date,

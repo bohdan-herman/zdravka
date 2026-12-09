@@ -291,15 +291,15 @@ enum PurgeReason {
 
 /// Application profile; id equals auth.users.id. Created by a trigger on auth.users.
 model Profile {
-  id          String       @id @db.Uuid
-  user        User         @relation(fields: [id], references: [id], onDelete: Cascade)
-  displayName String       @default("") @map("display_name")
-  locale      String       @default("cs")
-  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-  memberships CampMember[]
-  devices     Device[]
-  createdCamps Camp[]      @relation("CampCreatedBy")
+  id           String       @id @db.Uuid
+  user         User         @relation(fields: [id], references: [id], onDelete: Cascade)
+  displayName  String       @default("") @map("display_name")
+  locale       String       @default("cs")
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  memberships  CampMember[]
+  devices      Device[]
+  createdCamps Camp[]       @relation("CampCreatedBy")
 
   @@map("profiles")
   @@schema("public")
@@ -697,17 +697,20 @@ model CampSyncCounter {
   @@schema("app")
 }
 
-/// Web demo requests per keyed daily hash of the visitor's IP (security M-2):
-/// at most a few demos per network a day. Lives in schema app: only the
-/// SECURITY DEFINER app.claim_demo_quota() reads and writes it, and it deletes
-/// rows older than 24 h. The raw IP is never stored.
-model DemoRequest {
+/// Quota claims per network (security M-2, N-2): app and web demos, camp
+/// creations and anonymous sign-ups, counted per keyed hash of the caller's
+/// network (IPv4 address or IPv6 /64) over a rolling 24 h. Lives in schema
+/// app: only the SECURITY DEFINER app.claim_network_quota() reads and writes
+/// it, and it deletes rows older than 24 h. The raw IP is never stored.
+model NetworkClaim {
   id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  requesterHash Bytes    @map("requester_hash") // HMAC-SHA-256(key, day | ip), 32 bytes
+  kind          String // 'demo' | 'camp' | 'sign_up' (CHECK in SQL)
+  requesterHash Bytes    @map("requester_hash") // HMAC-SHA-256(HKDF(secret), network), 32 bytes
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  @@index([requesterHash, createdAt])
-  @@map("demo_requests")
+  @@index([kind, requesterHash, createdAt])
+  @@index([createdAt])
+  @@map("network_claims")
   @@schema("app")
 }
 

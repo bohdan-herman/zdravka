@@ -13,8 +13,8 @@ const hex = (bytes: Uint8Array) => Array.from(bytes, (b) => b.toString(16).padSt
 
 /**
  * The database sets the expiry from its own clock: `now() + ttl`. The
- * per-actor quota is claimed first (the user, or the web visitor's
- * `requester` hash), then the global daily cap applies (M-2, T-42).
+ * quotas are claimed first (the user's, if any, and always the network's
+ * `requester` hash), then the global daily cap applies (M-2, N-2, T-42).
  */
 async function provision(
   tx: Tx,
@@ -22,7 +22,7 @@ async function provision(
   link: string | null,
   ttlMs: number,
   dailyCap: number,
-  requester: Uint8Array<ArrayBuffer> | null,
+  requester: Uint8Array<ArrayBuffer>,
 ) {
   try {
     await tx.$executeRaw`select app.claim_demo_quota(${requester})`;
@@ -47,10 +47,11 @@ export async function provisionAppDemo(
   tx: Tx,
   ctx: AuthContext,
   dailyCap: number,
+  requester: Uint8Array<ArrayBuffer>,
   now = new Date(),
 ): Promise<CampDto> {
   const demo = buildDemo(now, 6);
-  await provision(tx, demo, null, APP_DEMO_TTL_MS, dailyCap, null);
+  await provision(tx, demo, null, APP_DEMO_TTL_MS, dailyCap, requester);
   return getCamp(tx, ctx, demo.campId);
 }
 

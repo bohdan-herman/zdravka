@@ -146,7 +146,7 @@ describe('sync protocol under random interleavings (M2.7)', () => {
   it(`converges with no lost or duplicated record (${RUNS} runs)`, { timeout: 30 * 60_000 }, async () => {
     await fc.assert(
       fc.asyncProperty(fc.array(commandArb, { minLength: 1, maxLength: 25 }), async (commands) => {
-        // Each run's camp has its own creating medic: a user may create only 10 camps a day (M-2).
+        // Each run's camp has its own creating medic and network: each may create only 10 camps a day (M-2, N-2).
         const ctxA = { userId: (await anonymousUser()).id };
         const ctxB = { userId: medicB.userId };
         const campInput = CreateCampRequest.parse({
@@ -157,7 +157,13 @@ describe('sync protocol under random interleavings (M2.7)', () => {
         });
         const campId = (
           await withRequestContext(prisma, { kind: 'member', userId: ctxA.userId }, (tx) =>
-            createCamp(tx, ctxA, campInput, new Date('2026-07-01T08:00:00Z')),
+            createCamp(
+              tx,
+              ctxA,
+              campInput,
+              crypto.getRandomValues(new Uint8Array(32)),
+              new Date('2026-07-01T08:00:00Z'),
+            ),
           )
         ).id;
         const { token } = await withRequestContext(prisma, { kind: 'member', userId: ctxA.userId }, (tx) =>
