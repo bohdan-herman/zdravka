@@ -176,7 +176,9 @@ describe('reports (M6.4)', () => {
     const synced = (await pull(medic, camp.id)).changes.findLast(
       (change) => change.entity === 'parent_link' && change.rowId === link.id,
     );
-    expect(synced).toMatchObject({ op: 'upsert', data: { reportLockedAt: expect.any(String) } });
+    expect(synced?.op === 'upsert' && synced.entity === 'parent_link' && synced.data.reportLockedAt).toEqual(
+      expect.stringMatching(/^\d{4}-/),
+    );
   });
 
   it('runs the gate only for a valid link of this request (SQL)', async () => {
