@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
-import { ConfigError, readConfig } from './config.ts';
+import { ConfigError, isTurnstileTestSecret, readConfig } from './config.ts';
 
 describe('readConfig', () => {
   it('parses the test bindings', () => {
@@ -21,6 +21,13 @@ describe('readConfig', () => {
       expect(config.EXPO_ACCESS_TOKEN).toBeUndefined();
       expect(config.TURNSTILE_SECRET_KEY).toBeUndefined();
     }
+  });
+
+  it('recognises exactly the three published test secrets', () => {
+    for (const prefix of ['1x', '2x', '3x'])
+      expect(isTurnstileTestSecret(`${prefix}${'0'.repeat(31)}AA`)).toBe(true);
+    expect(isTurnstileTestSecret(`4x${'0'.repeat(31)}AA`)).toBe(false);
+    expect(isTurnstileTestSecret(`1x${'0'.repeat(30)}AA`)).toBe(false);
   });
 
   it('accepts a Turnstile test secret only in development (L-2)', () => {
