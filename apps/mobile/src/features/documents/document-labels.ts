@@ -17,5 +17,6 @@ export const CAPTURE_KINDS = [
 export function documentState(doc: { status: string }, onDevice: boolean): string {
   if (doc.status === 'pending_upload') return onDevice ? 'čeká na nahrání' : 'nahrává rodič';
   if (doc.status === 'rejected') return 'server soubor odmítl';
+  if (doc.status === 'over_limit') return 'Další dokument už se k tomuto táboru nevejde.';
   return onDevice ? 'v telefonu' : 'jen online';
 }

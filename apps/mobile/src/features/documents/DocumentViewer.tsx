@@ -15,7 +15,7 @@ import { Button } from '../../ui/Button';
 import { Callout } from '../../ui/Callout';
 import { dataUri, formatBytes } from './bytes';
 import { DOCUMENT_KIND_LABEL } from './document-labels';
-import { downloadDocument } from './documents-repo';
+import { DocumentIntegrityError, downloadDocument } from './documents-repo';
 
 /**
  * 03 § File capture viewer: full screen with pinch zoom, `FLAG_SECURE` on
@@ -33,7 +33,7 @@ export function DocumentViewer({ camp, documentId }: { camp: LocalCamp; document
   const blob = useLiveQuery(db.select().from(documentBlobs).where(eq(documentBlobs.id, documentId)), [
     documentId,
   ]).data[0];
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<'network' | 'integrity' | null>(null);
   const [busy, setBusy] = useState(false);
 
   if (!doc) return null;
@@ -41,11 +41,11 @@ export function DocumentViewer({ camp, documentId }: { camp: LocalCamp; document
 
   async function download() {
     setBusy(true);
-    setFailed(false);
+    setFailed(null);
     try {
       await downloadDocument(db, camp.id, documentId);
-    } catch {
-      setFailed(true);
+    } catch (error) {
+      setFailed(error instanceof DocumentIntegrityError ? 'integrity' : 'network');
     } finally {
       setBusy(false);
     }
@@ -81,8 +81,12 @@ export function DocumentViewer({ camp, documentId }: { camp: LocalCamp; document
       ) : (
         <View style={{ padding: theme.screenMargin, gap: theme.space[3] }}>
           <AppText>{`Dokument není v telefonu (${formatBytes(doc.byteSize)}).`}</AppText>
-          {failed ? (
+          {failed === 'network' ? (
             <Callout variant="warning" title="Dokument se nestáhl. Zkusíme to znovu na Wi-Fi." />
+          ) : failed === 'integrity' ? (
+            <Callout variant="danger" title="Stažený soubor nesouhlasí s originálem">
+              Telefon ho neuložil. Zkuste ho stáhnout znovu; když se to opakuje, napište nám.
+            </Callout>
           ) : null}
           <Button
             label="Stáhnout"

@@ -211,7 +211,8 @@ export const childDocuments = sqliteTable(
     campId: text('camp_id').notNull(),
     childId: text('child_id').notNull(),
     kind: text('kind').notNull(),
-    status: text('status', { enum: ['pending_upload', 'stored', 'rejected'] }).notNull(),
+    // `over_limit`: refused because the camp's document limit is reached (local only).
+    status: text('status', { enum: ['pending_upload', 'stored', 'rejected', 'over_limit'] }).notNull(),
     contentType: text('content_type').notNull(),
     byteSize: integer('byte_size').notNull(),
     sha256: text('sha256').notNull(),

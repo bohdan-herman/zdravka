@@ -1,7 +1,7 @@
 import type { StaffDocumentKind, UploadContentType } from '@zdravka/contracts';
 import { CryptoDigestAlgorithm, digest } from 'expo-crypto';
 import { and, eq, inArray } from 'drizzle-orm';
-import { ApiRequestError, NetworkError, request } from '../../api/client';
+import { ApiRequestError, request } from '../../api/client';
 import { staffApi } from '../../api/staff';
 import { newId } from '../../lib/ids';
 import type { LocalDb } from '../../local-db/open-database';
@@ -58,6 +58,23 @@ export async function saveCapturedDocument(
   return id;
 }
 
+/** What to do with a pending photo whose upload failed. */
+export type UploadFailure = 'stop' | 'rejected' | 'over_limit';
+
+/**
+ * A network error or a server/auth/rate-limit problem stops the run (retried
+ * after the next sync); any other 4xx is final. The camp's document limit
+ * (security review M-1) gets its own status so the card can say why.
+ */
+export function classifyUploadFailure(error: unknown): UploadFailure {
+  if (!(error instanceof ApiRequestError)) return 'stop';
+  if (error.code === 'too_many_documents') return 'over_limit';
+  if (error.status >= 400 && error.status < 500 && error.status !== 401 && error.status !== 429) {
+    return 'rejected';
+  }
+  return 'stop';
+}
+
 /**
  * Uploads this device's pending photos: announce, then PUT the bytes. Stops
  * at the first network error (retried after the next sync); a document the
@@ -100,27 +117,43 @@ export async function uploadPendingDocuments(db: LocalDb, campId: string): Promi
       db.update(childDocuments).set({ status: 'stored' }).where(eq(childDocuments.id, doc.id)).run();
       uploaded += 1;
     } catch (error) {
-      if (error instanceof NetworkError) break;
-      if (
-        error instanceof ApiRequestError &&
-        error.status >= 400 &&
-        error.status < 500 &&
-        error.status !== 401 &&
-        error.status !== 429
-      ) {
-        db.update(childDocuments).set({ status: 'rejected' }).where(eq(childDocuments.id, doc.id)).run();
-        continue;
-      }
-      break;
+      const failure = classifyUploadFailure(error);
+      if (failure === 'stop') break;
+      db.update(childDocuments).set({ status: failure }).where(eq(childDocuments.id, doc.id)).run();
     }
   }
   return uploaded;
 }
 
-/** Downloads one stored document into the encrypted DB (viewer and prefetch). */
+/** The downloaded bytes do not match the document's synced SHA-256 (T-25); nothing was stored. */
+export class DocumentIntegrityError extends Error {
+  override readonly name = 'DocumentIntegrityError';
+  constructor() {
+    super('Downloaded document does not match its SHA-256.');
+  }
+}
+
+/** Whether `bytes` hash to the hex SHA-256 the server recorded for the document. */
+export async function matchesSha256(bytes: Uint8Array<ArrayBuffer>, expectedHex: string): Promise<boolean> {
+  const actual = toHex(new Uint8Array(await digest(CryptoDigestAlgorithm.SHA256, bytes)));
+  return actual === expectedHex.toLowerCase();
+}
+
+/**
+ * Downloads one stored document into the encrypted DB (viewer and prefetch).
+ * The bytes are checked against the synced `child_documents.sha256` first; a
+ * mismatch (or an unknown document) stores nothing (security review L-13).
+ */
 export async function downloadDocument(db: LocalDb, campId: string, documentId: string): Promise<Uint8Array> {
+  const expected = db
+    .select({ sha256: childDocuments.sha256 })
+    .from(childDocuments)
+    .where(and(eq(childDocuments.campId, campId), eq(childDocuments.id, documentId)))
+    .get();
+  if (!expected) throw new DocumentIntegrityError();
   const response = await request(`/api/v1/files/${documentId}`, { timeoutMs: 60_000 });
   const bytes = new Uint8Array(await response.arrayBuffer());
+  if (!(await matchesSha256(bytes, expected.sha256))) throw new DocumentIntegrityError();
   db.insert(documentBlobs)
     .values({ id: documentId, campId, bytes, byteSize: bytes.byteLength, savedAt: new Date().toISOString() })
     .onConflictDoNothing()

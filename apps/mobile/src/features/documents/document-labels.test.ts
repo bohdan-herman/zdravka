@@ -7,6 +7,9 @@ describe('documents segment (A8)', () => {
     expect(documentState({ status: 'pending_upload' }, true)).toBe('čeká na nahrání');
     expect(documentState({ status: 'stored' }, true)).toBe('v telefonu');
     expect(documentState({ status: 'stored' }, false)).toBe('jen online');
+    expect(documentState({ status: 'over_limit' }, true)).toBe(
+      'Další dokument už se k tomuto táboru nevejde.',
+    );
   });
 
   it('encodes bytes for the viewer and counts storage', () => {

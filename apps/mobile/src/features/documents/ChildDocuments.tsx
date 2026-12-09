@@ -58,7 +58,10 @@ export function ChildDocuments({ childId }: { childId: string }) {
               <AppText variant="footnote" tone="secondary">
                 {`${source} · ${formatIsoDate(doc.createdAt.slice(0, 10))}`}
               </AppText>
-              <AppText variant="footnote" tone={doc.status === 'rejected' ? 'danger' : 'secondary'}>
+              <AppText
+                variant="footnote"
+                tone={doc.status === 'rejected' || doc.status === 'over_limit' ? 'danger' : 'secondary'}
+              >
                 {state}
               </AppText>
             </Pressable>
