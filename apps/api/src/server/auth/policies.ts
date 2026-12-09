@@ -38,16 +38,30 @@ export function can(role: MemberRole | null, action: CampAction): boolean {
   return allowed.includes(role);
 }
 
-export type Membership = { id: string; campId: string; role: MemberRole };
+export type Membership = {
+  id: string;
+  campId: string;
+  role: MemberRole;
+  /** Snapshot stored on the records this member writes. */
+  displayName: string;
+  /** Bumped on role change; devices with an older epoch resync (ADR-0008). */
+  syncEpoch: number;
+};
 
 /** The caller's active membership of the camp, or null (revoked, never joined, unknown camp). */
 export async function findMembership(tx: Tx, ctx: AuthContext, campId: string): Promise<Membership | null> {
   const member = await tx.campMember.findUnique({
     where: { campId_userId: { campId, userId: ctx.userId } },
-    select: { id: true, campId: true, role: true, revokedAt: true },
+    select: { id: true, campId: true, role: true, displayName: true, syncEpoch: true, revokedAt: true },
   });
   if (!member || member.revokedAt !== null) return null;
-  return { id: member.id, campId: member.campId, role: member.role };
+  return {
+    id: member.id,
+    campId: member.campId,
+    role: member.role,
+    displayName: member.displayName,
+    syncEpoch: member.syncEpoch,
+  };
 }
 
 /**

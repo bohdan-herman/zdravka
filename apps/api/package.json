@@ -25,6 +25,7 @@
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.10.4",
     "@types/pg": "8.23.1",
+    "fast-check": "4.11.0",
     "wrangler": "4.171.1"
   }
 }

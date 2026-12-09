@@ -12,6 +12,7 @@ import { campsRoutes } from './routes/camps.ts';
 import { healthRoutes } from './routes/health.ts';
 import { invitesRoutes } from './routes/invites.ts';
 import { meRoutes } from './routes/me.ts';
+import { syncRoutes } from './routes/sync.ts';
 
 /** JSON bodies are small (docs/02-architecture.md § 11); file uploads get their own limit in M6. */
 export const MAX_JSON_BODY_BYTES = 256 * 1024;
@@ -35,5 +36,6 @@ export const app = new Hono<AppEnv>()
   .route('/api/v1/me', meRoutes)
   .route('/api/v1/camps', campsRoutes)
   .route('/api/v1/invites', invitesRoutes)
+  .route('/api/v1/sync', syncRoutes)
   .notFound(notFound)
   .onError(onError);

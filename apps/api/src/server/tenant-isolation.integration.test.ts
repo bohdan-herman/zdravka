@@ -3,6 +3,16 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Prisma } from '../generated/prisma/client.ts';
 import { api, campWithTeam, newStaff, type Staff } from '../test/api.ts';
 import { testPrisma } from '../test/db.ts';
+import {
+  childInput,
+  childUpsert,
+  doseInput,
+  doseRecord,
+  planInput,
+  planUpsert,
+  pull,
+  push,
+} from '../test/sync.ts';
 import { withRequestContext, type Actor, type Tx } from './db/request-context.ts';
 import { sha256 } from './security/tokens.ts';
 
@@ -157,7 +167,8 @@ describe('tenant isolation (M1.4)', () => {
     ];
 
     it("every seeded table has rows in camp B for B's medic", async () => {
-      for (const table of CAMP_TABLES.filter((t) => t !== 'sync_changes')) {
+      // sync_changes is filled by the capture triggers (M2.2).
+      for (const table of CAMP_TABLES) {
         const n = await withRequestContext(prisma, { kind: 'member', userId: b.medic.userId }, (tx) =>
           countInCamp(tx, table, b.campId),
         );
@@ -338,6 +349,40 @@ describe('tenant isolation (M1.4)', () => {
       const stranger = await newStaff();
       expect((await api(stranger, 'GET', `/camps/${a.campId}`)).status).toBe(403);
       expect((await api(stranger, 'GET', `/camps/${a.campId}/members`)).status).toBe(403);
+      expect((await api(stranger, 'GET', `/sync/pull?campId=${a.campId}&cursor=0&epoch=0`)).status).toBe(403);
+    });
+
+    it("camp A's members can neither pull nor push camp B (M2)", async () => {
+      for (const who of [a.medic, a.leader]) {
+        expect((await api(who, 'GET', `/sync/pull?campId=${b.campId}&cursor=0&epoch=0`)).status).toBe(403);
+        const res = await api(who, 'POST', '/sync/push', {
+          campId: b.campId,
+          deviceId: crypto.randomUUID(),
+          mutations: [childUpsert(childInput(b.campId))],
+        });
+        expect(res.status).toBe(403);
+      }
+    });
+
+    it("camp A's medic cannot write into camp B through camp A's push", async () => {
+      const plan = { ...planInput(a.campId, b.childId), id: crypto.randomUUID() };
+      const results = await push(a.medic, a.campId, [
+        planUpsert(plan),
+        doseRecord(doseInput({ ...plan, id: b.planId })),
+        childUpsert({ ...childInput(a.campId), id: b.childId }),
+      ]);
+      expect(results.map((r) => (r.status === 'rejected' ? r.code : r.status))).toEqual([
+        'not_found',
+        'not_found',
+        'id_taken',
+      ]);
+    });
+
+    it("a leader's pull never carries medic-only changes", async () => {
+      const medicOnly: string[] = ['parent_link', 'parent_submission', 'submission_review', 'child_document'];
+      const page = await pull(a.leader, a.campId);
+      expect(page.role).toBe('leader');
+      expect(page.changes.filter((c) => medicOnly.includes(c.entity))).toEqual([]);
     });
   });
 });
