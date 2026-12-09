@@ -52,3 +52,25 @@ export function czPlural(n: number, one: string, few: string, many: string): str
   const form = n === 1 ? one : n >= 2 && n <= 4 ? few : many;
   return `${n} ${form}`;
 }
+
+/** An instant's wall-clock time in the zone: `7:41`. */
+export function formatClock(instant: string, timeZone: string): string {
+  return new Intl.DateTimeFormat('cs-CZ', { hour: 'numeric', minute: '2-digit', timeZone }).format(
+    new Date(instant),
+  );
+}
+
+/** `2026-07-17` → `pá 17. 7.` */
+export function formatWeekdayDate(isoDate: string): string {
+  return new Intl.DateTimeFormat('cs-CZ', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(`${isoDate}T00:00:00Z`));
+}
+
+/** Calendar days from `from` to `to` (both `YYYY-MM-DD`). */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+}

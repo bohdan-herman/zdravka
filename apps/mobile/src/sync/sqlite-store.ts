@@ -173,6 +173,7 @@ export class SqliteSyncStore implements SyncStore {
           cursor: page.nextCursor,
           epoch: page.epoch,
           role: page.role,
+          userId: page.userId,
           ...(page.hasMore ? {} : { lastSyncAt: page.serverTime }),
         })
         .where(eq(camps.id, campId))

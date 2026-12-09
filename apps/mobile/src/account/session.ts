@@ -2,6 +2,8 @@ import { signInAnonymously } from '../api/client';
 import { deleteSessionToken, readSessionToken } from '../api/session-store';
 import { staffApi } from '../api/staff';
 import { destroyLocalDatabase, type LocalDatabase } from '../local-db/open-database';
+import { expoNotificationApi } from '../notifications/expo-api';
+import { cancelAllReminders } from '../notifications/scheduler';
 
 /** Onboarding signs the device in once (anonymous account, ADR-0006). */
 export async function ensureSignedIn(): Promise<void> {
@@ -11,6 +13,8 @@ export async function ensureSignedIn(): Promise<void> {
 
 /** Removes the session token, the database and its key from the device (ADR-0012 § 8). */
 export async function wipeDevice(database: LocalDatabase): Promise<void> {
+  // No reminder may outlive the data it is about.
+  await cancelAllReminders(expoNotificationApi).catch(() => undefined);
   await destroyLocalDatabase(database);
   await deleteSessionToken();
 }

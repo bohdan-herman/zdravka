@@ -20,6 +20,8 @@ import { outbox, syncProblems } from '../local-db/schema';
 import { syncPillState, type SyncPillState } from './pill';
 import { SqliteSyncStore } from './sqlite-store';
 import { apiTransport } from './transport';
+import { expoNotificationApi } from '../notifications/expo-api';
+import { cancelAllReminders } from '../notifications/scheduler';
 
 /** ADR-0008 § When sync runs. */
 export const FOREGROUND_INTERVAL_MS = 15_000;
@@ -30,6 +32,8 @@ type SyncContextValue = {
   pending: number;
   problems: number;
   lastSyncAt: string | null;
+  /** The camp was taken off this device (403/410); *Dnes* shows why before onboarding. */
+  removed: boolean;
   /** Runs a sync now (pull to refresh, *Synchronizovat teď*), or after `delayMs` (after a local write). */
   requestSync: (delayMs?: number) => void;
 };
@@ -58,6 +62,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const [syncing, setSyncing] = useState(false);
   const [lastAttemptFailed, setLastAttemptFailed] = useState(false);
   const [sessionEnded, setSessionEnded] = useState(false);
+  const [removed, setRemoved] = useState(false);
   const [now, setNow] = useState(Date.now);
 
   const running = useRef(false);
@@ -96,7 +101,13 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       do {
         again.current = false;
         const store = new SqliteSyncStore(database.db);
-        await syncCamp(store, apiTransport, campId, getDeviceId(database.db));
+        const outcome = await syncCamp(store, apiTransport, campId, getDeviceId(database.db));
+        if (outcome.status === 'removed') {
+          // Revoked (403) or purged (410): the camp's data and reminders leave the device.
+          await cancelAllReminders(expoNotificationApi).catch(() => undefined);
+          setRemoved(true);
+          return;
+        }
       } while (again.current);
       attempt.current = 0;
       setLastAttemptFailed(false);
@@ -181,8 +192,20 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       problems,
       lastSyncAt,
       requestSync,
+      removed,
     }),
-    [online, syncing, pending, problems, sessionEnded, lastSyncAt, lastAttemptFailed, now, requestSync],
+    [
+      online,
+      syncing,
+      pending,
+      problems,
+      sessionEnded,
+      lastSyncAt,
+      lastAttemptFailed,
+      now,
+      requestSync,
+      removed,
+    ],
   );
   return <SyncContext.Provider value={value}>{children}</SyncContext.Provider>;
 }

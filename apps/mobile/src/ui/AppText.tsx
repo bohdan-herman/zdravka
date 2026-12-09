@@ -12,8 +12,11 @@ export type TextTone =
   | 'warning'
   | 'onAccent'
   | 'onDanger'
+  | 'onWarning'
+  | 'onInfo'
   | 'disabled'
-  | 'inverse';
+  | 'inverse'
+  | 'toastAction';
 
 type Props = Omit<TextProps, 'style' | 'maxFontSizeMultiplier'> & {
   variant?: TypeRole;
@@ -38,8 +41,11 @@ export function AppText({ variant = 'body', tone = 'primary', weight, tabular = 
     warning: colors.warningText,
     onAccent: colors.textOnAccent,
     onDanger: colors.textOnDanger,
+    onWarning: colors.textOnWarning,
+    onInfo: colors.textOnInfo,
     disabled: colors.textDisabled,
     inverse: colors.textInverse,
+    toastAction: colors.toastAction,
   }[tone];
   return (
     <Text

@@ -31,6 +31,8 @@ export const camps = sqliteTable('camps', {
   epoch: integer('epoch').notNull().default(0),
   /** Instant of the last complete pull. */
   lastSyncAt: text('last_sync_at'),
+  /** This device's user in the camp (from the pull), for the name on its own records. */
+  userId: text('user_id'),
 });
 
 export const members = sqliteTable(
@@ -98,7 +100,7 @@ export const doseEvents = sqliteTable(
     childId: text('child_id').notNull(),
     planId: text('plan_id').notNull(),
     slotAt: text('slot_at'),
-    status: text('status', { enum: ['given', 'refused', 'absent', 'skipped'] }).notNull(),
+    status: text('status', { enum: ['given', 'refused', 'absent', 'skipped', 'undone'] }).notNull(),
     note: text('note'),
     recordedAt: text('recorded_at').notNull(),
     recordedById: text('recorded_by_id'),

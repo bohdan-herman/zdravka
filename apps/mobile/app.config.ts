@@ -22,6 +22,9 @@ const config: ExpoConfig = {
     package: 'io.github.bohdanherman.zdravka',
     // Health data must not leave the device through Android backups (T-05).
     allowBackup: false,
+    // Dose reminders (ADR-0009): SCHEDULE_EXACT_ALARM is user-granted, never USE_EXACT_ALARM.
+    permissions: ['POST_NOTIFICATIONS', 'SCHEDULE_EXACT_ALARM'],
+    blockedPermissions: ['android.permission.USE_EXACT_ALARM'],
   },
   plugins: [
     'expo-router',
@@ -36,6 +39,7 @@ const config: ExpoConfig = {
       },
     ],
     '@react-native-community/datetimepicker',
+    ['expo-notifications', { color: colorsFor('light').accentSolid }],
     [
       'expo-camera',
       {

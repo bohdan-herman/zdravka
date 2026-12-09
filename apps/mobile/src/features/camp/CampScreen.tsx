@@ -1,10 +1,14 @@
+import { REMINDER_INTERVALS_MIN } from '@zdravka/domain';
 import { theme } from '@zdravka/tokens/native';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
 import { signOut } from '../../account/session';
 import { useDatabase } from '../../local-db/database-context';
+import { REMINDER_INTERVAL, REMINDERS_ENABLED, writeSetting } from '../../notifications/reminder-settings';
+import { useReminderSettings } from '../../notifications/useReminderSettings';
 import { useSync } from '../../sync/SyncProvider';
+import { ChoiceGroup } from '../../ui/ChoiceGroup';
 import { AppText } from '../../ui/AppText';
 import { Button } from '../../ui/Button';
 import { Callout } from '../../ui/Callout';
@@ -15,6 +19,15 @@ import { Notice } from '../../ui/Notice';
 import { Screen } from '../../ui/Screen';
 import { deleteAccount } from './account-actions';
 import { useCurrentCamp } from './useCurrentCamp';
+
+const REMINDER_OPTIONS = [
+  { value: 'on' as const, label: 'Zapnuté' },
+  { value: 'off' as const, label: 'Vypnuté' },
+];
+const INTERVAL_OPTIONS = REMINDER_INTERVALS_MIN.map((minutes) => ({
+  value: String(minutes),
+  label: `za ${minutes} min`,
+}));
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -32,6 +45,7 @@ export function CampScreen() {
   const { database, reopen, lockUnavailable } = useDatabase();
   const { camp } = useCurrentCamp();
   const { problems } = useSync();
+  const reminderPrefs = useReminderSettings(camp?.role ?? 'leader');
   const [accountError, setAccountError] = useState<string | null>(null);
   const [busy, setBusy] = useState<'sign-out' | 'delete' | null>(null);
 
@@ -95,6 +109,22 @@ export function CampScreen() {
           onPress={() => router.push('/camp/team')}
         />
         {isMedic ? <ListRow title="Pozvat do týmu" onPress={() => router.push('/camp/invite')} /> : null}
+      </Section>
+      <Section title="Nastavení">
+        <View style={{ gap: theme.space[3], paddingTop: theme.space[2] }}>
+          <ChoiceGroup
+            label="Připomínky na tomto telefonu"
+            options={REMINDER_OPTIONS}
+            value={reminderPrefs.enabled ? 'on' : 'off'}
+            onChange={(value) => writeSetting(database.db, REMINDERS_ENABLED, value === 'on' ? '1' : '0')}
+          />
+          <ChoiceGroup
+            label="Připomenout znovu, když dítě není na místě"
+            options={INTERVAL_OPTIONS}
+            value={String(reminderPrefs.intervalMin)}
+            onChange={(value) => writeSetting(database.db, REMINDER_INTERVAL, value)}
+          />
+        </View>
       </Section>
       <Section title="Zabezpečení">
         <InfoRow

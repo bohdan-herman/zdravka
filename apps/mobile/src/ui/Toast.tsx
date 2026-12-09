@@ -1,23 +1,44 @@
 import { theme } from '@zdravka/tokens/native';
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Platform, View } from 'react-native';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { AccessibilityInfo, Platform, Pressable, View } from 'react-native';
 import Animated, {
+  Easing,
   FadeIn,
   FadeOut,
   ReduceMotion,
   SlideInDown,
+  useAnimatedStyle,
   useReducedMotion,
+  useSharedValue,
+  withTiming,
+  cancelAnimation,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from './AppText';
 import { useColors } from './theme';
 
-/** Info toasts stay 3 s (03 § Toast); undo toasts arrive with M3. */
+/** Info toasts stay 3 s, undo toasts 5 s (03 § Toast). */
 export const INFO_TOAST_MS = 3_000;
+export const UNDO_TOAST_MS = theme.duration.undo;
+/** A screen reader needs longer to reach the undo action. */
+const SCREEN_READER_FACTOR = 3;
 /** Native tab bar height, so the toast sits above it. */
 const TAB_BAR_CLEARANCE = 64;
+const TIMER_BAR_HEIGHT = 3;
 
-type ToastContextValue = { show: (message: string) => void };
+export type ToastAction = { label: string; onPress: () => void };
+type ToastContextValue = { show: (message: string, action?: ToastAction) => void };
+type Toast = { id: number; message: string; action: ToastAction | null; durationMs: number };
+
 const ToastContext = createContext<ToastContextValue | null>(null);
 
 export function useToast(): ToastContextValue {
@@ -26,22 +47,51 @@ export function useToast(): ToastContextValue {
   return value;
 }
 
-/** One toast at a time; a new one replaces the old. Announced politely, focus never moves. */
+/**
+ * One toast at a time; a new one replaces the old (03 § Toast). Undo toasts
+ * show a 3 px timer bar and pause while touched. Announced politely; focus
+ * never moves.
+ */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
-  const [toast, setToast] = useState<{ id: number; message: string } | null>(null);
+  const [toast, setToast] = useState<Toast | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const deadline = useRef(0);
+  const remaining = useRef(0);
+  const progress = useSharedValue(1);
 
-  const show = useCallback((message: string) => {
-    if (timer.current) clearTimeout(timer.current);
-    setToast({ id: Date.now(), message });
-    // Android reads the polite live region; iOS has none, so it is queued as an announcement.
-    if (Platform.OS === 'ios')
-      AccessibilityInfo.announceForAccessibilityWithOptions(message, { queue: true });
-    timer.current = setTimeout(() => setToast(null), INFO_TOAST_MS);
-  }, []);
+  const startTimer = useCallback(
+    (ms: number) => {
+      if (timer.current) clearTimeout(timer.current);
+      deadline.current = Date.now() + ms;
+      timer.current = setTimeout(() => setToast(null), ms);
+      progress.set(withTiming(0, { duration: ms, easing: Easing.linear }));
+    },
+    [progress],
+  );
+
+  const show = useCallback(
+    (message: string, action?: ToastAction) => {
+      void AccessibilityInfo.isScreenReaderEnabled().then((screenReader) => {
+        const base = action ? UNDO_TOAST_MS : INFO_TOAST_MS;
+        const durationMs = action && screenReader ? base * SCREEN_READER_FACTOR : base;
+        progress.set(1);
+        setToast({ id: Date.now(), message, action: action ?? null, durationMs });
+        startTimer(durationMs);
+        // Android reads the polite live region; iOS has none, so it is queued as an announcement.
+        if (Platform.OS === 'ios') {
+          AccessibilityInfo.announceForAccessibilityWithOptions(
+            action ? `${message}. ${action.label}` : message,
+            { queue: true },
+          );
+        }
+      });
+    },
+    [progress, startTimer],
+  );
+
   useEffect(
     () => () => {
       if (timer.current) clearTimeout(timer.current);
@@ -49,14 +99,24 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const pause = () => {
+    if (timer.current) clearTimeout(timer.current);
+    remaining.current = Math.max(deadline.current - Date.now(), 0);
+    cancelAnimation(progress);
+  };
+  const resume = () => startTimer(remaining.current);
+
+  const barStyle = useAnimatedStyle(() => ({ width: `${progress.value * 100}%` }));
   const entering = reducedMotion
     ? FadeIn.duration(theme.duration.fast).reduceMotion(ReduceMotion.Never)
     : SlideInDown.duration(theme.duration.base);
+  const value = useMemo(() => ({ show }), [show]);
+
   return (
-    <ToastContext.Provider value={{ show }}>
+    <ToastContext.Provider value={value}>
       {children}
       <View
-        pointerEvents="none"
+        pointerEvents="box-none"
         style={{
           position: 'absolute',
           left: theme.space[3],
@@ -72,13 +132,52 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             accessibilityLiveRegion="polite"
             style={{
               minHeight: theme.size.targetPrimary,
-              justifyContent: 'center',
               borderRadius: theme.radius.md,
-              paddingHorizontal: theme.space[4],
+              overflow: 'hidden',
               backgroundColor: colors.bgInverse,
             }}
           >
-            <AppText tone="inverse">{toast.message}</AppText>
+            <Pressable
+              onPressIn={toast.action ? pause : undefined}
+              onPressOut={toast.action ? resume : undefined}
+              style={{
+                minHeight: theme.size.targetPrimary,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: theme.space[3],
+                paddingLeft: theme.space[4],
+              }}
+            >
+              <View style={{ flex: 1, paddingVertical: theme.space[3] }}>
+                <AppText tone="inverse">{toast.message}</AppText>
+              </View>
+              {toast.action ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={toast.action.label}
+                  onPress={() => {
+                    toast.action?.onPress();
+                    if (timer.current) clearTimeout(timer.current);
+                    setToast(null);
+                  }}
+                  style={{
+                    minHeight: theme.size.targetPrimary,
+                    minWidth: theme.size.targetPrimary,
+                    paddingHorizontal: theme.space[4],
+                    justifyContent: 'center',
+                  }}
+                >
+                  <AppText weight="bold" tone="toastAction">
+                    {toast.action.label}
+                  </AppText>
+                </Pressable>
+              ) : null}
+            </Pressable>
+            {toast.action ? (
+              <Animated.View
+                style={[{ height: TIMER_BAR_HEIGHT, backgroundColor: colors.toastAction }, barStyle]}
+              />
+            ) : null}
           </Animated.View>
         ) : null}
       </View>

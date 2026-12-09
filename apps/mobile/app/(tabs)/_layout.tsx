@@ -1,6 +1,7 @@
 import { Redirect } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
 import { useCurrentCamp } from '../../src/features/camp/useCurrentCamp';
+import { useSync } from '../../src/sync/SyncProvider';
 import { useColors } from '../../src/ui/theme';
 
 /**
@@ -11,7 +12,8 @@ import { useColors } from '../../src/ui/theme';
 export default function TabsLayout() {
   const colors = useColors();
   const { camp, loaded } = useCurrentCamp();
-  if (loaded && !camp) return <Redirect href="/welcome" />;
+  const { removed } = useSync();
+  if (loaded && !camp) return <Redirect href={removed ? '/removed' : '/welcome'} />;
   return (
     <NativeTabs
       minimizeBehavior="never"
@@ -19,6 +21,10 @@ export default function TabsLayout() {
       tintColor={colors.accentText}
       indicatorColor={colors.accentSubtle}
     >
+      <NativeTabs.Trigger name="today">
+        <NativeTabs.Trigger.Label>Dnes</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="sun.max" md="today" />
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="children">
         <NativeTabs.Trigger.Label>Děti</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="person.2" md="group" />
