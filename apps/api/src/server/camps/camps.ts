@@ -1,5 +1,5 @@
 import type { CampDto, CreateCampRequest, MemberRole } from '@zdravka/contracts';
-import { purgeAfter } from '@zdravka/domain';
+import { addDays, purgeAfter } from '@zdravka/domain';
 import type { z } from 'zod';
 import { ApiError } from '../../http/errors.ts';
 import { authorize } from '../auth/policies.ts';
@@ -59,12 +59,18 @@ export async function createCamp(
   tx: Tx,
   ctx: AuthContext,
   input: z.output<typeof CreateCampRequest>,
+  now = new Date(),
 ): Promise<CampDto> {
   const mine = await tx.campMember.findUnique({
     where: { campId_userId: { campId: input.id, userId: ctx.userId } },
     select: { role: true, revokedAt: true, camp: { select: CAMP_SELECT } },
   });
   if (mine?.revokedAt === null) return toCampDto(mine.camp, mine.role);
+  // L-6: a camp far in the past or future would never be purged on time (retention).
+  const today = now.toISOString().slice(0, 10);
+  if (input.startsOn < addDays(today, -366) || input.startsOn > addDays(today, 2 * 366)) {
+    throw new ApiError(400, 'bad_request', 'A camp starts within a year back and two years ahead');
+  }
 
   try {
     await tx.$queryRaw`

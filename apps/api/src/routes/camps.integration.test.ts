@@ -53,6 +53,18 @@ describe('POST /api/v1/camps (US-01)', () => {
     expect(res.status).toBe(400);
   });
 
+  it('refuses an unknown time zone and a start outside a year back / two years ahead (L-6)', async () => {
+    const medic = await newStaff();
+    for (const overrides of [
+      { timezone: 'Foo/Bar' },
+      { startsOn: '9999-07-11', endsOn: '9999-07-25' },
+      { startsOn: '2020-07-11', endsOn: '2020-07-25' },
+    ]) {
+      const res = await api(medic, 'POST', '/camps', campInput(overrides));
+      expect(res.status, JSON.stringify(overrides)).toBe(400);
+    }
+  });
+
   it('lets one user create at most 10 camps a day (M-2)', async () => {
     const medic = await newStaff();
     for (let i = 0; i < 10; i += 1) await createCamp(medic);

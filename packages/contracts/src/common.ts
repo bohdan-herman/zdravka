@@ -12,6 +12,16 @@ export const TimeZone = z
   .max(64)
   .regex(/^[A-Za-z]+(?:\/[A-Za-z0-9_+-]+){1,2}$/);
 
+/** A zone this runtime's `Intl` can format in: rejects well-formed names like `Foo/Bar` (L-6). */
+export function isKnownTimeZone(zone: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: zone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** One line typed by a person: trimmed, no control characters. */
 export function personText(min: number, max: number) {
   return z

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { Instant, IsoDate, personText, TimeZone, Uuid } from './common.ts';
+import { Instant, IsoDate, isKnownTimeZone, personText, TimeZone, Uuid } from './common.ts';
 
 export const MemberRole = z.enum(['medic', 'leader']);
 export type MemberRole = z.infer<typeof MemberRole>;
@@ -29,7 +29,8 @@ export const CreateCampRequest = z
     name: personText(2, 80),
     startsOn: IsoDate,
     endsOn: IsoDate,
-    timezone: TimeZone.default('Europe/Prague'),
+    // Only on input: a known zone is checked where a camp is created, not on every DTO.
+    timezone: TimeZone.refine(isKnownTimeZone, 'unknown time zone').default('Europe/Prague'),
     demo: z.boolean().default(false),
   })
   .strict()
