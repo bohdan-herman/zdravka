@@ -12,9 +12,14 @@ on the preview deployment and on the Android release build.
 | Static pages | `/` 7 inline scripts, 404 page 6; no inline styles | `apps/web/out`, `_headers` generator |
 | Spike A, local: request transaction + 50 Prisma inserts (rolled back) | 31–37 ms wall time | `POST /api/v1/spike/data-path` on `wrangler dev`, local Hyperdrive to Docker |
 
-Still to measure (roadmap M0, needs the author's yes or a device):
+Measured on the deployed preview (2026-12-08, `wrangler tail`, Neon
+`aws-eu-central-1`, Hyperdrive caching off):
 
-| What | Where |
+| What | Value |
 |---|---|
-| Worker CPU time of the spike request and of `/api/v1/health` | Workers Logs (`cpuTime`) on `zdravka-preview` (M0.5) |
-| Cold start of the empty Android dev build | Android phone, dev build from EAS (M0.6) |
+| `GET /api/v1/health` | CPU 0–6 ms, ~80–105 ms round trip from Prague |
+| Anonymous sign-in | CPU 82–125 ms, wall 184–216 ms |
+| Spike A: session + request transaction + 50 inserts (rolled back) | CPU 76–233 ms, wall 1.24–1.77 s (≈ 25 ms per database round trip) |
+
+Still to measure: cold start of the empty Android dev build on the phone
+(M0.6).

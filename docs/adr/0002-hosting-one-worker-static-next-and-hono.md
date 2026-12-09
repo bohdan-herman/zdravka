@@ -89,8 +89,9 @@ verified above.
   gets its own `script-src` with the SHA-256 hashes of its inline scripts. The
   404 page can appear at any path, so the catch-all `/*` rule carries the union
   of all pages' hashes and each page detaches it and sets its own. Local
-  `wrangler dev` keeps both headers; the browser enforces the intersection,
-  which equals the page's own policy (checked: no violations).
+  `wrangler dev` keeps both headers, and so does the deployed preview
+  (checked 2026-12-08); the browser enforces the intersection, which equals
+  the page's own policy (checked: no violations).
 - The theme attribute is set by `/theme.js`, a same-origin render-blocking
   script, instead of an inline script, so our own code needs no hash.
 - Next.js is pinned to 16.5.1; the security release announced for 2026-12-15

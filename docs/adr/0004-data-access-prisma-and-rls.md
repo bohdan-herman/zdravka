@@ -135,11 +135,37 @@ Facts found on the way:
   multi-project Vitest run its module fallback resolved `pg-cloudflare`
   without the `workerd` condition.
 
-**Deployed part: pending** the author's yes for the preview deployment
-(roadmap M0.5/M0.8): the same request against `zdravka-preview` over the real
-Hyperdrive, twice, to see a reused backend pid with no actor, and the request's
-`cpuTime` from Workers Logs. The spike route is deleted once the numbers are
-recorded here.
+**Deployed part: works** (2026-12-08, `zdravka-preview`, Hyperdrive
+`zdravka-preview` with caching off → Neon branch `preview`, Postgres 18,
+`aws-eu-central-1`). Six spike requests with a signed bearer token:
+
+| Check | Result |
+|---|---|
+| Actor before the transaction (pooled connection) | `null` in 6 of 6 |
+| Actor inside the transaction | the caller in 6 of 6 |
+| Actor after COMMIT/ROLLBACK | `null` in 6 of 6 |
+| Backend reused by a later request | pid 2631 served two different requests; the later one saw no actor before setting its own |
+| 50 Prisma inserts in the request transaction (rolled back) | wall 1.05–1.47 s (≈ 25 ms per round trip Worker → Hyperdrive → Neon) |
+| Worker CPU per request (`wrangler tail`, `cpuTime`) | spike 76–233 ms (median ≈ 118 ms, the highest on a cold isolate); anonymous sign-in 82–125 ms; `GET /api/v1/health` 0–6 ms |
+
+Consequences:
+
+- **Interactive transaction + transaction-local actor over Hyperdrive is
+  confirmed.** No fallback needed.
+- **Round trips, not CPU, dominate writes.** One INSERT per mutation costs
+  about 25 ms of latency, so a push of 50 mutations done row by row would miss
+  the 300 ms p95 target. M2.3 batches inserts per entity (multi-row
+  `createMany` / one statement per table) and keeps per-mutation savepoints
+  only where a mutation can conflict.
+- **CPU budget.** A request that builds Better Auth, resolves a session and
+  runs Prisma costs about 80–130 ms of CPU warm; the 50 ms p95 budget for pull
+  and parent endpoints in the architecture NFRs is not met as is. Workers Paid
+  allows 30 s, so this is a cost and latency matter, not a failure: M1.1
+  measures session resolution alone and caches the Better Auth instance per
+  isolate where the per-request Prisma client allows it; the NFR table is
+  updated with the measured budget then.
+
+The spike route was removed after this measurement.
 
 ## Links
 

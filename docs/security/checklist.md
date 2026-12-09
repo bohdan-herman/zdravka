@@ -19,7 +19,7 @@ Legend: **done** — implemented and tested · **planned (Mx)** — roadmap task
 
 | Control | Status | Where |
 |---|---|---|
-| zod at every boundary: API responses on the device, runtime config, raw SQL results | done | `packages/contracts`, `apps/mobile/src/api/client.ts`, `apps/api/src/config.ts`, `apps/api/src/routes/spike.ts` |
+| zod at every boundary: API responses on the device, runtime config, raw SQL results | done | `packages/contracts`, `apps/mobile/src/api/client.ts`, `apps/api/src/config.ts`, `apps/api/src/server/db/request-context.ts` (actor id) |
 | Strict objects: unknown fields rejected (no stack traces or extra data) | done | `packages/contracts/src/contracts.test.ts` |
 | JSON request bodies ≤ 256 KiB (T-18) | done | `apps/api/src/app.ts` (`bodyLimit`), `app.test.ts` |
 | Sync payload validation, mutation limits | planned (M2.1, M2.3) | |

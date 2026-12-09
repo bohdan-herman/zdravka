@@ -18,6 +18,8 @@ export default defineConfig({
   },
   datasource: {
     url: process.env.DATABASE_URL ?? '',
-    shadowDatabaseUrl: process.env.SHADOW_DATABASE_URL ?? '',
+    // Only `migrate dev` and `migrate diff --from-migrations` need a shadow
+    // database; `migrate deploy` and `migrate status` run without one.
+    ...(process.env.SHADOW_DATABASE_URL ? { shadowDatabaseUrl: process.env.SHADOW_DATABASE_URL } : {}),
   },
 });
