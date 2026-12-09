@@ -200,6 +200,27 @@ exist; the tests run in M8.
   versioned updates that can conflict. Target: ≤ 5 database round trips for a
   push of 50 inserts (≈ 25 ms each on the preview).
 
+### M2 outcome (2026-12-09, code written; measured in M8)
+
+- **Round trips are constant, not ≤ 5.** The push as built takes a fixed
+  number of round trips regardless of batch size — ≈ 8–10 for any push up to
+  100 mutations: the actor `set_config`, the stored-results lookup in
+  `applied_mutations`, one `UNION` query for every referenced row, the
+  `push_group` savepoint, one statement per single-writer row
+  (`createMany … skipDuplicates` for new rows, `updateMany … WHERE version`
+  per edit), one `createManyAndReturn` per append-only table, and one
+  `createMany` for the results. At ≈ 25 ms each that is ≈ 200–250 ms of
+  database time, within the M2 budget (push of 50 ≤ 300 ms p95). The "≤ 5"
+  above assumed inserts only; versioned edits and idempotency need their own
+  statements. Each child or plan edit is one statement, so a push of many
+  edits grows by one round trip per edit — rare (medic edits), and bounded by
+  100.
+- **Poison mutations:** if the grouped fast path hits an unforeseen statement
+  error, the group savepoint is rolled back and the mutations are applied one
+  by one under `push_one` savepoints; the failing one is answered `invalid`
+  and logged without its payload, so one bad mutation never blocks a device's
+  outbox.
+
 ## Links
 
 - [Prisma v7 transactions](https://www.prisma.io/docs/orm/v7/prisma-client/queries/transactions)

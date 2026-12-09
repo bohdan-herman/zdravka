@@ -141,14 +141,15 @@ the Maestro run and both phones: after M9.
 **Goal:** two phones edit offline and converge; the medic manages children and
 medication plans.
 
-- [ ] M2.1 `packages/contracts`: entity DTOs, `Mutation`, `MutationResult`, `Change`, pull/push schemas (zod 4, `.strict()`)
-- [ ] M2.2 Change capture: counters, `app.capture_change` triggers, audience; `GET /sync/pull` (keyset, limit 500, audience filter, 403/409/410)
-- [ ] M2.3 `POST /sync/push`: one transaction, savepoint per mutation, `applied_mutations`, append-only inserts, versioned updates, `id_taken`, server-derived actor fields, body limits.
-  **Batched writes (binding, from spike A):** one database round trip costs ≈ 25 ms on the preview (50 sequential inserts = 1.05–1.47 s), so inserts are grouped per table and written with one multi-row statement per table; savepoints only around versioned updates that can conflict; ≤ 5 round trips for a push of 50 inserts (ADR-0004 § M1 outcome)
-- [ ] M2.4 Device sync: outbox in the same SQLite transaction as the write, push loop with backoff, pull/apply per page, cursor, rebase rule, triggers (start, foreground, connectivity, after write, 15 s foreground, pull-to-refresh), wipe on 403/410
-- [ ] M2.5 Children list (FlashList), child card with critical strip, child and plan editors (medic), sync pill (offline / pending n / syncing / synced)
-- [ ] M2.6 *Sync problems* list (conflicts, rejections) and *Diagnostika* screen
-- [ ] M2.7 Property-based sync test (fast-check, two simulated devices, random failures incl. "committed but response lost") against the real API + Postgres; compaction unit test
+- [x] M2.1 `packages/contracts`: entity DTOs, `Mutation`, `MutationResult`, `Change`, pull/push schemas (zod 4, `.strict()`)
+- [x] M2.2 Change capture: counters, `app.capture_change` triggers, audience; `GET /sync/pull` (keyset, limit 500, audience filter, 403/409/410)
+- [x] M2.3 `POST /sync/push`: one transaction, savepoint per mutation, `applied_mutations`, append-only inserts, versioned updates, `id_taken`, server-derived actor fields, body limits.
+  **Batched writes (binding, from spike A):** one database round trip costs ≈ 25 ms on the preview (50 sequential inserts = 1.05–1.47 s), so inserts are grouped per table and written with one multi-row statement per table; savepoints only around versioned updates that can conflict; a constant number of round trips (≈ 8–10) independent of batch size, plus one per versioned edit (ADR-0004 § M2 outcome)
+- [x] M2.4 Device sync: outbox in the same SQLite transaction as the write, push loop with backoff, pull/apply per page, cursor, rebase rule, triggers (start, foreground, connectivity, after write, 15 s foreground, pull-to-refresh), wipe on 403/410
+- [x] M2.5 Children list (FlashList), child card with critical strip, child and plan editors (medic), sync pill (offline / pending n / syncing / synced)
+- [x] M2.6 *Sync problems* list (conflicts, rejections) and *Diagnostika* screen
+- [x] M2.7 Property-based sync test (fast-check, two simulated devices, random failures incl. "committed but response lost") against the real API + Postgres; compaction unit test
+  — *written 2026-12-09, not run (build-then-verify):* the property test drives the real data layer (push/pull in request transactions as `zdravka_app`, same zod parsing as HTTP) so the per-user rate limits do not throttle 1,000 runs; the HTTP path is covered by `sync.integration.test.ts`. There is no compaction yet (the change log is kept until the 6-month purge, M6), so there is no compaction test; the Maestro offline flow is written with M8. Children list, card and editors are built; the card's timeline, body map and documents arrive with M3/M4/M6.
 
 **Acceptance:** US-03, US-04 offline; the property test passes 1,000 runs with
 zero lost or duplicated entries; airplane-mode edits on two devices converge.

@@ -24,7 +24,11 @@ written; the tests run in M8 (build-then-verify mode, roadmap note) ·
 | zod at every boundary: API responses on the device, runtime config, raw SQL results | done | `packages/contracts`, `apps/mobile/src/api/client.ts`, `apps/api/src/config.ts`, `apps/api/src/server/db/request-context.ts` (actor id) |
 | Strict objects: unknown fields rejected (no stack traces or extra data) | done | `packages/contracts/src/contracts.test.ts` |
 | JSON request bodies ≤ 256 KiB (T-18) | done | `apps/api/src/app.ts` (`bodyLimit`), `app.test.ts` |
-| Sync payload validation, mutation limits | planned (M2.1, M2.3) | |
+| Sync payload validation, mutation limits: strict `Mutation` union, ≤ 100 mutations per push, ≤ 500 changes per pull, device clock ≤ 10 min ahead (T-09, T-14) | written | `packages/contracts/src/sync.ts`, `records.ts`, `children.ts`; `apps/api/src/server/sync/push.ts` (`precheck`); `sync.integration.test.ts` |
+| Server-derived actor fields: `recorded_by_id`, name snapshot, `device_id` and `received_at` come from the session and the server, never the payload (T-14, T-17) | written | `apps/api/src/server/sync/apply-records.ts`; `sync.integration.test.ts` (recorder from the session) |
+| Idempotent push: `applied_mutations` per `mutationId`, `createMany … skipDuplicates`, stored results returned on retry (T-15) | written | `apps/api/src/server/sync/push.ts`; `sync.integration.test.ts` (answer lost), `sync.property.integration.test.ts` (1,000 runs) |
+| Id squatting refused: an existing id of another camp or author → `id_taken` (T-16) | written | `apps/api/src/server/sync/apply-mutable.ts`, `apply-records.ts`; `sync.integration.test.ts`, `tenant-isolation.integration.test.ts` |
+| Pull audience: change capture strips server-only columns; medic-only entities never reach leaders; role change → 409 `resync`, revocation → 403 and device wipe | written | `prisma/migrations/20261209120000_m2_change_capture`, `apps/api/src/server/sync/pull.ts`, `packages/domain/src/sync/engine.ts`; `sync.integration.test.ts`, `engine.test.ts` |
 
 ## V3 Web frontend security
 
