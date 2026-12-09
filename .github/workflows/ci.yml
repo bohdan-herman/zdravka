@@ -79,16 +79,19 @@ jobs:
         run: pnpm build
       - name: No secret, canary or env file in the Worker bundle or static assets
         run: pnpm check:bundle-secrets
-      - name: Mobile JS bundle (Hermes) within 5 MiB
+      # 6 MiB since M8: the 5 MB of M0 predates Reanimated, Gesture Handler,
+      # react-native-svg and FlashList (ADR stack); docs/perf/m8-bundle.md.
+      - name: Mobile JS bundle (Hermes) within 6 MiB
         working-directory: apps/mobile
         env:
           EXPO_PUBLIC_API_BASE_URL: https://zdravka-preview.bohdan-herman.workers.dev
         run: |
           pnpm exec expo export --platform android --output-dir "$RUNNER_TEMP/expo-export"
           bundle=$(find "$RUNNER_TEMP/expo-export" -name '*.hbc')
+          test "$(echo "$bundle" | wc -l)" -eq 1 -a -n "$bundle"
           size=$(stat -c %s "$bundle")
           echo "Hermes bundle: $size bytes"
-          test "$size" -le 5242880
+          test "$size" -le 6291456
 
   security:
     name: Secrets scan and dependency audit
