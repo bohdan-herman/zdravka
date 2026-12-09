@@ -1,6 +1,7 @@
 import { DemoPanel } from '../features/landing/DemoPanel.tsx';
 import { APK_URL, REPO_URL, VIDEO_URL, adrUrl } from '../features/landing/links.ts';
-import { DEMO_NOTICE } from '../ui/form.tsx';
+import { Wordmark } from '../ui/icon.tsx';
+import { SiteFooter } from '../ui/site.tsx';
 
 const MOMENTS = [
   {
@@ -57,11 +58,9 @@ const link = 'text-accent-fg underline underline-offset-2 hover:no-underline';
 /** 04 § B4 — landing and the web-only demo (US-24). */
 export default function HomePage() {
   return (
-    <div className="mx-auto flex min-h-dvh max-w-page flex-col px-5">
+    <div className="mx-auto flex min-h-dvh max-w-page flex-col px-6 lg:px-12">
       <header className="flex flex-wrap items-center justify-between gap-3 py-4">
-        <p className="text-title-3 font-bold text-accent-fg">
-          <span aria-hidden>✚ </span>Zdravka
-        </p>
+        <Wordmark large />
         <nav aria-label="Hlavní" className="flex flex-wrap gap-x-4 gap-y-1 text-footnote">
           <a className={link} href="#den">
             Jak to funguje
@@ -84,7 +83,7 @@ export default function HomePage() {
       <main className="flex flex-col gap-16 pb-16">
         <section className="flex flex-col gap-5 pt-8 md:w-7/12">
           <p className="text-footnote font-semibold text-fg-secondary">Pro zdravotníky dětských táborů</p>
-          <h1 className="text-display text-fg">Zdravotnický deník, který funguje i bez signálu.</h1>
+          <h1 className="text-hero text-fg">Zdravotnický deník, který funguje i bez signálu.</h1>
           <p className="max-w-(--zd-measure) text-lead text-fg-secondary">
             Léky na čas s připomínkou v režimu letadlo, klíšťata na mapě těla, prohlášení od rodičů v jedné
             schránce a zpráva pro každou rodinu po táboře.
@@ -98,7 +97,7 @@ export default function HomePage() {
             </a>
             <a
               href="#rodice"
-              className="inline-flex min-h-14 items-center justify-center rounded-md border-[1.5px] border-border-strong px-5 text-body font-semibold text-fg hover:bg-control-hover"
+              className="inline-flex min-h-14 items-center justify-center rounded-md border-(length:--zd-border-control) border-border-strong px-5 text-body font-semibold text-fg hover:bg-control-hover"
             >
               Vyzkoušet formulář rodiče
             </a>
@@ -197,15 +196,7 @@ export default function HomePage() {
         </section>
       </main>
 
-      <footer className="flex flex-col gap-1 border-t border-border-subtle py-6 text-footnote text-fg-secondary sm:flex-row sm:justify-between">
-        <span>Zdravka · ukázkový projekt do portfolia. {DEMO_NOTICE}.</span>
-        <span>
-          Není zdravotnický prostředek ·{' '}
-          <a className={link} href="/privacy">
-            Zásady ochrany soukromí
-          </a>
-        </span>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

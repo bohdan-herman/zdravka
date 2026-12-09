@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Callout, DemoNotice } from '../../ui/form.tsx';
 import { DEMO_FAILURE_COPY, DemoError, createDemoParentLink, type DemoFailure } from './demo-api.ts';
+import { VIDEO_URL } from './links.ts';
 
 /** Public site key; Cloudflare's always-pass test key when none is configured (local and e2e). */
 const CONFIGURED_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
@@ -40,7 +41,11 @@ function loadTurnstile(): Promise<Turnstile> {
     script.src = SCRIPT_URL;
     script.async = true;
     script.onload = () => (window.turnstile ? resolve(window.turnstile) : reject(new Error('turnstile')));
-    script.onerror = () => reject(new Error('turnstile'));
+    script.onerror = () => {
+      // A failed script is removed, so the next attempt (back online) loads it afresh.
+      script.remove();
+      reject(new Error('turnstile'));
+    };
     document.head.append(script);
   });
 }
@@ -55,12 +60,14 @@ export function DemoPanel() {
   const [token, setToken] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [failure, setFailure] = useState<DemoFailure | null>(null);
+  const [load, setLoad] = useState(0);
 
   useEffect(() => {
     let active = true;
     loadTurnstile().then(
       (api) => {
         if (!active || !container.current || widget.current) return;
+        setFailure(null);
         const id = api.render(container.current, {
           sitekey: SITE_KEY,
           action: 'demo_parent_link',
@@ -76,7 +83,17 @@ export function DemoPanel() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [load]);
+
+  // 04 § B4 offline: the widget reloads when the signal is back (mi-W14).
+  useEffect(() => {
+    if (failure !== 'offline' || widget.current) return;
+    const again = () => setLoad((n) => n + 1);
+    window.addEventListener('online', again);
+    return () => window.removeEventListener('online', again);
+  }, [failure]);
+
+  const off = failure === 'off';
 
   async function open() {
     if (!token) return;
@@ -102,7 +119,7 @@ export function DemoPanel() {
         </p>
       </div>
       <div ref={container} role="group" aria-label="Ověření Cloudflare Turnstile" className="min-h-16" />
-      {!token && !failure ? (
+      {!token && !failure && !off ? (
         <p className="text-footnote text-fg-secondary" role="status">
           Ověřuji…
         </p>
@@ -113,13 +130,23 @@ export function DemoPanel() {
         </p>
       ) : null}
       {failure ? (
-        <Callout tone={failure === 'offline' ? 'warning' : 'danger'} role="alert">
+        <Callout tone={failure === 'offline' || off ? 'info' : 'danger'} role="alert">
           {DEMO_FAILURE_COPY[failure]}
+          {off ? (
+            <>
+              {' '}
+              <a href={VIDEO_URL} className="font-semibold underline">
+                Pustit video
+              </a>
+            </>
+          ) : null}
         </Callout>
       ) : null}
-      <Button size="lg" disabled={!token || creating} busy={creating} onClick={() => void open()}>
-        Otevřít ukázkový formulář
-      </Button>
+      {off ? null : (
+        <Button size="lg" disabled={!token || creating} busy={creating} onClick={() => void open()}>
+          Otevřít ukázkový formulář
+        </Button>
+      )}
       <DemoNotice />
     </div>
   );

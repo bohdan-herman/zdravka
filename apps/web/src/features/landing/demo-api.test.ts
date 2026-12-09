@@ -6,7 +6,11 @@ describe('landing demo panel (B4)', () => {
     expect(demoFailureOf(403, 'turnstile_failed')).toBe('turnstile');
     expect(demoFailureOf(429, 'demo_cap_reached')).toBe('cap');
     expect(demoFailureOf(429, 'rate_limited')).toBe('cap');
-    expect(demoFailureOf(503, 'unavailable')).toBe('server');
+    expect(demoFailureOf(503, 'unavailable')).toBe('off');
+    expect(demoFailureOf(500, 'internal')).toBe('server');
+    expect(demoFailureOf(429, 'quota_exceeded')).toBe('quota');
     expect(DEMO_FAILURE_COPY.cap).toContain('Ukázek je dnes moc');
+    expect(DEMO_FAILURE_COPY.quota).toBe('Ukázek z této sítě je dnes moc. Zkuste to zítra.');
+    expect(DEMO_FAILURE_COPY.off).toContain('vypnutá');
   });
 });
