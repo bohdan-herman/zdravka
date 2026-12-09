@@ -65,7 +65,8 @@ describe('documents (M6.1, M6.2)', () => {
     expect(get.headers.get('content-disposition')).toMatch(/^attachment;/);
     expect(get.headers.get('cache-control')).toBe('private, no-store');
     expect(new Uint8Array(await get.arrayBuffer())).toEqual(JPEG);
-    expect((await api(leader, 'GET', `/files/${id}`)).status).toBe(403);
+    // child_documents is medic-only under RLS: for a leader the id does not exist (no existence oracle).
+    expect((await api(leader, 'GET', `/files/${id}`)).status).toBe(404);
     expect(
       (
         await api(leader, 'POST', `/camps/${camp.id}/documents`, {

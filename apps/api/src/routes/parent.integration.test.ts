@@ -1,4 +1,9 @@
-import { ParentContextResponse, ParentLinkDto, type ParentSubmissionRequest } from '@zdravka/contracts';
+import {
+  ParentContextResponse,
+  ParentLinkDto,
+  ParentSubmissionResponse,
+  type ParentSubmissionRequest,
+} from '@zdravka/contracts';
 import { SELF } from 'cloudflare:test';
 import { describe, expect, it } from 'vitest';
 import { api, campWithTeam, nextIp, type Staff } from '../test/api.ts';
@@ -53,6 +58,20 @@ const hex = async (bytes: Uint8Array<ArrayBuffer>) =>
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
 
+/** `PUT /files/{id}` with the raw bytes, as the parent form sends them. */
+function putBytes(token: string, id: string, sha256: string, bytes: Uint8Array<ArrayBuffer>) {
+  return SELF.fetch(`${BASE}/api/v1/files/${id}`, {
+    method: 'PUT',
+    headers: {
+      authorization: `ParentLink ${token}`,
+      'cf-connecting-ip': nextIp(),
+      'content-type': 'image/jpeg',
+      'x-content-sha256': sha256,
+    },
+    body: bytes,
+  });
+}
+
 async function upload(token: string, kind = 'declaration_signature', bytes = JPEG) {
   const id = newId();
   const sha256 = await hex(bytes);
@@ -64,10 +83,7 @@ async function upload(token: string, kind = 'declaration_signature', bytes = JPE
     sha256,
   });
   expect(announced.status).toBe(201);
-  const put = await asParent(token, 'PUT', `/files/${id}`, undefined, {
-    'content-type': 'image/jpeg',
-    'x-content-sha256': sha256,
-  });
+  const put = await putBytes(token, id, sha256, bytes);
   return { id, sha256, put, bytes };
 }
 
@@ -118,10 +134,7 @@ describe('parent links and the parent API (M5.1, M5.4)', () => {
     const ok = await upload(link.token);
     expect(ok.put.status).toBe(200);
     // Same bytes again: still fine (idempotent).
-    const again = await asParent(link.token, 'PUT', `/files/${ok.id}`, undefined, {
-      'content-type': 'image/jpeg',
-      'x-content-sha256': ok.sha256,
-    });
+    const again = await putBytes(link.token, ok.id, ok.sha256, ok.bytes);
     expect(again.status).toBe(200);
 
     const html = new TextEncoder().encode('<script>alert(1)</script>');
@@ -146,7 +159,8 @@ describe('parent links and the parent API (M5.1, M5.4)', () => {
     expect(first.status).toBe(201);
     const retry = await asParent(link.token, 'POST', '/parent/submissions', request);
     expect(retry.status).toBe(200);
-    expect(await retry.json()).toEqual(await first.json());
+    const created = ParentSubmissionResponse.parse(await first.json());
+    expect(await retry.json()).toEqual(created);
 
     // The inbox reaches the medic's devices only.
     const medicChanges = (await pull(medic, camp.id)).changes.map((change) => change.entity);
@@ -157,7 +171,7 @@ describe('parent links and the parent API (M5.1, M5.4)', () => {
     expect(leaderChanges).not.toContain('parent_link');
 
     // US-15: the medic reviews it through sync; a leader may not.
-    const { id: submissionId } = await first.clone().json<{ id: string }>();
+    const submissionId = created.id;
     const review = () => ({
       type: 'review.append' as const,
       mutationId: newId(),
@@ -199,10 +213,7 @@ describe('parent links and the parent API (M5.1, M5.4)', () => {
       (await api(a.medic, 'POST', `/camps/${b.camp.id}/parent-links/${b.link.id}/revoke`, {})).status,
     ).toBe(403);
     const foreign = await upload(b.link.token);
-    const put = await asParent(a.link.token, 'PUT', `/files/${foreign.id}`, undefined, {
-      'content-type': 'image/jpeg',
-      'x-content-sha256': foreign.sha256,
-    });
+    const put = await putBytes(a.link.token, foreign.id, foreign.sha256, foreign.bytes);
     expect(put.status).toBe(404);
   });
 });
