@@ -9,7 +9,7 @@ import type { AppEnv } from './types.ts';
 export const API_SECURITY_HEADERS = {
   ...COMMON_SECURITY_HEADERS,
   'Content-Security-Policy':
-    "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; sandbox",
   'Cache-Control': 'no-store',
 } as const satisfies Record<string, string>;
 

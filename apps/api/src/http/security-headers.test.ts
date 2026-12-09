@@ -19,6 +19,13 @@ describe('securityHeaders', () => {
     expect(res.headers.get('Cache-Control')).toBe('private, no-store');
   });
 
+  it('sandboxes every API response and forbids framing it (L-1)', async () => {
+    const csp = (await appSending(null).request('/')).headers.get('Content-Security-Policy') ?? '';
+    expect(csp.split(';').map((part) => part.trim())).toEqual(
+      expect.arrayContaining(["default-src 'none'", "frame-ancestors 'none'", 'sandbox']),
+    );
+  });
+
   it('replaces a missing or cacheable policy with no-store', async () => {
     for (const sent of [null, 'public, max-age=3600', 'private, max-age=60', 'no-store-ish']) {
       const res = await appSending(sent).request('/');
