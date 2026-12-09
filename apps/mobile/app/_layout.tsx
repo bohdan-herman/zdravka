@@ -5,6 +5,8 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { AppShell } from '../src/app-shell/AppShell';
+import { SyncProvider } from '../src/sync/SyncProvider';
+import { ToastProvider } from '../src/ui/Toast';
 import { FONT_ASSETS } from '../src/ui/fonts';
 import { navigationTheme } from '../src/ui/navigation-theme';
 import { UiThemeProvider, useUiTheme } from '../src/ui/theme';
@@ -19,13 +21,26 @@ function Navigator() {
       {/* Dark icons on the light canvas, light icons on the dark canvas. */}
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       <AppShell>
-        <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal' }}>
-          <Stack.Screen name="index" options={{ headerShown: false }} />
-          <Stack.Screen name="welcome" options={{ headerShown: false }} />
-          <Stack.Screen name="create-camp" options={{ title: 'Založit tábor' }} />
-          <Stack.Screen name="join" options={{ title: 'Připojit se k táboru' }} />
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        </Stack>
+        <SyncProvider>
+          <ToastProvider>
+            <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal' }}>
+              <Stack.Screen name="index" options={{ headerShown: false }} />
+              <Stack.Screen name="welcome" options={{ headerShown: false }} />
+              <Stack.Screen name="create-camp" options={{ title: 'Založit tábor' }} />
+              <Stack.Screen name="join" options={{ title: 'Připojit se k táboru' }} />
+              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+              <Stack.Screen
+                name="sync"
+                options={{
+                  title: 'Synchronizace',
+                  presentation: 'formSheet',
+                  sheetGrabberVisible: true,
+                  sheetAllowedDetents: [0.6, 1],
+                }}
+              />
+            </Stack>
+          </ToastProvider>
+        </SyncProvider>
       </AppShell>
     </ThemeProvider>
   );

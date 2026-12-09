@@ -5,7 +5,12 @@ import { AppText } from './AppText';
 import { formatIsoDate } from './format';
 import { useColors } from './theme';
 
-type Props = { label: string; value: string; onChange: (isoDate: string) => void; error?: string | null };
+type Props = {
+  label: string;
+  value: string;
+  onChange: (isoDate: string) => void;
+  error?: string | null | undefined;
+};
 
 const toDate = (iso: string) => new Date(`${iso}T12:00:00`);
 const toIso = (date: Date) =>

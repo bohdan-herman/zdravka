@@ -36,8 +36,11 @@ function sessionText(state: SessionState): string {
   }
 }
 
-/** *Tábor → Diagnostika* (04 § A13): storage mode, environment, server, session. */
-export function DiagnosticsScreen() {
+/**
+ * *Tábor → Diagnostika* (04 § A13): storage mode, environment, server,
+ * session; the route adds the camp's sync rows as `children`.
+ */
+export function DiagnosticsScreen({ children }: { children?: React.ReactNode }) {
   const { database } = useDatabase();
   const { isExpoGo, server, session } = useDiagnostics();
   return (
@@ -48,6 +51,7 @@ export function DiagnosticsScreen() {
         <InfoRow label="Prostředí" value={isExpoGo ? 'Expo Go' : 'Samostatná aplikace'} />
         <InfoRow label="Server" value={serverText(server)} />
         <InfoRow label="Přihlášení zařízení" value={sessionText(session)} />
+        {children}
       </View>
     </Screen>
   );

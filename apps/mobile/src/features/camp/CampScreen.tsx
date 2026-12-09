@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Alert, View } from 'react-native';
 import { signOut } from '../../account/session';
 import { useDatabase } from '../../local-db/database-context';
+import { useSync } from '../../sync/SyncProvider';
 import { AppText } from '../../ui/AppText';
 import { Button } from '../../ui/Button';
 import { Callout } from '../../ui/Callout';
@@ -30,6 +31,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 export function CampScreen() {
   const { database, reopen, lockUnavailable } = useDatabase();
   const { camp } = useCurrentCamp();
+  const { problems } = useSync();
   const [accountError, setAccountError] = useState<string | null>(null);
   const [busy, setBusy] = useState<'sign-out' | 'delete' | null>(null);
 
@@ -113,6 +115,12 @@ export function CampScreen() {
         ) : null}
       </Section>
       <Section title="Synchronizace">
+        <ListRow
+          title="Synchronizace"
+          meta={problems > 0 ? `Problémy: ${problems}` : 'Bez problémů'}
+          tone={problems > 0 ? 'warning' : 'primary'}
+          onPress={() => router.push('/sync')}
+        />
         <ListRow title="Diagnostika" onPress={() => router.push('/camp/diagnostics')} />
       </Section>
       <Section title="Účet">

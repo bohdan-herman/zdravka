@@ -9,7 +9,7 @@ type Props = Omit<TextInputProps, 'style' | 'value' | 'onChangeText'> & {
   value: string;
   onChangeText: (value: string) => void;
   helper?: string;
-  error?: string | null;
+  error?: string | null | undefined;
 };
 
 /**

@@ -62,7 +62,7 @@ export function CreateCampScreen() {
       });
       await saveCamp(database.db, camp);
       await setCurrentCamp(database.db, camp.id);
-      router.replace('/camp');
+      router.replace('/children');
     } catch (error) {
       setFailure(describeError(error));
     } finally {

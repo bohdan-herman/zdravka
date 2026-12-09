@@ -5,5 +5,5 @@ import { useCurrentCamp } from '../src/features/camp/useCurrentCamp';
 export default function Index() {
   const { camp, loaded } = useCurrentCamp();
   if (!loaded) return null;
-  return <Redirect href={camp ? '/camp' : '/welcome'} />;
+  return <Redirect href={camp ? '/children' : '/welcome'} />;
 }

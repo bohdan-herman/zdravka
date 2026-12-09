@@ -46,3 +46,9 @@ export function addDays(isoDate: string, days: number): string {
   date.setUTCDate(date.getUTCDate() + days);
   return date.toISOString().slice(0, 10);
 }
+
+/** `1 problém`, `3 problémy`, `5 problémů` (Czech plural forms; the number comes first). */
+export function czPlural(n: number, one: string, few: string, many: string): string {
+  const form = n === 1 ? one : n >= 2 && n <= 4 ? few : many;
+  return `${n} ${form}`;
+}

@@ -1,0 +1,62 @@
+import { describe, expect, it } from '@jest/globals';
+import { childListItems, type ListChild } from './child-list';
+
+const child = (id: string, firstName: string, lastName: string, groupName: string | null): ListChild => ({
+  id,
+  firstName,
+  lastName,
+  birthDate: '2016-05-03',
+  groupName,
+  allergies: '',
+  departedAt: null,
+});
+
+const children = [
+  child('1', 'Šimon', 'Chalupa', 'Vydry'),
+  child('2', 'Anna', 'Čermáková', 'Bobři'),
+  child('3', 'Eva', 'Cibulková', 'Vydry'),
+  child('4', 'Jan', 'Hora', null),
+];
+
+describe('childListItems (A7)', () => {
+  it('groups by oddíl with Czech order and the ungrouped last', () => {
+    const items = childListItems(children, [], { sort: 'group', query: '', today: '2026-07-15' });
+    expect(items.map((item) => (item.type === 'header' ? `# ${item.title}` : item.name))).toEqual([
+      '# Bobři',
+      'Anna Čermáková',
+      '# Vydry',
+      'Eva Cibulková',
+      'Šimon Chalupa',
+      '# Bez oddílu',
+      'Jan Hora',
+    ]);
+  });
+
+  it('sorts by surname with Ch after H', () => {
+    const items = childListItems(children, [], { sort: 'name', query: '', today: '2026-07-15' });
+    expect(items.map((item) => (item.type === 'child' ? item.name : ''))).toEqual([
+      'Eva Cibulková',
+      'Anna Čermáková',
+      'Jan Hora',
+      'Šimon Chalupa',
+    ]);
+  });
+
+  it('finds children without diacritics and marks medicines today', () => {
+    const plans = [
+      { childId: '1', asNeeded: false, startsOn: '2026-07-11', endsOn: null, discontinuedAt: null },
+    ];
+    const items = childListItems(children, plans, { sort: 'name', query: 'simo', today: '2026-07-15' });
+    expect(items).toEqual([
+      {
+        type: 'child',
+        id: '1',
+        name: 'Šimon Chalupa',
+        allergies: null,
+        age: 10,
+        medicinesToday: true,
+        departed: false,
+      },
+    ]);
+  });
+});

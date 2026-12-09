@@ -66,7 +66,7 @@ export function JoinScreen() {
       await saveCamp(database.db, camp);
       await setCurrentCamp(database.db, camp.id);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      router.replace('/camp');
+      router.replace('/children');
     } catch (error) {
       setMessage(joinErrorText(error));
       setStep('name');
