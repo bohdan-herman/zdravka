@@ -128,8 +128,12 @@ same Expo Push code path starts working on iOS without server changes.
   `again:{campId}:{planId}@{slotAt}` and `safety:{campId}`; at most 48 rounds
   and 10 re-reminders.
 - **Undo is a new dose status `undone`** (migration `20261209130000_m3_dose_undone`):
-  dose events stay append-only, the latest record wins, and `undone` returns
-  the slot to open. Undoing a change of outcome re-records the previous one.
+  dose events stay append-only and the latest record wins. An `undone`
+  cancels the latest record of **its own phone** for the slot, so the slot
+  shows what stood before: open, or another phone's record. *(Changed in M8,
+  QA-MOB-2: undo used to re-record the previous outcome as this phone's own
+  record, so a mistaken refusal undone over another phone's *given* raised a
+  false double-dose alert. The report counts by the same rule.)*
 - A possible double dose is two or more **devices** whose latest record for
   the slot is `given`; a re-swipe on the same phone is a correction. A
   `dose_review` entry pointing at one of the records resolves it.

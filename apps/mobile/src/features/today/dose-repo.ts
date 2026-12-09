@@ -37,3 +37,17 @@ export function recordDose(db: LocalDb, input: DoseRecordInput, now = new Date()
   });
   return dose.id;
 }
+
+/**
+ * *Zpět* on the toast after a record: an `undone` that cancels this phone's
+ * record of the slot, so the slot shows what stood before — another phone's
+ * dose stays the only *given* (QA-MOB-2). Never a re-record of the earlier
+ * status, which would count as this phone's own dose.
+ */
+export function undoDose(
+  db: LocalDb,
+  slot: Omit<DoseRecordInput, 'status' | 'note'>,
+  now = new Date(),
+): string {
+  return recordDose(db, { ...slot, status: 'undone', note: null }, now);
+}

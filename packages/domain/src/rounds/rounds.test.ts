@@ -151,32 +151,77 @@ describe('slotState (M3.1, US-08)', () => {
     expect(undone.possibleDoubleDose).toBe(false);
   });
 
-  it('always reports the latest event (property)', () => {
-    const statuses = fc.constantFrom(
-      'given' as const,
-      'refused' as const,
-      'absent' as const,
-      'skipped' as const,
-      'undone' as const,
+  it('undoes only its own phone’s record: a mistaken refusal over another phone’s dose (QA-MOB-2)', () => {
+    const state = slotState([
+      event({ id: 'a', deviceId: 'phone-jana', recordedAt: '2026-07-15T17:31:00.000Z' }),
+      event({ id: 'b', deviceId: 'phone-a', status: 'refused', recordedAt: '2026-07-15T17:35:00.000Z' }),
+      event({ id: 'c', deviceId: 'phone-a', status: 'undone', recordedAt: '2026-07-15T17:36:00.000Z' }),
+    ]);
+    expect(state).toMatchObject({ status: 'given', latest: { id: 'a' }, possibleDoubleDose: false });
+    expect(state.history.map((e) => e.id)).toEqual(['a', 'b', 'c']);
+    // An undo on a phone with no record of the slot changes nothing.
+    expect(
+      slotState([
+        event({ id: 'a', deviceId: 'phone-jana' }),
+        event({ id: 'b', status: 'undone', recordedAt: '2026-07-15T17:36:00.000Z' }),
+      ]).status,
+    ).toBe('given');
+  });
+
+  const statuses = fc.constantFrom(
+    'given' as const,
+    'refused' as const,
+    'absent' as const,
+    'skipped' as const,
+    'undone' as const,
+  );
+  const histories = (status: fc.Arbitrary<SlotEvent['status']>) =>
+    fc
+      .array(fc.tuple(status, fc.constantFrom('phone-a', 'phone-b'), fc.integer({ min: 0, max: 10_000 })), {
+        maxLength: 8,
+      })
+      .map((raw) =>
+        raw.map(([status, deviceId, minute], index) =>
+          event({
+            id: `e${index}`,
+            status,
+            deviceId,
+            recordedAt: new Date(Date.UTC(2026, 6, 15) + minute * 60_000).toISOString(),
+          }),
+        ),
+      );
+  const later = (minute: number) => new Date(Date.UTC(2026, 6, 16) + minute * 60_000).toISOString();
+
+  it('without an undo, reports the latest event (property)', () => {
+    fc.assert(
+      fc.property(histories(statuses.filter((s) => s !== 'undone')), (events) => {
+        const last = [...events]
+          .sort((a, b) => a.recordedAt.localeCompare(b.recordedAt) || a.id.localeCompare(b.id))
+          .at(-1);
+        expect(slotState(events).status).toBe(last?.status ?? 'open');
+      }),
     );
+  });
+
+  it('a record followed by its phone’s undo leaves the slot as it was (property)', () => {
     fc.assert(
       fc.property(
-        fc.array(fc.tuple(statuses, fc.integer({ min: 0, max: 10_000 })), { minLength: 1, maxLength: 8 }),
-        (raw) => {
-          const events = raw.map(([status, minute], index) =>
-            event({
-              id: `e${index}`,
-              status,
-              recordedAt: new Date(Date.UTC(2026, 6, 15) + minute * 60_000).toISOString(),
-            }),
-          );
-          const last = [...events]
-            .sort((a, b) => a.recordedAt.localeCompare(b.recordedAt) || a.id.localeCompare(b.id))
-            .at(-1);
-          const state = slotState(events);
-          expect(state.status).toBe(last?.status === 'undone' ? 'open' : last?.status);
+        histories(statuses),
+        statuses.filter((s) => s !== 'undone'),
+        fc.constantFrom('phone-a', 'phone-b'),
+        (events, status, deviceId) => {
+          const before = slotState(events);
+          const after = slotState([
+            ...events,
+            event({ id: 'record', status, deviceId, recordedAt: later(1) }),
+            event({ id: 'undo', status: 'undone', deviceId, recordedAt: later(2) }),
+          ]);
+          expect(after.status).toBe(before.status);
+          expect(after.latest).toEqual(before.latest);
+          expect(after.possibleDoubleDose).toBe(before.possibleDoubleDose);
         },
       ),
+      { numRuns: 500 },
     );
   });
 });

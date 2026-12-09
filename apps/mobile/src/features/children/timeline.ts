@@ -1,4 +1,4 @@
-import { correctionIndex, toLocal } from '@zdravka/domain';
+import { correctionIndex, slotState, toLocal } from '@zdravka/domain';
 import type { doseEvents } from '../../local-db/schema';
 import { formatClock } from '../../ui/format';
 import { KIND_LABEL, type ComposerKind } from '../diary/entry-form';
@@ -64,12 +64,19 @@ export function timelineItems(input: {
   const { correctedBy } = correctionIndex(input.entries);
   const plans = new Map(input.plans.map((plan) => [plan.id, plan]));
 
-  const latestDose = new Map<string, DoseRow>();
+  const doseSlots = new Map<string, DoseRow[]>();
   for (const dose of input.doses) {
     const key = dose.slotAt ? `${dose.planId}@${dose.slotAt}` : dose.id;
-    const current = latestDose.get(key);
-    if (!current || dose.recordedAt > current.recordedAt) latestDose.set(key, dose);
+    doseSlots.set(key, [...(doseSlots.get(key) ?? []), dose]);
   }
+  // The record that stands for each slot, by the same rule as *Dnes*: an undo
+  // cancels its own phone's record (QA-MOB-2).
+  const doseById = new Map(input.doses.map((dose) => [dose.id, dose]));
+  const latestDoses = [...doseSlots.values()].flatMap((events) => {
+    const latest = slotState(events).latest;
+    const row = latest ? doseById.get(latest.id) : undefined;
+    return row ? [row] : [];
+  });
 
   type Dated = { at: string; entry: TimelineEntry };
   const dated: Dated[] = [
@@ -99,7 +106,7 @@ export function timelineItems(input: {
         },
       };
     }),
-    ...[...latestDose.values()].flatMap((dose): Dated[] => {
+    ...latestDoses.flatMap((dose): Dated[] => {
       if (dose.status === 'undone' || dose.status === 'absent') return [];
       const plan = plans.get(dose.planId);
       const medicine = plan ? `${plan.drugName} ${plan.doseText}` : 'lék';

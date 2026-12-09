@@ -15,7 +15,7 @@ import { Screen } from '../../ui/Screen';
 import { TextField } from '../../ui/TextField';
 import { useToast } from '../../ui/Toast';
 import { routeLabel } from '../children/plan-form';
-import { recordDose } from './dose-repo';
+import { recordDose, undoDose } from './dose-repo';
 import { recordedToast } from './today-format';
 import { useSlot } from './useSlot';
 
@@ -58,13 +58,12 @@ export function DoseSheet({ camp, planId, slotAt }: { camp: LocalCamp; planId: s
 
   function record(status: 'given' | 'refused' | 'absent' | 'skipped', withNote: string | null) {
     if (!plan || !child) return;
-    const previous = state.status;
     const base = { campId: camp.id, childId: child.id, planId, slotAt, note: null };
     recordDose(database.db, { ...base, status, note: withNote });
     haptic(COMMIT_HAPTIC[status]);
     toast.show(recordedToast(status, name), {
       label: 'Zpět',
-      onPress: () => recordDose(database.db, { ...base, status: previous === 'open' ? 'undone' : previous }),
+      onPress: () => undoDose(database.db, base),
     });
     router.back();
   }

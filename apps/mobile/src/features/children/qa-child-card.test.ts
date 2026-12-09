@@ -110,12 +110,10 @@ describe('QA Karta dítěte — Deník timeline (US-11, US-12)', () => {
     const evening = '2026-07-14T17:30:00.000Z';
     const night = '2026-07-14T19:00:00.000Z';
     seedDose(test.db, plan, { slotAt: evening, status: 'given', recordedAt: '2026-07-14T17:32:00.000Z' });
-    seedDose(test.db, plan, { slotAt: morning, status: 'given', recordedAt: '2026-07-15T05:31:00.000Z' });
-    recordDose(
-      test.db,
-      { campId: camp.id, childId, planId: plan.id, slotAt: morning, status: 'undone', note: null },
-      new Date('2026-07-15T05:31:30.000Z'),
-    );
+    // This phone gives the morning dose and taps *Zpět*: an undo cancels its own phone's record.
+    const morningDose = { campId: camp.id, childId, planId: plan.id, slotAt: morning, note: null };
+    recordDose(test.db, { ...morningDose, status: 'given' }, new Date('2026-07-15T05:31:00.000Z'));
+    recordDose(test.db, { ...morningDose, status: 'undone' }, new Date('2026-07-15T05:31:30.000Z'));
     seedDose(test.db, plan, { slotAt: night, status: 'absent', recordedAt: '2026-07-14T19:01:00.000Z' });
     const { result } = await renderHook(() => useTimeline(camp, childId));
     const titles = result.current.items.map((i) => (i.type === 'day' ? `# ${i.title}` : i.title));

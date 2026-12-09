@@ -40,7 +40,7 @@ import {
   settleCollapse,
   shownPhase,
 } from './completed-hold';
-import { recordDose } from './dose-repo';
+import { recordDose, undoDose } from './dose-repo';
 import { DoseRow } from './DoseRow';
 import type { SwipeOutcome } from './swipe';
 import { recordedToast, todaySubtitle } from './today-format';
@@ -283,7 +283,6 @@ export function TodayScreen({ camp }: { camp: LocalCamp }) {
   function record({ slot, outcome }: RecordArgs) {
     const child = data.children.get(slot.childId);
     if (!child) return;
-    const previous = stateOf(data.states, slot).status;
     const base = {
       campId: camp.id,
       childId: slot.childId,
@@ -298,12 +297,11 @@ export function TodayScreen({ camp }: { camp: LocalCamp }) {
       return;
     }
     if (swipes < HINT_SWIPES) writeSetting(database.db, SWIPE_HINT_COUNT, String(swipes + 1));
-    // Undo appends a correction: back to what the slot said before, or open (latest record wins).
     toast.show(recordedToast(outcome, `${child.firstName} ${child.lastName}`), {
       label: 'Zpět',
       onPress: () => {
         haptic('undo');
-        recordDose(database.db, { ...base, status: previous === 'open' ? 'undone' : previous });
+        undoDose(database.db, base);
       },
     });
   }

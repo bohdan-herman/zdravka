@@ -26,11 +26,33 @@ export type SlotState = {
 const byRecordedAt = (a: SlotEvent, b: SlotEvent) =>
   a.recordedAt.localeCompare(b.recordedAt) || a.id.localeCompare(b.id);
 
+type StandingEvent = SlotEvent & { status: Exclude<SlotEvent['status'], 'undone'> };
+const isRecord = (event: SlotEvent): event is StandingEvent => event.status !== 'undone';
+
+/**
+ * The records that still stand: an `undone` cancels the latest standing
+ * record of its own device (the *Zpět* of that phone), and is not a record
+ * itself. Another phone's records are never cancelled by it.
+ */
+function standingEvents(history: readonly SlotEvent[]): StandingEvent[] {
+  const standing: StandingEvent[] = [];
+  for (const event of history) {
+    if (isRecord(event)) {
+      standing.push(event);
+      continue;
+    }
+    const index = standing.findLastIndex((earlier) => earlier.deviceId === event.deviceId);
+    if (index >= 0) standing.splice(index, 1);
+  }
+  return standing;
+}
+
 /**
  * The state of one slot from its append-only events (ADR-0008 § Slot state).
- * The latest record wins — a correction or an undo is simply a newer event,
- * and `undone` returns the slot to open. Two devices that each still say
- * `given` mean a possible double dose; `resolvedEventIds` holds events a
+ * The latest standing record wins: a correction is simply a newer event, and
+ * an undo cancels its own phone's last record — the slot returns to what it
+ * was before, or to open (QA-MOB-2). Two devices that each still say `given`
+ * mean a possible double dose; `resolvedEventIds` holds events a
  * `dose_review` entry already settled.
  */
 export function slotState(
@@ -38,16 +60,17 @@ export function slotState(
   resolvedEventIds: ReadonlySet<string> = new Set(),
 ): SlotState {
   const history = [...events].sort(byRecordedAt);
-  const last = history.at(-1) ?? null;
+  const standing = standingEvents(history);
+  const last = standing.at(-1) ?? null;
   const latestPerDevice = new Map<string, SlotEvent>();
-  for (const event of history) latestPerDevice.set(event.deviceId, event);
+  for (const event of standing) latestPerDevice.set(event.deviceId, event);
   const givenEvents = [...latestPerDevice.values()]
     .filter((event) => event.status === 'given')
     .sort(byRecordedAt);
   const resolved = givenEvents.some((event) => resolvedEventIds.has(event.id));
   return {
-    status: last === null || last.status === 'undone' ? 'open' : last.status,
-    latest: last === null || last.status === 'undone' ? null : last,
+    status: last === null ? 'open' : last.status,
+    latest: last,
     possibleDoubleDose: givenEvents.length >= 2 && !resolved,
     givenEvents: givenEvents.length >= 2 ? givenEvents : [],
     history,

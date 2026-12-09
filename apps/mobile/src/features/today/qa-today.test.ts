@@ -14,7 +14,7 @@ import {
   nth,
   type TestDatabase,
 } from '../../test/local-db';
-import { recordDose } from './dose-repo';
+import { recordDose, undoDose } from './dose-repo';
 import { useDueChecks } from './useDueChecks';
 import { useTodayData } from './useTodayData';
 
@@ -242,24 +242,21 @@ describe('QA Dnes — slot states and their counts', () => {
     expect((await today(at('07:40'))).alerts).toEqual([]);
   });
 
-  // QA-MOB-2: undo of a mistaken *refused* on a slot another phone already gave re-records *given*
-  // from this phone (TodayScreen undo restores `previous`), so two phones "gave" → false double-dose alarm.
-  it.failing(
-    'undo after a mistaken refusal on a dose given on another phone raises no double-dose alert',
-    async () => {
-      const a = seedChild(test.db, camp.id);
-      const p = plan(a.id, ['07:30']);
-      const s = slot('2026-07-15', '07:30');
-      // Jana's phone gave the dose; it synced here.
-      seedDose(test.db, p, { slotAt: s, deviceId: 'phone-jana', recordedAt: '2026-07-15T05:32:00.000Z' });
-      // Tereza swipes left by mistake (refused), then taps *Zpět* — the screen records `previous` = given.
-      record(p, s, 'refused', at('07:35'));
-      record(p, s, 'given', at('07:36'));
-      const data = await today(at('07:40'));
-      expect(data.states.get(slotKey({ planId: p.id, slotAt: s }))?.status).toBe('given');
-      expect(data.alerts).toEqual([]);
-    },
-  );
+  // QA-MOB-2 (fixed): *Zpět* after a mistaken *refused* on a slot another phone already gave
+  // appends `undone`, which cancels only this phone's refusal — no second *given*, no false alarm.
+  it('undo after a mistaken refusal on a dose given on another phone raises no double-dose alert', async () => {
+    const a = seedChild(test.db, camp.id);
+    const p = plan(a.id, ['07:30']);
+    const s = slot('2026-07-15', '07:30');
+    // Jana's phone gave the dose; it synced here.
+    seedDose(test.db, p, { slotAt: s, deviceId: 'phone-jana', recordedAt: '2026-07-15T05:32:00.000Z' });
+    // Tereza swipes left by mistake (refused), then taps *Zpět*.
+    record(p, s, 'refused', at('07:35'));
+    undoDose(test.db, { campId: camp.id, childId: p.childId, planId: p.id, slotAt: s }, at('07:36'));
+    const data = await today(at('07:40'));
+    expect(data.states.get(slotKey({ planId: p.id, slotAt: s }))?.status).toBe('given');
+    expect(data.alerts).toEqual([]);
+  });
 });
 
 describe('QA Dnes — Kontroly (tick checks day 3 / day 14)', () => {
