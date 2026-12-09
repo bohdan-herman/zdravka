@@ -101,7 +101,7 @@ export function DemoPanel() {
           Vytvoříme smyšlený tábor a dítě na 24 hodin. Žádné jméno ani e-mail nezadáváte.
         </p>
       </div>
-      <div ref={container} aria-label="Ověření Cloudflare Turnstile" className="min-h-16" />
+      <div ref={container} role="group" aria-label="Ověření Cloudflare Turnstile" className="min-h-16" />
       {!token && !failure ? (
         <p className="text-footnote text-fg-secondary" role="status">
           Ověřuji…
