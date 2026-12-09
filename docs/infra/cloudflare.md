@@ -132,8 +132,20 @@ returns `{"ok":true,…}`.
   `http://0.0.0.0:8787` (static pages + API, reachable from phones on the LAN).
   `apps/api/.dev.vars` (from `.dev.vars.example`) sets `APP_ENV=development`,
   the localhost URLs and `BETTER_AUTH_SECRET`.
-- `wrangler dev --test-scheduled` and `curl "http://localhost:8787/__scheduled?cron=0+2+*+*+*"`
-  to run the cron locally (from M6.5, when the scheduled handler exists).
+- Running the cron locally: `wrangler dev --test-scheduled` and
+  `curl "http://localhost:8787/__scheduled?cron=0+2+*+*+*"`. With the project
+  config, `/__scheduled` is answered by the static-assets 404 page (only `/api/*`
+  runs the Worker first), so the M8 check used a scratch copy of the config
+  without `assets` (outside the repo). Verified 2026-12-09: a due camp is purged
+  files first (R2 prefix, then rows and a `purge_log` row), a camp that is not due
+  stays, a second run purges nothing.
+- Optional secrets locally: `secrets.required` lists only `BETTER_AUTH_SECRET`,
+  and `wrangler dev` then loads no other key from `.dev.vars`, so
+  `TURNSTILE_SECRET_KEY` and `EXPO_ACCESS_TOKEN` stay unset under `pnpm dev:api`
+  (the web demo answers 503). Listing them as required would make
+  `wrangler deploy` fail while they are not set. The M8 Turnstile check used a
+  scratch config with the Cloudflare test secret; deployed Workers are not
+  affected (`wrangler secret put` binds the secret).
 - The Android dev client and Expo Go on the iPhone point
   `EXPO_PUBLIC_API_BASE_URL` at the Mac's LAN IP.
 

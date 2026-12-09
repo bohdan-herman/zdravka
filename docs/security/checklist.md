@@ -47,7 +47,7 @@ written; the tests run in M8 (build-then-verify mode, roadmap note) ·
 | Control | Status | Where |
 |---|---|---|
 | One error envelope with stable codes; no stack traces or internal messages to clients | done | `apps/api/src/http/errors.ts`, `errors.test.ts` |
-| `Cache-Control: no-store` on every API response | done | `apps/api/src/http/security-headers.ts` |
+| `Cache-Control: no-store` on every API response | done | `apps/api/src/http/security-headers.ts`, `security-headers.test.ts` (a route may only make it stricter: `private, no-store` on files) |
 | `Origin` check on mutating requests: a browser `Origin` must equal the site's own origin (T-18) | written | `apps/api/src/http/origin.ts`; `camps.integration.test.ts` (cross-origin 403) |
 | JSON bodies only (`415` otherwise), zod-parsed with `.strict()` | written | `apps/api/src/http/parse.ts`; `camps.integration.test.ts` |
 | Uploads: type allow-list, announced size and SHA-256, magic bytes, 8 MiB own body limit, random keys, private R2 (T-25) | written (M5) | `server/files/files.ts` + test, `routes/files.ts`, `app.ts` |
