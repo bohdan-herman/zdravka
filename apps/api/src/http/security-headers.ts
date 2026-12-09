@@ -13,7 +13,13 @@ export const API_SECURITY_HEADERS = {
   'Cache-Control': 'no-store',
 } as const satisfies Record<string, string>;
 
+/** A route may send a stricter policy (`private, no-store` on files); anything without no-store is replaced. */
+const keepsNoStore = (value: string | null) => value !== null && /(^|,)\s*no-store\s*(,|$)/i.test(value);
+
 export const securityHeaders = createMiddleware<AppEnv>(async (c, next) => {
   await next();
-  for (const [name, value] of Object.entries(API_SECURITY_HEADERS)) c.res.headers.set(name, value);
+  for (const [name, value] of Object.entries(API_SECURITY_HEADERS)) {
+    if (name === 'Cache-Control' && keepsNoStore(c.res.headers.get(name))) continue;
+    c.res.headers.set(name, value);
+  }
 });
