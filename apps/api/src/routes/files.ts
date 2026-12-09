@@ -36,18 +36,20 @@ export const filesRoutes = new Hono<AppEnv>()
     },
     async (c) => {
       const { documentId } = parseValue(FileParams, c.req.param());
+      // The body is read inside storeUpload, after the caller and the document were resolved (L-4).
       const input = {
         contentType: c.req.header('content-type'),
         sha256Header: c.req.header('x-content-sha256'),
-        body: await c.req.arrayBuffer(),
+        contentLength: c.req.header('content-length'),
+        readBody: () => c.req.arrayBuffer(),
       };
       const asParentLink = parentToken(c.req.header('authorization')) !== null;
       const result = asParentLink
         ? await asParent(c, (tx, scope) =>
-            storeUpload(tx, c.env.FILES, documentId, input, { actorParentLinkId: scope.linkId }),
+            storeUpload(tx, c.env.FILES, documentId, input, { kind: 'parent', linkId: scope.linkId }),
           )
         : await asMember(c, (tx) =>
-            storeUpload(tx, c.env.FILES, documentId, input, { actorUserId: c.get('auth').userId }),
+            storeUpload(tx, c.env.FILES, documentId, input, { kind: 'staff', ctx: c.get('auth') }),
           );
       return c.json(result);
     },
