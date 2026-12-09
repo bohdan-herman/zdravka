@@ -9,6 +9,7 @@ import {
 import { declarationDateError, declarationOpen } from '@zdravka/domain';
 import { ApiError } from '../../http/errors.ts';
 import { isUniqueViolation } from '../db/errors.ts';
+import { DOCUMENT_LIMITS, requireRoomFor } from '../files/limits.ts';
 import type { ParentScope, Tx } from '../db/request-context.ts';
 
 const isoDate = (date: Date) => date.toISOString().slice(0, 10);
@@ -103,7 +104,8 @@ export async function parentContext(
 
 /**
  * `POST /parent/documents`: announces an upload of this link's child. The
- * client's id makes a retry return the same document (T-24).
+ * client's id makes a retry return the same document (T-24); a new one must
+ * fit the link's document limits (M-1).
  */
 export async function announceDocument(
   tx: Tx,
@@ -120,6 +122,12 @@ export async function announceDocument(
       Buffer.from(existing.sha256).toString('hex') === input.sha256;
     if (!same) throw new ApiError(409, 'conflict', 'Document id already used');
   } else {
+    await requireRoomFor(
+      tx,
+      { lockKey: scope.linkId, where: { uploadedByParentLinkId: scope.linkId } },
+      DOCUMENT_LIMITS.perLink,
+      input.byteSize,
+    );
     // Another link's document is invisible under RLS: its id collides on insert instead.
     await tx.childDocument
       .create({
