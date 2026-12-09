@@ -94,7 +94,41 @@ test('a failed verification and the daily cap show their messages', async ({ pag
 test('the privacy page states retention and who sees what', async ({ page }) => {
   await page.goto('/privacy');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Zásady ochrany soukromí');
+  await expect(page.getByRole('link', { name: 'Zdravka' })).toHaveAttribute('href', '/');
+  await expect(page.getByRole('contentinfo')).toContainText('Není zdravotnický prostředek');
   await expect(page.getByText(/Šest měsíců od konce tábora/)).toBeVisible();
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations).toEqual([]);
+});
+
+test('a switched-off demo says so and offers no retry (mi-W14)', async ({ page }) => {
+  await stubTurnstile(page);
+  await page.route('**/api/v1/public/demo-parent-link', (route) =>
+    route.fulfill({ status: 503, json: { error: { code: 'unavailable', message: 'x' } } }),
+  );
+  await page.goto('/#rodice');
+  await page.getByRole('button', { name: 'Otevřít ukázkový formulář' }).click();
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('Ukázka formuláře je teď vypnutá.');
+  await expect(page.getByRole('link', { name: 'Pustit video' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Otevřít ukázkový formulář' })).toHaveCount(0);
+  const results = await new AxeBuilder({ page }).analyze();
+  expect(results.violations).toEqual([]);
+});
+
+test('the per-network demo limit has its own message (M-2)', async ({ page }) => {
+  await stubTurnstile(page);
+  await page.route('**/api/v1/public/demo-parent-link', (route) =>
+    route.fulfill({ status: 429, json: { error: { code: 'quota_exceeded', message: 'x' } } }),
+  );
+  await page.goto('/#rodice');
+  await page.getByRole('button', { name: 'Otevřít ukázkový formulář' }).click();
+  await expect(page.getByRole('main').getByRole('alert')).toHaveText(
+    'Ukázek z této sítě je dnes moc. Zkuste to zítra.',
+  );
+});
+
+test('the 404 page has its own title and a way home (mi-W2)', async ({ page }) => {
+  await page.goto('/neexistuje');
+  await expect(page).toHaveTitle('Stránka nenalezena · Zdravka');
+  await expect(page.getByRole('link', { name: 'Zpět na úvod' })).toBeVisible();
 });

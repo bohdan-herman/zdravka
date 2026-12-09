@@ -53,6 +53,9 @@ test('the questionnaire goes through five steps, autosaves and submits', async (
   await open(page);
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Jak se vám ozveme?');
   await expect(page.getByText('Ukázková data · nejde o právní ani zdravotní radu')).toBeVisible();
+  // MJ-3: the child is named grammatically; L-8: the token has left the address bar.
+  await expect(page.getByText(/tento formulář je pro dítě Tomáš na tábor/)).toBeVisible();
+  expect(new URL(page.url()).hash).toBe('');
 
   await page.getByRole('button', { name: 'Pokračovat' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Zkontrolujte 2 údaje' })).toBeFocused();
@@ -87,7 +90,9 @@ test('a revoked link shows nothing about the child', async ({ page }) => {
     route.fulfill({ status: 401, json: { error: { code: 'unauthorized', message: 'x', requestId: 'r' } } }),
   );
   await open(page);
-  await expect(page.getByText('Tento odkaz už neplatí. Požádejte zdravotníka tábora o nový.')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Tento odkaz už neplatí.');
+  await expect(page.getByText('Požádejte zdravotníka tábora o nový.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Zkusit znovu' })).toHaveCount(0);
   await expect(page.getByText('Tomáš')).toHaveCount(0);
 });
 
@@ -141,4 +146,84 @@ test('/f is served with the security headers', async ({ request }) => {
   expect(headers['strict-transport-security']).toContain('max-age=');
   expect(headers['x-content-type-options']).toBe('nosniff');
   expect(headers['referrer-policy']).toBe('no-referrer');
+});
+
+const PDF = {
+  name: 'posudek.pdf',
+  mimeType: 'application/pdf',
+  buffer: Buffer.from('%PDF-1.4\n%fictional\n'),
+};
+
+async function toDocumentsStep(page: Page) {
+  await page.getByLabel('Vaše jméno a příjmení').fill('Petra Nováková');
+  await page.getByLabel('Telefon').fill('777 123 456');
+  await page.getByRole('button', { name: 'Pokračovat' }).click();
+  await page.getByLabel('Zdravotní pojišťovna').selectOption('111');
+  await page.getByRole('button', { name: 'Pokračovat' }).click();
+  await page.getByLabel('Tomáš nebere žádné léky').check();
+  await page.getByRole('button', { name: 'Pokračovat' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Posudek o zdravotní způsobilosti');
+}
+
+test('a failed upload says so in the review and can be tried again (MJ-1)', async ({ page }) => {
+  const submissions: { payload?: { documentIds?: string[] } }[] = [];
+  await mockParentApi(page, context(), submissions);
+  let failing = true;
+  await page.route('**/api/v1/parent/documents', async (route) => {
+    if (failing) {
+      await route.fulfill({ status: 503, json: { error: { code: 'internal', message: 'x' } } });
+      return;
+    }
+    await route.fallback();
+  });
+  await open(page);
+  await toDocumentsStep(page);
+
+  await page.locator('#document').setInputFiles(PDF);
+  await expect(page.getByText('Posudek se nepodařilo nahrát. Zkuste to znovu.')).toBeVisible();
+  await expect(page.getByText('Nenahráno', { exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Pokračovat' }).click();
+  await expect(
+    page.getByText('Posudek se nenahrál. Odeslat můžete i bez něj, nebo ho zkuste nahrát znovu.'),
+  ).toBeVisible();
+  await expect(page.getByText('posudek.pdf · Nenahráno — zkuste znovu')).toBeVisible();
+  const results = await new AxeBuilder({ page }).analyze();
+  expect(results.violations).toEqual([]);
+
+  await page.getByRole('button', { name: 'Změnit: Dokumenty' }).click();
+  failing = false;
+  await page.getByRole('button', { name: 'Zkusit znovu' }).click();
+  await expect(page.getByText('Nahráno', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Pokračovat' }).click();
+  await expect(page.getByText('posudek.pdf · Nahráno')).toBeVisible();
+  await page.getByRole('button', { name: 'Odeslat' }).click();
+  await expect(page.getByRole('heading', { name: 'Hotovo, dotazník dorazil zdravotníkovi.' })).toBeVisible();
+  expect(submissions[0]?.payload?.documentIds).toHaveLength(1);
+});
+
+test('the per-link document cap is explained, not retried (M-1)', async ({ page }) => {
+  await mockParentApi(page, context());
+  await page.route('**/api/v1/parent/documents', (route) =>
+    route.fulfill({ status: 409, json: { error: { code: 'too_many_documents', message: 'x' } } }),
+  );
+  await open(page);
+  await toDocumentsStep(page);
+  await page.locator('#document').setInputFiles(PDF);
+  await expect(page.getByText('Víc dokumentů už nahrát nejde.')).toBeVisible();
+  await expect(page.getByText('posudek.pdf')).toHaveCount(0);
+});
+
+test('a server error on load is a page with a heading and a retry (mi-W3)', async ({ page }) => {
+  let calls = 0;
+  await page.route('**/api/v1/parent/context', (route) => {
+    calls += 1;
+    return calls === 1
+      ? route.fulfill({ status: 503, json: { error: { code: 'internal', message: 'x', requestId: 'r' } } })
+      : route.fulfill({ json: context() });
+  });
+  await open(page);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Server teď neodpovídá.');
+  await page.getByRole('button', { name: 'Zkusit znovu' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Jak se vám ozveme?');
 });
