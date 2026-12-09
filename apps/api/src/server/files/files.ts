@@ -29,28 +29,38 @@ export type UploadInput = {
 /** Who uploads: the announcing parent link, or a staff member who must hold `documents.write`. */
 export type UploadActor = { kind: 'parent'; linkId: string } | { kind: 'staff'; ctx: AuthContext };
 
+/**
+ * Runs `fn` in one short request transaction with the caller resolved again
+ * (parent link or staff session); the route supplies it.
+ */
+export type RunAsCaller = <T>(fn: (tx: Tx, actor: UploadActor) => Promise<T>) => Promise<T>;
+
 const notFound = () => new ApiError(404, 'not_found', 'Document not found');
 
+type Announced = {
+  campId: string;
+  status: 'pending_upload' | 'stored';
+  contentType: UploadContentType;
+  byteSize: number;
+  sha256: string;
+  objectKey: string;
+};
+
 /**
- * `PUT /files/{id}` (M6.1, used by the parent form from M5): the bytes of an
- * announced document. The caller must see the document under RLS (the
- * uploading link, or a medic of the camp), and staff must also hold
- * `documents.write` there (M-5); anything else is the same 404. The body is
- * read only after the document, its type and its size were checked (L-4).
- * Same id and same hash after `stored` → 200 again; anything else after
- * `stored` → 409.
+ * Step 1 of an upload, in a short transaction: the caller must see the
+ * document under RLS and staff must also hold `documents.write` (M-5);
+ * anything else is the same 404. Type and Content-Length must match the
+ * announcement before a byte is read (L-4).
  */
-export async function storeUpload(
+export async function checkUpload(
   tx: Tx,
-  bucket: R2Bucket,
-  documentId: string,
-  input: UploadInput,
   actor: UploadActor,
-): Promise<{ documentId: string; status: 'stored' }> {
+  documentId: string,
+  input: Pick<UploadInput, 'contentType' | 'contentLength'>,
+): Promise<Announced> {
   const doc = await tx.childDocument.findUnique({
     where: { id: documentId },
     select: {
-      id: true,
       campId: true,
       status: true,
       contentType: true,
@@ -66,7 +76,7 @@ export async function storeUpload(
       throw error instanceof ApiError && error.status === 403 ? notFound() : error;
     });
   }
-
+  if (doc.status === 'rejected') throw new ApiError(409, 'conflict', 'Document was rejected');
   const type = UploadContentType.safeParse(input.contentType);
   if (!type.success || type.data !== doc.contentType) {
     throw new ApiError(415, 'unsupported_media_type', 'Unsupported or unexpected content type');
@@ -74,35 +84,62 @@ export async function storeUpload(
   if (input.contentLength !== undefined && Number(input.contentLength) !== doc.byteSize) {
     throw new ApiError(400, 'bad_request', 'Size does not match the announced document');
   }
+  return {
+    campId: doc.campId,
+    status: doc.status,
+    contentType: type.data,
+    byteSize: doc.byteSize,
+    sha256: toHex(doc.sha256),
+    objectKey: doc.objectKey,
+  };
+}
+
+/**
+ * `PUT /files/{id}` (M6.1, used by the parent form from M5): the bytes of an
+ * announced document, in three steps so that no transaction waits for the
+ * network (N-1): a short transaction checks the caller and the document; the
+ * body is read, hashed, checked for its magic bytes and put to R2 outside any
+ * transaction; a second short transaction resolves the caller again, marks
+ * the row `stored` if it is still pending with the same hash, and audits.
+ * Same id and same hash after `stored` → 200 again; anything else → 4xx.
+ */
+export async function storeUpload(
+  runAsCaller: RunAsCaller,
+  bucket: Pick<R2Bucket, 'put'>,
+  documentId: string,
+  input: UploadInput,
+): Promise<{ documentId: string; status: 'stored' }> {
+  const doc = await runAsCaller((tx, actor) => checkUpload(tx, actor, documentId, input));
+
   const bytes = new Uint8Array(await input.readBody());
   if (bytes.byteLength === 0 || bytes.byteLength > MAX_UPLOAD_BYTES || bytes.byteLength !== doc.byteSize) {
     throw new ApiError(400, 'bad_request', 'Size does not match the announced document');
   }
-  const announced = toHex(doc.sha256);
-  if (input.sha256Header !== announced) throw new ApiError(400, 'bad_request', 'Hash header does not match');
+  if (input.sha256Header !== doc.sha256) throw new ApiError(400, 'bad_request', 'Hash header does not match');
   const actual = toHex(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)));
-  if (actual !== announced) throw new ApiError(400, 'bad_request', 'Content does not match its hash');
-
+  if (actual !== doc.sha256) throw new ApiError(400, 'bad_request', 'Content does not match its hash');
   if (doc.status === 'stored') return { documentId, status: 'stored' };
-  if (doc.status === 'rejected') throw new ApiError(409, 'conflict', 'Document was rejected');
-  if (!matchesSignature(type.data, bytes)) {
+  if (!matchesSignature(doc.contentType, bytes)) {
     throw new ApiError(415, 'unsupported_media_type', 'Content is not the declared type');
   }
 
-  await bucket.put(doc.objectKey, bytes, {
-    httpMetadata: { contentType: type.data },
-    sha256: actual,
-  });
-  await tx.childDocument.update({
-    where: { id: documentId },
-    data: { status: 'stored', storedAt: new Date(), version: { increment: 1 } },
-    select: { id: true },
-  });
-  const uploader =
-    actor.kind === 'parent' ? { actorParentLinkId: actor.linkId } : { actorUserId: actor.ctx.userId };
-  await tx.auditEvent.create({
-    data: { campId: doc.campId, action: 'document_uploaded', ...uploader, targetId: documentId },
-    select: { id: true },
+  // The key is the row's own (CHECK-derived); a retry overwrites the same object.
+  await bucket.put(doc.objectKey, bytes, { httpMetadata: { contentType: doc.contentType }, sha256: actual });
+
+  await runAsCaller(async (tx, actor) => {
+    const current = await checkUpload(tx, actor, documentId, input);
+    if (current.sha256 !== actual) throw new ApiError(409, 'conflict', 'Document changed during the upload');
+    const { count } = await tx.childDocument.updateMany({
+      where: { id: documentId, status: 'pending_upload' },
+      data: { status: 'stored', storedAt: new Date(), version: { increment: 1 } },
+    });
+    if (count === 0) return; // a parallel upload of the same bytes stored it first
+    const uploader =
+      actor.kind === 'parent' ? { actorParentLinkId: actor.linkId } : { actorUserId: actor.ctx.userId };
+    await tx.auditEvent.create({
+      data: { campId: current.campId, action: 'document_uploaded', ...uploader, targetId: documentId },
+      select: { id: true },
+    });
   });
   return { documentId, status: 'stored' };
 }

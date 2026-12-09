@@ -221,6 +221,53 @@ describe('parent links and the parent API (M5.1, M5.4)', () => {
     expect((await putBytes(link.token, id, sha256, JPEG)).status).toBe(200);
   });
 
+  it('reads a slow body outside any transaction: the link stays usable and the upload succeeds (N-1)', async () => {
+    const { link } = await setup();
+    const id = newId();
+    const sha256 = await hex(JPEG);
+    await asParent(link.token, 'POST', '/parent/documents', {
+      clientDocumentId: id,
+      kind: 'other',
+      contentType: 'image/jpeg',
+      byteSize: JPEG.byteLength,
+      sha256,
+    });
+    // The body arrives only after the link was used again, or after 8 s (longer than
+    // the 5 s transaction timeout) if that request is stuck behind a held row lock.
+    // A fixed-length stream keeps Content-Length, so bodyLimit does not buffer it first.
+    const body = new FixedLengthStream(JPEG.byteLength);
+    let release = () => {};
+    const released = new Promise<void>((resolve) => (release = resolve));
+    const fallback = setTimeout(release, 8_000);
+    const writing = released.then(async () => {
+      const writer = body.writable.getWriter();
+      await writer.write(JPEG);
+      await writer.close();
+    });
+    const put = SELF.fetch(`${BASE}/api/v1/files/${id}`, {
+      method: 'PUT',
+      headers: {
+        authorization: `ParentLink ${link.token}`,
+        'cf-connecting-ip': nextIp(),
+        'content-type': 'image/jpeg',
+        'x-content-sha256': sha256,
+      },
+      body: body.readable,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 500));
+
+    const started = Date.now();
+    const context = await asParent(link.token, 'GET', '/parent/context');
+    const waited = Date.now() - started;
+    release();
+    clearTimeout(fallback);
+
+    expect(context.status).toBe(200);
+    expect(waited).toBeLessThan(2_000);
+    await writing;
+    expect((await put).status).toBe(200);
+  }, 20_000);
+
   it('dates a declaration by the server clock, whatever date the client claims (H-1)', async () => {
     // Ten days before departure the client claims the departure day: still too early.
     const early = await setup({ startsOn: pragueDay(10), endsOn: pragueDay(20) });

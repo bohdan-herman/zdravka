@@ -8,7 +8,7 @@ import { asParent, parentToken, requireParentLink } from '../http/parent-auth.ts
 import { parseValue } from '../http/parse.ts';
 import type { AppEnv } from '../http/types.ts';
 import { withPrisma } from '../server/db/client.ts';
-import { readDocument, storeUpload } from '../server/files/files.ts';
+import { readDocument, storeUpload, type RunAsCaller } from '../server/files/files.ts';
 
 const FileParams = z.object({ documentId: Uuid });
 
@@ -36,21 +36,18 @@ export const filesRoutes = new Hono<AppEnv>()
     },
     async (c) => {
       const { documentId } = parseValue(FileParams, c.req.param());
-      // The body is read inside storeUpload, after the caller and the document were resolved (L-4).
+      // The body is read between two short transactions, never inside one (L-4, N-1).
       const input = {
         contentType: c.req.header('content-type'),
         sha256Header: c.req.header('x-content-sha256'),
         contentLength: c.req.header('content-length'),
         readBody: () => c.req.arrayBuffer(),
       };
-      const asParentLink = parentToken(c.req.header('authorization')) !== null;
-      const result = asParentLink
-        ? await asParent(c, (tx, scope) =>
-            storeUpload(tx, c.env.FILES, documentId, input, { kind: 'parent', linkId: scope.linkId }),
-          )
-        : await asMember(c, (tx) =>
-            storeUpload(tx, c.env.FILES, documentId, input, { kind: 'staff', ctx: c.get('auth') }),
-          );
+      const runAsCaller: RunAsCaller =
+        parentToken(c.req.header('authorization')) !== null
+          ? (fn) => asParent(c, (tx, scope) => fn(tx, { kind: 'parent', linkId: scope.linkId }))
+          : (fn) => asMember(c, (tx) => fn(tx, { kind: 'staff', ctx: c.get('auth') }));
+      const result = await storeUpload(runAsCaller, c.env.FILES, documentId, input);
       return c.json(result);
     },
   );
