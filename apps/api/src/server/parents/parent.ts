@@ -13,6 +13,9 @@ import { DOCUMENT_LIMITS, requireRoomFor } from '../files/limits.ts';
 import type { ParentScope, Tx } from '../db/request-context.ts';
 
 const isoDate = (date: Date) => date.toISOString().slice(0, 10);
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** New submissions per link in 24 hours (L-16); a family sends two or three. */
+export const SUBMISSIONS_PER_LINK_PER_DAY = 20;
 const todayIn = (timeZone: string, now: Date) => new Intl.DateTimeFormat('en-CA', { timeZone }).format(now);
 
 /** R2 key of a child's document (ADR-0007): random id, camp prefix for the purge. */
@@ -192,6 +195,13 @@ export async function createSubmission(
   }
   const camp = await parentCamp(tx);
   if (camp.closedAt !== null) throw new ApiError(409, 'camp_closed', 'The camp is closed');
+  // L-16: every submission pushes to the camp's medics; one link cannot flood them.
+  const recent = await tx.parentSubmission.count({
+    where: { parentLinkId: scope.linkId, submittedAt: { gt: new Date(now.getTime() - DAY_MS) } },
+  });
+  if (recent >= SUBMISSIONS_PER_LINK_PER_DAY) {
+    throw new ApiError(429, 'quota_exceeded', 'Too many submissions from this link today');
+  }
 
   let declarationDate: Date | null = null;
   let payload: ParentSubmissionRequest['payload'] = input.payload;

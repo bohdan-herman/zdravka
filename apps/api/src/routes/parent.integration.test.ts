@@ -157,6 +157,33 @@ describe('parent links and the parent API (M5.1, M5.4)', () => {
     expect(fake.put.status).toBe(415);
   });
 
+  it('accepts at most 20 new submissions per link a day; retries still answer (L-16)', async () => {
+    const { link } = await setup();
+    const questionnaire = (): ParentSubmissionRequest => ({
+      clientSubmissionId: newId(),
+      kind: 'questionnaire',
+      payload: {
+        schemaVersion: 1,
+        guardian: { name: 'Petra Černá', phone: '+420 601 234 567' },
+        insurerCode: '111',
+        allergies: '',
+        conditions: '',
+        medicines: [],
+        documentIds: [],
+      },
+    });
+    const first = questionnaire();
+    expect((await asParent(link.token, 'POST', '/parent/submissions', first)).status).toBe(201);
+    for (let i = 1; i < 20; i += 1) {
+      expect((await asParent(link.token, 'POST', '/parent/submissions', questionnaire())).status).toBe(201);
+    }
+    const over = await asParent(link.token, 'POST', '/parent/submissions', questionnaire());
+    expect(over.status).toBe(429);
+    expect(await over.json()).toMatchObject({ error: { code: 'quota_exceeded' } });
+    // A retry of an accepted submission is not a new one.
+    expect((await asParent(link.token, 'POST', '/parent/submissions', first)).status).toBe(200);
+  });
+
   it('limits a link to 6 documents and 40 MiB (M-1)', async () => {
     const { link } = await setup();
     const announce = (byteSize: number) =>
