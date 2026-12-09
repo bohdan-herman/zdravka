@@ -38,7 +38,7 @@ export function RegionList({
             <Pressable
               key={`${region.view}:${region.code}`}
               accessibilityRole="radio"
-              accessibilityState={{ selected: isSelected }}
+              accessibilityState={{ checked: isSelected }}
               onPress={() => onSelect(region)}
               style={({ pressed }) => ({
                 minHeight: theme.size.targetMin,
