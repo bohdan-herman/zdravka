@@ -1,7 +1,9 @@
-import { CampListResponse } from '@zdravka/contracts';
+import { CampDto, CampListResponse, InviteDto } from '@zdravka/contracts';
+import { env, SELF } from 'cloudflare:test';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Prisma } from '../generated/prisma/client.ts';
 import { api, campWithTeam, newStaff, type Staff } from '../test/api.ts';
+import { BASE } from '../test/auth.ts';
 import { testPrisma } from '../test/db.ts';
 import {
   childInput,
@@ -148,6 +150,18 @@ async function seedCamp(prisma: ReturnType<typeof testPrisma>): Promise<Seeded> 
   };
 }
 
+/** Audit rows of camp B, as B's medic sees them: an attack from camp A must add none. */
+async function auditCount(camp: Seeded): Promise<number> {
+  const prisma = testPrisma();
+  try {
+    return await withRequestContext(prisma, { kind: 'member', userId: camp.medic.userId }, (tx) =>
+      tx.auditEvent.count({ where: { campId: camp.campId } }),
+    );
+  } finally {
+    await prisma.$disconnect();
+  }
+}
+
 describe('tenant isolation (M1.4)', () => {
   const prisma = testPrisma(2);
   let a: Seeded;
@@ -214,6 +228,55 @@ describe('tenant isolation (M1.4)', () => {
         expect(await countInCamp(tx, 'camps', a.campId)).toBe(0);
         expect(await countInCamp(tx, 'camp_members', a.campId)).toBe(0);
       });
+    });
+
+    it('app.parent_camp() answers only for a valid link of this request (M-4)', async () => {
+      const campName = (tx: Tx) => tx.$queryRaw<{ name: string }[]>`select name from app.parent_camp()`;
+      await prisma.$transaction(async (tx) => expect(await campName(tx)).toEqual([]));
+      const own = await withRequestContext(prisma, { kind: 'parent', parentLinkId: a.linkId }, campName);
+      expect(own).toHaveLength(1);
+
+      // A revoked link of camp A gets nothing, although the row still names the camp.
+      const revoked = crypto.randomUUID();
+      await withRequestContext(prisma, { kind: 'member', userId: a.medic.userId }, async (tx) => {
+        await tx.$executeRaw`
+          insert into public.parent_links (id, camp_id, child_id, token_hash, created_by_id, expires_at, revoked_at)
+          values (${revoked}::uuid, ${a.campId}::uuid, ${a.childId}::uuid, ${await sha256(crypto.randomUUID())},
+                  ${a.medic.userId}::uuid, now() + interval '30 days', now())`;
+      });
+      expect(await withRequestContext(prisma, { kind: 'parent', parentLinkId: revoked }, campName)).toEqual(
+        [],
+      );
+
+      // Camp B's link sees camp B only: the two answers differ.
+      const other = await withRequestContext(
+        prisma,
+        { kind: 'parent', parentLinkId: b.linkId },
+        (tx) =>
+          tx.$queryRaw<{ starts_on: Date; name: string }[]>`select name, starts_on from app.parent_camp()`,
+      );
+      expect(other).toHaveLength(1);
+    });
+
+    it("camp B's medic push tokens are out of reach from camp A (M-4)", async () => {
+      await withRequestContext(
+        prisma,
+        { kind: 'member', userId: b.medic.userId },
+        (tx) =>
+          tx.$executeRaw`update public.devices set push_token = ${`ExponentPushToken[${b.campId}]`}, push_enabled = true
+                       where user_id = ${b.medic.userId}::uuid`,
+      );
+      const tokens = (tx: Tx) =>
+        tx.$queryRaw<
+          { push_token: string }[]
+        >`select push_token from app.camp_medic_push_tokens(${b.campId}::uuid)`;
+      expect(
+        await withRequestContext(prisma, { kind: 'parent', parentLinkId: b.linkId }, tokens),
+      ).toHaveLength(1);
+      for (const [, actor] of actors()) {
+        expect(await withRequestContext(prisma, actor, tokens)).toEqual([]);
+      }
+      await prisma.$transaction(async (tx) => expect(await tokens(tx)).toEqual([]));
     });
 
     it("profiles of camp B's team are invisible to camp A", async () => {
@@ -376,6 +439,67 @@ describe('tenant isolation (M1.4)', () => {
         'not_found',
         'id_taken',
       ]);
+    });
+
+    it("camp A's medic can neither read, upload nor announce camp B's documents (M6, M-4)", async () => {
+      const docB = await withRequestContext(prisma, { kind: 'member', userId: b.medic.userId }, (tx) =>
+        tx.childDocument.findFirstOrThrow({
+          where: { campId: b.campId },
+          select: { id: true, objectKey: true, status: true },
+        }),
+      );
+      const auditBefore = await auditCount(b);
+
+      expect((await api(a.medic, 'GET', `/files/${docB.id}`)).status).toBe(404);
+      const put = await SELF.fetch(`${BASE}/api/v1/files/${docB.id}`, {
+        method: 'PUT',
+        headers: {
+          authorization: `Bearer ${a.medic.token}`,
+          'cf-connecting-ip': a.medic.ip,
+          'content-type': 'image/jpeg',
+          'x-content-sha256': '0'.repeat(64),
+        },
+        body: new Uint8Array(1000),
+      });
+      expect(put.status).toBe(404);
+      const announce = await api(a.medic, 'POST', `/camps/${b.campId}/documents`, {
+        id: crypto.randomUUID(),
+        childId: b.childId,
+        kind: 'other',
+        contentType: 'image/jpeg',
+        byteSize: 10,
+        sha256: 'a'.repeat(64),
+      });
+      expect(announce.status).toBe(403);
+
+      expect(await env.FILES.head(docB.objectKey)).toBeNull();
+      const after = await withRequestContext(prisma, { kind: 'member', userId: b.medic.userId }, (tx) =>
+        tx.childDocument.count({ where: { campId: b.campId } }),
+      );
+      expect(after).toBe(1);
+      expect(await auditCount(b)).toBe(auditBefore);
+    });
+
+    it("camp A's medic can neither publish camp B's reports nor revoke its invites (M5, M6, M-4)", async () => {
+      const created = await api(b.medic, 'POST', `/camps/${b.campId}/invites`, { role: 'leader' });
+      const inviteB = InviteDto.parse(await created.json());
+      const auditBefore = await auditCount(b);
+
+      expect((await api(a.medic, 'POST', `/camps/${b.campId}/reports/publish`, {})).status).toBe(403);
+      expect((await api(a.medic, 'POST', `/camps/${b.campId}/invites/${inviteB.id}/revoke`, {})).status).toBe(
+        403,
+      );
+      expect((await api(a.medic, 'POST', `/camps/${a.campId}/invites/${inviteB.id}/revoke`, {})).status).toBe(
+        404,
+      );
+
+      const campB = CampDto.parse(await (await api(b.medic, 'GET', `/camps/${b.campId}`)).json());
+      expect(campB.reportsPublishedAt).toBeNull();
+      const invite = await withRequestContext(prisma, { kind: 'member', userId: b.medic.userId }, (tx) =>
+        tx.campInvite.findUniqueOrThrow({ where: { id: inviteB.id }, select: { revokedAt: true } }),
+      );
+      expect(invite.revokedAt).toBeNull();
+      expect(await auditCount(b)).toBe(auditBefore);
     });
 
     it("a leader's pull never carries medic-only changes", async () => {
