@@ -6,10 +6,20 @@ export const ApiErrorCode = z.enum([
   'unauthorized',
   'forbidden',
   'not_found',
+  'conflict',
+  'gone',
   'payload_too_large',
   'unsupported_media_type',
   'rate_limited',
   'internal',
+  // Domain codes (docs/02-architecture.md § 9)
+  'invalid_invite',
+  'not_demo_camp',
+  'last_medic',
+  'camp_closed',
+  'too_early',
+  'demo_cap_reached',
+  'birth_date_mismatch',
 ]);
 export type ApiErrorCode = z.infer<typeof ApiErrorCode>;
 
