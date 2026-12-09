@@ -157,6 +157,43 @@ describe('parent links and the parent API (M5.1, M5.4)', () => {
     expect(fake.put.status).toBe(415);
   });
 
+  it('limits a link to 6 documents and 40 MiB (M-1)', async () => {
+    const { link } = await setup();
+    const announce = (byteSize: number) =>
+      asParent(link.token, 'POST', '/parent/documents', {
+        clientDocumentId: newId(),
+        kind: 'other',
+        contentType: 'image/jpeg',
+        byteSize,
+        sha256: 'a'.repeat(64),
+      });
+    const big = 7 * 1024 * 1024; // five of them leave 5 MiB
+    for (let i = 0; i < 5; i += 1) expect((await announce(big)).status).toBe(201);
+    const overBytes = await announce(big);
+    expect(overBytes.status).toBe(409);
+    expect(await overBytes.json()).toMatchObject({ error: { code: 'too_many_documents' } });
+    expect((await announce(100)).status).toBe(201);
+    const overCount = await announce(100);
+    expect(overCount.status).toBe(409);
+    expect(await overCount.json()).toMatchObject({ error: { code: 'too_many_documents' } });
+  });
+
+  it('refuses a body whose length differs from the announced size before reading it (L-4)', async () => {
+    const { link } = await setup();
+    const id = newId();
+    const sha256 = await hex(JPEG);
+    await asParent(link.token, 'POST', '/parent/documents', {
+      clientDocumentId: id,
+      kind: 'other',
+      contentType: 'image/jpeg',
+      byteSize: JPEG.byteLength,
+      sha256,
+    });
+    const longer = new Uint8Array([...JPEG, 0, 0, 0]);
+    expect((await putBytes(link.token, id, sha256, longer)).status).toBe(400);
+    expect((await putBytes(link.token, id, sha256, JPEG)).status).toBe(200);
+  });
+
   it('dates a declaration by the server clock, whatever date the client claims (H-1)', async () => {
     // Ten days before departure the client claims the departure day: still too early.
     const early = await setup({ startsOn: pragueDay(10), endsOn: pragueDay(20) });
