@@ -83,10 +83,12 @@ test('a failed verification and the daily cap show their messages', async ({ pag
   await page.goto('/#rodice');
   const open = page.getByRole('button', { name: 'Otevřít ukázkový formulář' });
   await open.click();
-  await expect(page.getByRole('alert')).toHaveText('Ověření se nepovedlo. Zkuste to znovu.');
+  await expect(page.getByRole('main').getByRole('alert')).toHaveText(
+    'Ověření se nepovedlo. Zkuste to znovu.',
+  );
   await expect(open).toBeEnabled();
   await open.click();
-  await expect(page.getByRole('alert')).toContainText('Ukázek je dnes moc');
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('Ukázek je dnes moc');
 });
 
 test('the privacy page states retention and who sees what', async ({ page }) => {

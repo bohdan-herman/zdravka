@@ -81,5 +81,5 @@ test('after the purge the report is gone', async ({ page }) => {
     route.fulfill({ status: 410, json: { error: { code: 'gone', message: 'x' } } }),
   );
   await page.goto(`/r#t=${TOKEN}`);
-  await expect(page.getByRole('alert')).toHaveText(/Zpráva už není k dispozici/);
+  await expect(page.getByRole('main').getByRole('alert')).toHaveText(/Zpráva už není k dispozici/);
 });
