@@ -10,6 +10,7 @@ import { ApiError } from '../../http/errors.ts';
 import type { AuthContext } from '../auth/session.ts';
 import { authorize } from '../auth/policies.ts';
 import type { ParentScope, Tx } from '../db/request-context.ts';
+import { parentCamp } from '../parents/parent.ts';
 
 const isoDate = (date: Date) => date.toISOString().slice(0, 10);
 
@@ -79,16 +80,12 @@ export async function parentReport(
   scope: ParentScope,
   input: ParentReportRequest,
 ): Promise<ParentReportResponse> {
-  const camp = await tx.camp.findUnique({
-    where: { id: scope.campId },
-    select: { name: true, startsOn: true, endsOn: true, timezone: true, reportsPublishedAt: true },
-  });
+  const camp = await parentCamp(tx);
   const child = await tx.child.findUnique({
     where: { id: scope.childId },
     select: { firstName: true, birthDate: true },
   });
-  if (!camp?.reportsPublishedAt || !child)
-    throw new ApiError(403, 'forbidden', 'The report is not published');
+  if (!camp.reportsPublishedAt || !child) throw new ApiError(403, 'forbidden', 'The report is not published');
   // The link already names the child; the date proves the reader knows them (T-22). RL_PARENT bounds guessing.
   if (isoDate(child.birthDate) !== input.birthDate) {
     throw new ApiError(403, 'birth_date_mismatch', 'The birth date does not match');

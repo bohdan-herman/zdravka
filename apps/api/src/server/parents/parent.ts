@@ -19,21 +19,43 @@ export function objectKey(campId: string, childId: string, documentId: string): 
   return `camps/${campId}/children/${childId}/${documentId}`;
 }
 
-async function campOf(tx: Tx, scope: ParentScope) {
-  const camp = await tx.camp.findUnique({
-    where: { id: scope.campId },
-    select: {
-      name: true,
-      startsOn: true,
-      endsOn: true,
-      timezone: true,
-      isDemo: true,
-      closedAt: true,
-      reportsPublishedAt: true,
-    },
-  });
+export type ParentCamp = {
+  name: string;
+  startsOn: Date;
+  endsOn: Date;
+  timezone: string;
+  isDemo: boolean;
+  closedAt: Date | null;
+  reportsPublishedAt: Date | null;
+};
+
+/**
+ * The camp behind the parent link. A link may not read `camps` (RLS, M1.4);
+ * `app.parent_camp()` returns these columns for a valid link's camp only.
+ */
+export async function parentCamp(tx: Tx): Promise<ParentCamp> {
+  const rows = await tx.$queryRaw<
+    {
+      name: string;
+      starts_on: Date;
+      ends_on: Date;
+      timezone: string;
+      is_demo: boolean;
+      closed_at: Date | null;
+      reports_published_at: Date | null;
+    }[]
+  >`select name, starts_on, ends_on, timezone, is_demo, closed_at, reports_published_at from app.parent_camp()`;
+  const camp = rows[0];
   if (!camp) throw new ApiError(410, 'gone', 'This camp no longer exists');
-  return camp;
+  return {
+    name: camp.name,
+    startsOn: camp.starts_on,
+    endsOn: camp.ends_on,
+    timezone: camp.timezone,
+    isDemo: camp.is_demo,
+    closedAt: camp.closed_at,
+    reportsPublishedAt: camp.reports_published_at,
+  };
 }
 
 /** `GET /parent/context` (US-13): a first name and the camp — nothing else about the child (T-23). */
@@ -42,7 +64,7 @@ export async function parentContext(
   scope: ParentScope,
   now = new Date(),
 ): Promise<ParentContextResponse> {
-  const camp = await campOf(tx, scope);
+  const camp = await parentCamp(tx);
   const child = await tx.child.findUnique({ where: { id: scope.childId }, select: { firstName: true } });
   if (!child) throw new ApiError(410, 'gone', 'This child is no longer in the camp');
   const latest = await tx.parentSubmission.groupBy({
@@ -157,7 +179,7 @@ export async function createSubmission(
       created: false,
     };
   }
-  const camp = await campOf(tx, scope);
+  const camp = await parentCamp(tx);
   if (camp.closedAt !== null) throw new ApiError(409, 'camp_closed', 'The camp is closed');
 
   let declarationDate: Date | null = null;
