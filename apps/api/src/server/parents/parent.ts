@@ -156,13 +156,16 @@ async function requireStoredUploads(tx: Tx, scope: ParentScope, ids: readonly st
 
 /**
  * `POST /parent/submissions` (US-14, US-16): idempotent per link and
- * `clientSubmissionId`; a declaration is dated on the departure day or the
- * day before (the same rule the form uses, `packages/domain`).
+ * `clientSubmissionId`. A declaration is dated by the server: today in the
+ * camp's time zone, allowed on the departure day or the day before
+ * (`packages/domain`). The client's date is overwritten, so a parent cannot
+ * sign days early and present it as signed on time (H-1).
  */
 export async function createSubmission(
   tx: Tx,
   scope: ParentScope,
   input: ParentSubmissionRequest,
+  now = new Date(),
 ): Promise<{ submission: ParentSubmissionResponse; created: boolean }> {
   const previous = await tx.parentSubmission.findUnique({
     where: {
@@ -183,13 +186,15 @@ export async function createSubmission(
   if (camp.closedAt !== null) throw new ApiError(409, 'camp_closed', 'The camp is closed');
 
   let declarationDate: Date | null = null;
+  let payload: ParentSubmissionRequest['payload'] = input.payload;
   if (input.kind === 'declaration') {
-    const error = declarationDateError(input.payload.declarationDate, isoDate(camp.startsOn));
+    const today = todayIn(camp.timezone, now);
+    const error = declarationDateError(today, isoDate(camp.startsOn));
     if (error === 'too_early')
       throw new ApiError(400, 'too_early', 'Sign on the day of departure or the day before');
-    if (error === 'too_late')
-      throw new ApiError(400, 'bad_request', 'The declaration date is after departure');
-    declarationDate = new Date(`${input.payload.declarationDate}T00:00:00Z`);
+    if (error === 'too_late') throw new ApiError(400, 'bad_request', 'The camp has already started');
+    declarationDate = new Date(`${today}T00:00:00Z`);
+    payload = { ...input.payload, declarationDate: today };
     const { signature } = input.payload;
     await requireStoredUploads(tx, scope, signature.method === 'drawn' ? [signature.documentId] : []);
   } else {
@@ -202,8 +207,8 @@ export async function createSubmission(
       childId: scope.childId,
       parentLinkId: scope.linkId,
       kind: input.kind,
-      schemaVersion: input.payload.schemaVersion,
-      payload: input.payload,
+      schemaVersion: payload.schemaVersion,
+      payload,
       declarationDate,
       clientSubmissionId: input.clientSubmissionId,
     },
