@@ -304,7 +304,7 @@ skeleton.
 | Action (online-only) | Toast with retry, the input kept | *Odkaz se nepodařilo vytvořit, telefon je offline. [Zkusit znovu]* |
 | Sync item | Entry in *Problémy se synchronizací* with what happened and what to do | *Úprava léku Zyrtec se nedala uložit — mezitím ho změnila Tereza. Vaše verze je uložená tady. [Použít znovu] [Zahodit]* |
 | Screen, recoverable | Empty-state layout with *Zkusit znovu* | *Zprávu se nepodařilo načíst. Zkontrolujte připojení a zkuste to znovu.* |
-| Screen, unrecoverable | Same layout, the way out instead of retry | *Tento tábor už neexistuje. Data se po 6 měsících podle zákona smazala.* |
+| Screen, unrecoverable | Same layout, the way out instead of retry; the icon is `text-secondary` (as in A17) — `accent-text` stays for empty states, where the icon invites an action | *Tento tábor už neexistuje. Data se po 6 měsících podle zákona smazala.* |
 Never *Něco se pokazilo* alone; always the cause in plain words and the next
 step [S46].
 

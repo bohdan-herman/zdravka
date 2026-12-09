@@ -661,7 +661,7 @@ watch until a date, checks due after the camp) · 4 ticks and injuries with the
 numbered body map · 5 medicines table · 6 other entries · 7 retention note.
 
 - **375:** single column, maps side by side above the list.
-- **Desktop (1440):** 720 column; maps (220) left of the list.
+- **Desktop (1440):** 720 column; a 320 maps column left of the list, front and back side by side at 150 each, so a numbered pin stays ≥ 22 px on screen (revised in the M1–M7 verification: two figures in 220 made the numbers illegible).
 - **Print:** A4, no header actions, black on white regardless of theme, body
   map printed with numbered pins, page breaks avoid splitting an entry.
 

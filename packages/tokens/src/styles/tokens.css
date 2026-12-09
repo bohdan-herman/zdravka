@@ -273,6 +273,8 @@
   --zd-icon-stroke: 2px;        /* Lucide, one stroke width everywhere */
   --zd-size-ring: 44px;         /* round progress ring */
   --zd-size-ring-stroke: 5px;
+  --zd-size-status-circle: 28px; /* dose status circle (03 § Dose row) */
+  --zd-size-unread-dot: 10px;   /* inbox unread dot (03 § Inbox row); radius = half */
   --zd-container-form: 560px;   /* parent form, declaration */
   --zd-container-report: 720px; /* parent report (screen and print) */
   --zd-container-page: 1200px;  /* landing */
