@@ -2,6 +2,7 @@ import { INSURERS, type ChildDto, type PlanDto } from '@zdravka/contracts';
 import { ageOn, isPlanActiveOn } from '@zdravka/domain';
 import { theme } from '@zdravka/tokens/native';
 import { router, Stack } from 'expo-router';
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import { Clock, Link2, NotebookPen, Pencil, Phone, Plus, TriangleAlert } from 'lucide-react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useState } from 'react';
@@ -31,7 +32,7 @@ import { useColors } from '../../ui/theme';
 import { ChildDocuments } from '../documents/ChildDocuments';
 import { useChildDocuments } from '../documents/useChildDocuments';
 import { ChildBody, useBodyPins } from './ChildBody';
-import { criticalStripText, stripStuck } from './critical-strip';
+import { criticalStripParts, stripStuck } from './critical-strip';
 import { routeLabel } from './plan-form';
 import { useChild } from './queries';
 import { TimelineRow } from './TimelineRow';
@@ -91,16 +92,24 @@ function CallButton({ child }: { child: ChildDto }) {
   );
 }
 
-/** MJ-16: the strip as one line under the header once it has scrolled away (A8). */
-function StickyStrip({ child, plans }: { child: ChildDto; plans: readonly PlanDto[] }) {
+/**
+ * MJ-16: the strip under the header once it has scrolled away (A8). The iOS
+ * header is translucent and the content runs under it, so the strip sits
+ * below the header there; Android's header is opaque and the content starts
+ * below it (design N-5). The allergy is never cut; only the medicines line
+ * is truncated (design N-10).
+ */
+export function StickyStrip({ child, plans }: { child: ChildDto; plans: readonly PlanDto[] }) {
   const colors = useColors();
-  const text = criticalStripText(child.allergies, plans);
+  const headerHeight = useHeaderHeight();
+  const { allergy, medicines } = criticalStripParts(child.allergies, plans);
   return (
     <View
+      testID="sticky-strip"
       accessibilityRole="summary"
       style={{
         position: 'absolute',
-        top: 0,
+        top: Platform.OS === 'ios' ? headerHeight : 0,
         left: 0,
         right: 0,
         minHeight: theme.size.targetMin + theme.space[2],
@@ -118,9 +127,14 @@ function StickyStrip({ child, plans }: { child: ChildDto; plans: readonly PlanDt
         <TriangleAlert size={theme.size.iconMd} color={colors.dangerText} strokeWidth={theme.iconStroke} />
       ) : null}
       <View style={{ flex: 1 }}>
-        <AppText numberOfLines={1} tone={child.allergies ? 'danger' : 'primary'} weight="semibold">
-          {text}
+        <AppText tone={child.allergies ? 'danger' : 'primary'} weight="semibold">
+          {allergy}
         </AppText>
+        {medicines ? (
+          <AppText testID="sticky-strip-medicines" numberOfLines={1} tone="secondary">
+            {medicines}
+          </AppText>
+        ) : null}
       </View>
       {child.guardianPhone ? <CallButton child={child} /> : null}
     </View>
@@ -347,8 +361,9 @@ export function ChildCardScreen({ camp, childId }: { camp: LocalCamp; childId: s
     <View style={{ flex: 1, backgroundColor: colors.bgCanvas }}>
       <Stack.Screen
         options={{
-          // The name is the title-1 below; the back label and VoiceOver use it (mi-M23).
-          title: '',
+          // The name is the title-1 below; once it has scrolled away it becomes the
+          // inline title, so the header names the child again (mi-M23, design N-5).
+          title: stuck ? name : '',
           headerRight: () => (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space[2] }}>
               <SyncPill />

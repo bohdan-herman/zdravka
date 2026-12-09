@@ -1,18 +1,18 @@
 import { describe, expect, it } from '@jest/globals';
-import { criticalStripText, stripStuck } from './critical-strip';
+import { criticalStripParts, stripStuck } from './critical-strip';
 
 describe('sticky critical strip (A8, MJ-16)', () => {
   it('puts the allergy first, then each active medicine', () => {
     expect(
-      criticalStripText('arašídy', [
+      criticalStripParts('arašídy', [
         { drugName: 'Zyrtec', asNeeded: false, scheduleTimes: ['19:30'] },
         { drugName: 'EpiPen', asNeeded: true, scheduleTimes: [] },
       ]),
-    ).toBe('arašídy · Zyrtec 19:30 · EpiPen při potřebě');
+    ).toEqual({ allergy: 'arašídy', medicines: 'Zyrtec 19:30 · EpiPen při potřebě' });
   });
 
   it('says there is no allergy rather than leaving it out', () => {
-    expect(criticalStripText('', [])).toBe('bez alergií');
+    expect(criticalStripParts('', [])).toEqual({ allergy: 'bez alergií', medicines: null });
   });
 
   it('sticks only after the strip has scrolled away', () => {
