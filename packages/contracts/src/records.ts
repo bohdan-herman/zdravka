@@ -72,6 +72,11 @@ export const DoseReviewData = z
   .object({ outcome: z.enum(['one_dose_given', 'two_doses_given', 'unclear']) })
   .strict();
 export const EmptyData = z.object({}).strict();
+/** *Kontakt s rodičem* (A4): with whom and how; the content goes to the summary and details. */
+export const ContactChannel = z.enum(['phone', 'in_person', 'message']);
+export const ParentContactData = z
+  .object({ contactName: personText(1, 80).nullable(), channel: ContactChannel })
+  .strict();
 
 /**
  * A diary entry (append-only, US-09…US-11). A correction is a new entry with
@@ -89,6 +94,6 @@ export const DiaryEntryInput = z.discriminatedUnion('kind', [
     data: DoseReviewData,
   }).strict(),
   EntryBase.extend({ kind: z.literal('observation'), data: EmptyData }).strict(),
-  EntryBase.extend({ kind: z.literal('parent_contact'), data: EmptyData }).strict(),
+  EntryBase.extend({ kind: z.literal('parent_contact'), data: ParentContactData }).strict(),
 ]);
 export type DiaryEntryInput = z.infer<typeof DiaryEntryInput>;
