@@ -1,6 +1,7 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
+import { StyleSheet } from 'react-native';
 import type { InboxItem } from './inbox';
 import { InboxRow } from './InboxRow';
 
@@ -49,6 +50,16 @@ describe('InboxRow (03 § Inbox row)', () => {
     expect(onReview).toHaveBeenNthCalledWith(1, 'accepted');
     expect(onReview).toHaveBeenNthCalledWith(2, 'flagged');
     expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it('sizes the unread dot from the unreadDot token (design mi-M6)', async () => {
+    await render(<InboxRow item={item} timeZone="Europe/Prague" onReview={jest.fn()} onOpen={jest.fn()} />);
+    const style = StyleSheet.flatten(screen.getByTestId('unread-dot').props.style) as {
+      width: number;
+      height: number;
+      borderRadius: number;
+    };
+    expect(style).toMatchObject({ width: 10, height: 10, borderRadius: 5 });
   });
 
   it('gives accept, flag and no changes their own haptic (05 § 4, design MJ-5)', async () => {

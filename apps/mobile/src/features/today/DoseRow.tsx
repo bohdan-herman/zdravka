@@ -59,7 +59,7 @@ function onZoneChange(from: SwipeZone, to: SwipeZone) {
 
 function StatusCircle({ state }: { state: SlotState }) {
   const colors = useColors();
-  const size = theme.space[6] + theme.space[1];
+  const size = theme.size.statusCircle;
   const fill = {
     open: null,
     given: colors.doseGiven,
@@ -69,10 +69,11 @@ function StatusCircle({ state }: { state: SlotState }) {
   }[state.status];
   return (
     <View
+      testID="status-circle"
       style={{
         width: size,
         height: size,
-        borderRadius: theme.radius.full,
+        borderRadius: size / 2,
         borderWidth: fill ? 0 : 2,
         borderStyle: state.status === 'absent' ? 'dashed' : 'solid',
         borderColor: state.possibleDoubleDose

@@ -25,10 +25,10 @@ export function BoardSummary({ counts, onPress }: { counts: BoardCounts; onPress
   const colors = useColors();
   const line = boardLine(counts);
   const segments = [
-    { key: 'missing', value: counts.missing, color: colors.dangerSolid },
-    { key: 'too_early', value: counts.too_early, color: colors.warningSolid },
-    { key: 'valid', value: counts.valid, color: colors.successSolid },
-  ].filter((segment) => segment.value > 0);
+    { key: 'missing', count: counts.missing, color: colors.dangerSolid },
+    { key: 'too_early', count: counts.too_early, color: colors.warningSolid },
+    { key: 'valid', count: counts.valid, color: colors.successSolid },
+  ].filter((segment) => segment.count > 0);
   return (
     <Pressable
       accessibilityRole="button"
@@ -49,11 +49,19 @@ export function BoardSummary({ counts, onPress }: { counts: BoardCounts; onPress
         <ChevronRight size={theme.size.iconMd} color={colors.textTertiary} strokeWidth={theme.iconStroke} />
       </View>
       <View
-        style={{ flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', gap: 2 }}
+        testID="board-bar"
+        style={{
+          flexDirection: 'row',
+          height: theme.space[2],
+          borderRadius: theme.space[2] / 2,
+          overflow: 'hidden',
+          // Half a space step: a hairline seam between the segments.
+          gap: theme.space[1] / 2,
+        }}
         importantForAccessibility="no-hide-descendants"
       >
         {segments.map((segment) => (
-          <View key={segment.key} style={{ flex: segment.value, backgroundColor: segment.color }} />
+          <View key={segment.key} style={{ flex: segment.count, backgroundColor: segment.color }} />
         ))}
       </View>
       <AppText variant="footnote" tone="secondary" tabular>

@@ -1,5 +1,6 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import type { SlotState } from '@zdravka/domain';
 import { DoseRow, type DoseRowProps } from './DoseRow';
@@ -110,6 +111,16 @@ describe('DoseRow (03 § Dose row)', () => {
     const absent = { ...latest, status: 'absent' as const };
     await renderRow({ state: { ...open, status: 'absent', latest: absent, history: [absent] } });
     expect(screen.getByTestId('glyph-absent')).toBeOnTheScreen();
+  });
+
+  it('sizes the status circle from the statusCircle token (design mi-M6)', async () => {
+    await renderRow();
+    const style = StyleSheet.flatten(screen.getByTestId('status-circle').props.style) as {
+      width: number;
+      height: number;
+      borderRadius: number;
+    };
+    expect(style).toMatchObject({ width: 28, height: 28, borderRadius: 14 });
   });
 
   it('says nezapsáno for an open dose of a past round', async () => {

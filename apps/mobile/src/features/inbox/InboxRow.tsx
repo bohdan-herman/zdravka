@@ -137,10 +137,16 @@ export function InboxRow({ item, timeZone, onReview, onOpen }: Props) {
               backgroundColor: pressed ? colors.bgControl : colors.bgCanvas,
             })}
           >
-            <View style={{ width: 10, paddingTop: theme.space[2] }}>
+            <View style={{ width: theme.size.unreadDot, paddingTop: theme.space[2] }}>
               {unread ? (
                 <View
-                  style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: colors.accentSolid }}
+                  testID="unread-dot"
+                  style={{
+                    width: theme.size.unreadDot,
+                    height: theme.size.unreadDot,
+                    borderRadius: theme.size.unreadDot / 2,
+                    backgroundColor: colors.accentSolid,
+                  }}
                 />
               ) : null}
             </View>
