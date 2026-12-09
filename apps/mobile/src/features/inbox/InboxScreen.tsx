@@ -5,6 +5,7 @@ import { isRunningInExpoGo } from 'expo';
 import { router, Stack } from 'expo-router';
 import { Inbox } from 'lucide-react-native';
 import { useState } from 'react';
+import { theme } from '@zdravka/tokens/native';
 import { Platform, View } from 'react-native';
 import { useDatabase } from '../../local-db/database-context';
 import type { LocalCamp } from '../../local-db/camps-repo';
@@ -15,18 +16,14 @@ import { ChoiceGroup } from '../../ui/ChoiceGroup';
 import { EmptyState } from '../../ui/EmptyState';
 import { formatInstant } from '../../ui/format';
 import { SkeletonRows } from '../../ui/Skeleton';
+import { haptic } from '../../ui/haptics';
 import { useToast } from '../../ui/Toast';
+import { DemoNotice } from '../camp/DemoNotice';
 import { BoardSummary, boardCounts } from './BoardSummary';
-import { filterItems, type InboxFilter, type InboxItem } from './inbox';
-import { appendReview } from './inbox-repo';
+import type { InboxFilter, InboxItem } from './inbox';
 import { InboxRow } from './InboxRow';
+import { stageReview, triageToast, useStagedReviews, visibleItems, withStaged } from './triage';
 import { useInbox } from './useInbox';
-
-const TOAST: Record<ReviewOutcome, string> = {
-  accepted: 'Převzato',
-  dismissed: 'Bez změn',
-  flagged: 'Označeno',
-};
 
 /** Where *Převzít* leads: a questionnaire opens the child editor prefilled (A11 success). */
 export function acceptTarget(item: Pick<InboxItem, 'id' | 'kind' | 'childId'>) {
@@ -42,14 +39,22 @@ export function InboxScreen({ camp }: { camp: LocalCamp }) {
   const toast = useToast();
   const inbox = useInbox(camp);
   const [filter, setFilter] = useState<InboxFilter>('unread');
-  const unread = inbox.items.filter((item) => item.state === 'unread').length;
-  const flagged = inbox.items.filter((item) => item.state === 'flagged').length;
-  const visible = filterItems(inbox.items, filter);
+  const staged = useStagedReviews();
+  const items = withStaged(inbox.items, staged);
+  const unread = items.filter((item) => item.state === 'unread').length;
+  const flagged = items.filter((item) => item.state === 'flagged').length;
+  const visible = visibleItems(items, filter, staged);
   const inWindow = declarationOpen(inbox.today, camp.startsOn);
 
   function review(item: InboxItem, outcome: ReviewOutcome) {
-    appendReview(database.db, camp.id, item.id, outcome);
-    toast.show(TOAST[outcome]);
+    const undo = stageReview(database.db, camp.id, item.id, outcome);
+    toast.show(triageToast(outcome, item.childName), {
+      label: 'Zpět',
+      onPress: () => {
+        haptic('undo');
+        undo();
+      },
+    });
     const target = outcome === 'accepted' ? acceptTarget(item) : null;
     if (target) router.push(target);
   }
@@ -59,7 +64,7 @@ export function InboxScreen({ camp }: { camp: LocalCamp }) {
       {inWindow ? (
         <BoardSummary counts={boardCounts(inbox.board)} onPress={() => router.push('/inbox/departure')} />
       ) : null}
-      <View style={{ paddingHorizontal: 16, paddingBottom: 8 }}>
+      <View style={{ paddingHorizontal: theme.screenMargin, paddingBottom: theme.space[2] }}>
         <ChoiceGroup<InboxFilter>
           label="Filtr"
           labelHidden
@@ -77,7 +82,7 @@ export function InboxScreen({ camp }: { camp: LocalCamp }) {
   );
 
   const empty =
-    inbox.items.length === 0 ? (
+    items.length === 0 ? (
       <EmptyState
         icon={Inbox}
         title="Zatím nic nedošlo."
@@ -88,14 +93,14 @@ export function InboxScreen({ camp }: { camp: LocalCamp }) {
         }`}
       />
     ) : filter === 'flagged' ? (
-      <View style={{ padding: 16 }}>
+      <View style={{ padding: theme.screenMargin }}>
         <AppText tone="secondary">Nic označeného.</AppText>
       </View>
     ) : filter === 'unread' ? (
-      <View style={{ padding: 16, gap: 4 }}>
+      <View style={{ padding: theme.screenMargin, gap: theme.space[1] }}>
         <AppText weight="semibold">Všechno vyřízeno.</AppText>
-        {inbox.items[0] ? (
-          <AppText tone="secondary">{`Poslední položka ${formatInstant(inbox.items[0].submittedAt, camp.timezone)}`}</AppText>
+        {items[0] ? (
+          <AppText tone="secondary">{`Poslední položka ${formatInstant(items[0].submittedAt, camp.timezone)}`}</AppText>
         ) : null}
       </View>
     ) : null;
@@ -110,6 +115,7 @@ export function InboxScreen({ camp }: { camp: LocalCamp }) {
           contentInsetAdjustmentBehavior="automatic"
           ListHeaderComponent={header}
           ListEmptyComponent={empty}
+          ListFooterComponent={<DemoNotice camp={camp} />}
           refreshing={false}
           onRefresh={() => requestSync()}
           renderItem={({ item }) => (

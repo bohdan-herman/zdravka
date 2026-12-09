@@ -13,10 +13,12 @@ import { Callout } from '../../ui/Callout';
 import { formatInstant, formatWeekdayDate } from '../../ui/format';
 import { InfoRow } from '../../ui/InfoRow';
 import { Screen } from '../../ui/Screen';
+import { haptic } from '../../ui/haptics';
 import { useToast } from '../../ui/Toast';
 import { declarationCheck, KIND_LABEL, parsePayload } from './inbox';
-import { appendReview } from './inbox-repo';
 import { acceptTarget } from './InboxScreen';
+import { REVIEW_HAPTIC } from './InboxRow';
+import { stageReview, triageToast } from './triage';
 
 const CHECK_TEXT = {
   valid: '✓ Platné',
@@ -48,8 +50,18 @@ export function SubmissionDetailScreen({ camp, submissionId }: { camp: LocalCamp
 
   function review(outcome: ReviewOutcome) {
     if (!submission) return;
-    appendReview(db, camp.id, submission.id, outcome);
-    toast.show(outcome === 'accepted' ? 'Převzato' : outcome === 'flagged' ? 'Označeno' : 'Bez změn');
+    haptic(REVIEW_HAPTIC[outcome]);
+    const undo = stageReview(db, camp.id, submission.id, outcome);
+    toast.show(
+      triageToast(outcome, child ? `${child.firstName} ${child.lastName}` : KIND_LABEL[submission.kind]),
+      {
+        label: 'Zpět',
+        onPress: () => {
+          haptic('undo');
+          undo();
+        },
+      },
+    );
     const target = outcome === 'accepted' ? acceptTarget(submission) : null;
     if (target) router.replace(target);
     else router.back();
