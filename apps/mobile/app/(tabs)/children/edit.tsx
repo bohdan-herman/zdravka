@@ -9,13 +9,13 @@ import { useChildPrefill } from '../../../src/features/inbox/useSubmissionPrefil
  */
 export default function ChildEditRoute() {
   const { childId, fromSubmission } = useLocalSearchParams<{ childId?: string; fromSubmission?: string }>();
-  const { loaded, prefill } = useChildPrefill(fromSubmission);
+  const { loaded, prefill, source } = useChildPrefill(fromSubmission);
   if (!loaded) return null;
   return (
     <WithCamp
       render={(camp) =>
         camp.role === 'medic' ? (
-          <ChildEditorScreen camp={camp} childId={childId ?? null} prefill={prefill} />
+          <ChildEditorScreen camp={camp} childId={childId ?? null} prefill={prefill} prefillSource={source} />
         ) : (
           <Redirect href="/children" />
         )

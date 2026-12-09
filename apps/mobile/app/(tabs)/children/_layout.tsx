@@ -5,8 +5,9 @@ export default function ChildrenStack() {
     <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal' }}>
       <Stack.Screen name="index" options={{ title: 'Děti', headerLargeTitle: true }} />
       <Stack.Screen name="[childId]" options={{ title: '' }} />
-      <Stack.Screen name="edit" options={{ title: 'Dítě' }} />
-      <Stack.Screen name="plan" options={{ title: 'Lék' }} />
+      {/* Long forms (05 § 2): a sheet on iOS with Zrušit leading, full-screen on Android. */}
+      <Stack.Screen name="edit" options={{ title: 'Dítě', presentation: 'modal' }} />
+      <Stack.Screen name="plan" options={{ title: 'Lék', presentation: 'modal' }} />
       <Stack.Screen name="capture" options={{ title: 'Vyfotit dokument', presentation: 'fullScreenModal' }} />
       <Stack.Screen name="document" options={{ title: 'Dokument' }} />
       <Stack.Screen

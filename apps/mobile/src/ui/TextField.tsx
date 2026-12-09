@@ -9,6 +9,8 @@ type Props = Omit<TextInputProps, 'style' | 'value' | 'onChangeText'> & {
   value: string;
   onChangeText: (value: string) => void;
   helper?: string | undefined;
+  /** `info` for *od rodiče* on a value prefilled from a parent (04 § A9). */
+  helperTone?: 'secondary' | 'info';
   error?: string | null | undefined;
   /** For moving focus to the first invalid field on a blocked save (03 § Text field). */
   ref?: Ref<TextInputInstance>;
@@ -19,7 +21,17 @@ type Props = Omit<TextInputProps, 'style' | 'value' | 'onChangeText'> & {
  * under it. Errors appear after leaving the field or on submit, never while
  * typing a new value (the caller decides when `error` is set).
  */
-export function TextField({ label, value, onChangeText, helper, error, multiline, ref, ...props }: Props) {
+export function TextField({
+  label,
+  value,
+  onChangeText,
+  helper,
+  helperTone = 'secondary',
+  error,
+  multiline,
+  ref,
+  ...props
+}: Props) {
   const { colors, fontsLoaded } = useUiTheme();
   const [focused, setFocused] = useState(false);
   const { fontSize, lineHeight, maxFontSizeMultiplier } = theme.type.body;
@@ -64,7 +76,7 @@ export function TextField({ label, value, onChangeText, helper, error, multiline
           {error}
         </AppText>
       ) : helper ? (
-        <AppText variant="footnote" tone="secondary">
+        <AppText variant="footnote" tone={helperTone}>
           {helper}
         </AppText>
       ) : null}

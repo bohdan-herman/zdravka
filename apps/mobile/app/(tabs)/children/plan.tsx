@@ -11,13 +11,19 @@ export default function PlanEditRoute() {
     fromSubmission?: string;
     medicine?: string;
   }>();
-  const { loaded, prefill } = usePlanPrefill(fromSubmission, medicine);
+  const { loaded, prefill, source } = usePlanPrefill(fromSubmission, medicine);
   if (!loaded) return null;
   return (
     <WithCamp
       render={(camp) =>
         camp.role === 'medic' ? (
-          <PlanEditorScreen camp={camp} childId={childId} planId={planId ?? null} prefill={prefill} />
+          <PlanEditorScreen
+            camp={camp}
+            childId={childId}
+            planId={planId ?? null}
+            prefill={prefill}
+            prefillSource={source}
+          />
         ) : (
           <Redirect href="/children" />
         )
