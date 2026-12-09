@@ -74,7 +74,7 @@ function StatusCircle({ state }: { state: SlotState }) {
         width: size,
         height: size,
         borderRadius: size / 2,
-        borderWidth: fill ? 0 : 2,
+        borderWidth: fill ? 0 : theme.borderWidth.focus,
         borderStyle: state.status === 'absent' ? 'dashed' : 'solid',
         borderColor: state.possibleDoubleDose
           ? colors.doseDouble

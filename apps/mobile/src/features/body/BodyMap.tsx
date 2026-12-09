@@ -213,7 +213,7 @@ export function BodyMap({ view, width, point = null, onChange, pins = [] }: Prop
               height: PIN_R * 2,
               borderRadius: PIN_R,
               backgroundColor: colors.pinSelected,
-              borderWidth: 2,
+              borderWidth: theme.borderWidth.focus,
               borderColor: colors.pinRing,
             }}
           />

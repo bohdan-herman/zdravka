@@ -185,7 +185,7 @@ export function CaptureScreen({ camp, childId }: { camp: LocalCamp; childId: str
           left: '8%',
           right: '8%',
           bottom: '28%',
-          borderWidth: 2,
+          borderWidth: theme.borderWidth.focus,
           borderColor: colors.textInverse,
           borderRadius: theme.radius.md,
         }}
@@ -235,7 +235,8 @@ export function CaptureScreen({ camp, childId }: { camp: LocalCamp; childId: str
             width: SHUTTER_SIZE,
             height: SHUTTER_SIZE,
             borderRadius: SHUTTER_SIZE / 2,
-            borderWidth: 4,
+            // Documented exception (design N-8): the shutter ring is twice the focus width.
+            borderWidth: theme.borderWidth.focus * 2,
             borderColor: colors.textInverse,
             backgroundColor: colors.bgRaised,
           }}

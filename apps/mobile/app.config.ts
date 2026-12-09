@@ -25,7 +25,7 @@ const config: ExpoConfig = {
     adaptiveIcon: {
       foregroundImage: './assets/adaptive-icon-foreground.png',
       monochromeImage: './assets/adaptive-icon-monochrome.png',
-      backgroundColor: '#12773d',
+      backgroundColor: colorsFor('light').accentSolid,
     },
     // Health data must not leave the device through Android backups (T-05).
     allowBackup: false,
