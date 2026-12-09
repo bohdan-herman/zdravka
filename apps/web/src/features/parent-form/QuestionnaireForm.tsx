@@ -79,18 +79,17 @@ export function QuestionnaireForm({ token, context }: { token: string; context: 
 
   const update = useCallback(
     (patch: Partial<QuestionnaireDraft>) => {
-      setDraft((current) => {
-        const next = { ...current, ...patch };
-        if (key) {
-          const now = Date.now();
-          saveDraft(window.localStorage, key, step, next, now);
-          setSavedAt(now);
-        }
-        return next;
-      });
+      setDraft((current) => ({ ...current, ...patch }));
+      if (key) setSavedAt(Date.now());
     },
-    [key, step],
+    [key],
   );
+
+  // The one place the draft is stored: after an edit and on every step change, so a
+  // reload resumes on the step the parent left. Nothing is stored before the first edit.
+  useEffect(() => {
+    if (key && savedAt !== null) saveDraft(window.localStorage, key, step, draft, savedAt);
+  }, [key, step, draft, savedAt]);
 
   const setDocument = useCallback(
     (id: string, patch: Partial<UploadDraft>) =>

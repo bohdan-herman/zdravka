@@ -38,3 +38,7 @@ apps/api/src/generated/
 apps/api/worker-configuration.d.ts
 apps/web/next-env.d.ts
 apps/mobile/expo-env.d.ts
+
+# Playwright output
+test-results/
+playwright-report/
