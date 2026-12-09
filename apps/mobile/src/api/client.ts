@@ -42,6 +42,8 @@ type RequestOptions = {
   timeoutMs?: number;
   /** Sends the stored bearer token (default). */
   auth?: boolean;
+  /** A token the caller already read, so SecureStore is read once per call. */
+  token?: string;
   baseUrl?: string;
 };
 
@@ -62,7 +64,7 @@ export async function request(path: string, options: RequestOptions = {}): Promi
   if (options.body !== undefined) headers['content-type'] = 'application/json';
   if (options.raw) Object.assign(headers, options.raw.headers);
   if (options.auth !== false) {
-    const token = await readSessionToken();
+    const token = options.token ?? (await readSessionToken());
     if (token) headers.authorization = `Bearer ${token}`;
   }
   const controller = new AbortController();
@@ -114,7 +116,8 @@ export async function signInAnonymously(): Promise<{ userId: string }> {
 
 /** The signed-in account of this device, or null without a valid session. */
 export async function fetchSessionUser(): Promise<{ userId: string } | null> {
-  if (!(await readSessionToken())) return null;
-  const session = await requestJson('/api/auth/get-session', SessionResponse);
+  const token = await readSessionToken();
+  if (!token) return null;
+  const session = await requestJson('/api/auth/get-session', SessionResponse, { token });
   return session ? { userId: session.user.id } : null;
 }
