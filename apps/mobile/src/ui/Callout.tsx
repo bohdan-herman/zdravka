@@ -36,7 +36,7 @@ export function Callout({ variant, title, children, action }: Props) {
       style={{
         backgroundColor: palette.bg,
         borderColor: palette.border,
-        borderWidth: variant === 'danger' ? 1 : 0,
+        borderWidth: variant === 'danger' ? theme.borderWidth.container : 0,
         borderRadius: theme.radius.md,
         paddingVertical: theme.space[3],
         paddingHorizontal: theme.space[4],

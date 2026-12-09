@@ -42,7 +42,7 @@ export function ChildDocuments({ childId }: { childId: string }) {
                 padding: theme.space[3],
                 gap: theme.space[1],
                 borderRadius: theme.radius.md,
-                borderWidth: 1,
+                borderWidth: theme.borderWidth.container,
                 borderColor: colors.borderSubtle,
                 backgroundColor: pressed ? colors.bgControl : colors.bgRaised,
               })}

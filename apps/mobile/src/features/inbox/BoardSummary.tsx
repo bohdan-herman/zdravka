@@ -33,7 +33,7 @@ export function BoardSummary({ counts, onPress }: { counts: BoardCounts; onPress
         padding: theme.space[4],
         gap: theme.space[2],
         borderRadius: theme.radius.md,
-        borderWidth: 1,
+        borderWidth: theme.borderWidth.container,
         borderColor: colors.borderSubtle,
         backgroundColor: pressed ? colors.bgControl : colors.bgRaised,
       })}
