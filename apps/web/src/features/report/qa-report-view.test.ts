@@ -92,8 +92,8 @@ describe('report /r lists (B3)', () => {
     expect(otherEntries(entries)).toEqual([]);
   });
 
-  // QA-WEB-1: an entry without a place disappears when a pinned entry has the same time and summary.
-  it.fails('lists an injury without a place even when a pinned injury has the same time and summary', () => {
+  // QA-WEB-1 (fixed): an entry without a place stays listed next to a pinned twin (same time and summary).
+  it('lists an injury without a place even when a pinned injury has the same time and summary', () => {
     const at = '2026-07-14T14:20:00.000Z';
     const entries = [injury(at, 'Odřenina', true), injury(at, 'Odřenina', false)];
     expect(reportCounts(reportWith(entries)).injuries).toBe(2);

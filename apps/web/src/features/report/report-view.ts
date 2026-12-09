@@ -13,18 +13,18 @@ export function reportCounts(report: ParentReportResponse) {
 
 export type NumberedEntry = ReportEntry & { number: number };
 
+/** A tick or an injury with a place: it gets a pin on the body map. */
+const isMapped = (entry: ReportEntry) =>
+  (entry.kind === 'tick' || entry.kind === 'injury') && entry.bodyPoint !== null;
+
 /** Ticks and injuries with a place: list order is the pin numbering (B3 edge: pins 1–5). */
 export function mappedEntries(entries: readonly ReportEntry[]): NumberedEntry[] {
-  return entries
-    .filter((entry) => (entry.kind === 'tick' || entry.kind === 'injury') && entry.bodyPoint !== null)
-    .map((entry, index) => ({ ...entry, number: index + 1 }));
+  return entries.filter(isMapped).map((entry, index) => ({ ...entry, number: index + 1 }));
 }
 
+/** Everything without a pin, decided per entry, not by time and summary (QA-WEB-1). */
 export function otherEntries(entries: readonly ReportEntry[]): ReportEntry[] {
-  const mapped = new Set(mappedEntries(entries));
-  return entries.filter(
-    (entry) => ![...mapped].some((m) => m.occurredAt === entry.occurredAt && m.summary === entry.summary),
-  );
+  return entries.filter((entry) => !isMapped(entry));
 }
 
 /**
