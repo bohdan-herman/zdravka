@@ -1,6 +1,6 @@
 import { theme } from '@zdravka/tokens/native';
 import { router } from 'expo-router';
-import { Clock } from 'lucide-react-native';
+import { Clock } from '../../ui/icons';
 import { Alert, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { AppText } from '../../ui/AppText';
 import { useColors } from '../../ui/theme';

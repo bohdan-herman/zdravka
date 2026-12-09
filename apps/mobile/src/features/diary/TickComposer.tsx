@@ -1,6 +1,6 @@
 import { theme } from '@zdravka/tokens/native';
 import { router, Stack } from 'expo-router';
-import { CalendarDays } from 'lucide-react-native';
+import { CalendarDays } from '../../ui/icons';
 import { View } from 'react-native';
 import type { LocalCamp } from '../../local-db/camps-repo';
 import { AppText } from '../../ui/AppText';

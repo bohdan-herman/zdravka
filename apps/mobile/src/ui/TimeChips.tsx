@@ -1,6 +1,6 @@
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { theme } from '@zdravka/tokens/native';
-import { Plus, X } from 'lucide-react-native';
+import { Plus, X } from './icons';
 import { useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import { AppText } from './AppText';

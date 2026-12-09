@@ -1,6 +1,6 @@
 import type { ReviewOutcome } from '@zdravka/contracts';
 import { theme } from '@zdravka/tokens/native';
-import { Check, Flag, Minus } from 'lucide-react-native';
+import { Check, Flag, Minus } from '../../ui/icons';
 import { useCallback } from 'react';
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';

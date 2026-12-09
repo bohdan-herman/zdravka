@@ -1,5 +1,5 @@
 import { theme } from '@zdravka/tokens/native';
-import type { LucideIcon } from 'lucide-react-native';
+import type { LucideIcon } from './icons';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { AppText } from './AppText';

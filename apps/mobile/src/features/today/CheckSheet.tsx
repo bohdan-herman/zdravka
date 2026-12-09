@@ -3,7 +3,7 @@ import { theme } from '@zdravka/tokens/native';
 import { and, eq } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { router } from 'expo-router';
-import { Phone } from 'lucide-react-native';
+import { Phone } from '../../ui/icons';
 import { useRef, useState } from 'react';
 import { AccessibilityInfo, Linking, View, type TextInputInstance } from 'react-native';
 import { newId } from '../../lib/ids';

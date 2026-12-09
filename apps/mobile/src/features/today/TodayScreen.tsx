@@ -2,7 +2,7 @@ import { childCount, slotKey, stateOf, type RoundProgress, type Slot } from '@zd
 import { theme } from '@zdravka/tokens/native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
-import { ChevronRight, SearchCheck, Sun } from 'lucide-react-native';
+import { ChevronRight, SearchCheck, Sun } from '../../ui/icons';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { LinearTransition, useReducedMotion } from 'react-native-reanimated';

@@ -5,7 +5,7 @@ import { File } from 'expo-file-system';
 import { Image } from 'expo-image';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { router } from 'expo-router';
-import { Flashlight, FlashlightOff } from 'lucide-react-native';
+import { Flashlight, FlashlightOff } from '../../ui/icons';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Linking, Pressable, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

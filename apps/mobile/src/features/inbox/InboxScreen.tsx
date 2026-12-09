@@ -3,7 +3,7 @@ import { declarationOpen } from '@zdravka/domain';
 import { FlashList } from '@shopify/flash-list';
 import { isRunningInExpoGo } from 'expo';
 import { router, Stack } from 'expo-router';
-import { Inbox } from 'lucide-react-native';
+import { Inbox } from '../../ui/icons';
 import { useState } from 'react';
 import { theme } from '@zdravka/tokens/native';
 import { Platform, View } from 'react-native';

@@ -1,7 +1,7 @@
 import { FlashList } from '@shopify/flash-list';
 import { theme } from '@zdravka/tokens/native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { Clock, Pill, Plus, Users } from 'lucide-react-native';
+import { Clock, Pill, Plus, Users } from '../../ui/icons';
 import { useEffect, useMemo, useState } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

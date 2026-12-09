@@ -1,6 +1,6 @@
 import { theme } from '@zdravka/tokens/native';
 import { router } from 'expo-router';
-import { Camera, FileText } from 'lucide-react-native';
+import { Camera, FileText } from '../../ui/icons';
 import { Pressable, View } from 'react-native';
 import { AppText } from '../../ui/AppText';
 import { Button } from '../../ui/Button';

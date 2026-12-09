@@ -2,7 +2,7 @@ import { correctionIndex, regionLabel } from '@zdravka/domain';
 import { theme } from '@zdravka/tokens/native';
 import { and, eq, isNotNull } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
-import { MapPin } from 'lucide-react-native';
+import { MapPin } from '../../ui/icons';
 import { View } from 'react-native';
 import { useDatabase } from '../../local-db/database-context';
 import { diaryEntries } from '../../local-db/schema';

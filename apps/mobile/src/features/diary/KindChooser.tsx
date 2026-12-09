@@ -1,14 +1,6 @@
 import { theme } from '@zdravka/tokens/native';
 import { router } from 'expo-router';
-import {
-  Bandage,
-  Bug,
-  ChevronRight,
-  MessageCircle,
-  NotebookPen,
-  Pill,
-  Thermometer,
-} from 'lucide-react-native';
+import { Bandage, Bug, ChevronRight, MessageCircle, NotebookPen, Pill, Thermometer } from '../../ui/icons';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '../../ui/AppText';
 import { Screen } from '../../ui/Screen';

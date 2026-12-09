@@ -1,7 +1,7 @@
 import { addDays } from '@zdravka/domain';
 import { theme } from '@zdravka/tokens/native';
 import { Stack } from 'expo-router';
-import { Phone } from 'lucide-react-native';
+import { Phone } from '../../ui/icons';
 import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import type { LocalCamp } from '../../local-db/camps-repo';

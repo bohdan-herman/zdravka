@@ -1,5 +1,5 @@
 import { theme } from '@zdravka/tokens/native';
-import { Check } from 'lucide-react-native';
+import { Check } from './icons';
 import type { Ref } from 'react';
 import { Pressable, View, type ViewInstance } from 'react-native';
 import { AppText } from './AppText';

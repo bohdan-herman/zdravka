@@ -1,6 +1,6 @@
 import type { SlotState } from '@zdravka/domain';
 import { theme } from '@zdravka/tokens/native';
-import { Check, ChevronRight, Clock3, Copy, Hand, TriangleAlert, UserX } from 'lucide-react-native';
+import { Check, ChevronRight, Clock3, Copy, Hand, TriangleAlert, UserX } from '../../ui/icons';
 import { useCallback } from 'react';
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';

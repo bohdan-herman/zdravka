@@ -1,5 +1,5 @@
 import { theme } from '@zdravka/tokens/native';
-import { Check } from 'lucide-react-native';
+import { Check } from './icons';
 import { View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { AppText } from './AppText';

@@ -1,6 +1,6 @@
 import { searchRegions, type BodyView, type Region } from '@zdravka/domain';
 import { theme } from '@zdravka/tokens/native';
-import { Check } from 'lucide-react-native';
+import { Check } from '../../ui/icons';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText } from '../../ui/AppText';

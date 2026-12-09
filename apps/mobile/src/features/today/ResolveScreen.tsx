@@ -1,6 +1,6 @@
 import { theme } from '@zdravka/tokens/native';
 import { router } from 'expo-router';
-import { Phone } from 'lucide-react-native';
+import { Phone } from '../../ui/icons';
 import { useRef, useState } from 'react';
 import { AccessibilityInfo, Linking, View, type ViewInstance } from 'react-native';
 import { newId } from '../../lib/ids';

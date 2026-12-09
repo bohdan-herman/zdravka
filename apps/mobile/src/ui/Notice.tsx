@@ -1,5 +1,5 @@
 import { theme } from '@zdravka/tokens/native';
-import { Info } from 'lucide-react-native';
+import { Info } from './icons';
 import { View } from 'react-native';
 import { AppText } from './AppText';
 import { useColors } from './theme';

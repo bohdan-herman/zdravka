@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 import { render, screen } from '@testing-library/react-native';
-import { Inbox } from 'lucide-react-native';
+import { Inbox } from './icons';
 import { EmptyState } from './EmptyState';
 
 describe('EmptyState (03 § Empty state)', () => {

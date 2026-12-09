@@ -1,6 +1,6 @@
 import type { DeclarationStatus } from '@zdravka/domain';
 import { theme } from '@zdravka/tokens/native';
-import { ChevronRight } from 'lucide-react-native';
+import { ChevronRight } from '../../ui/icons';
 import { Pressable, View } from 'react-native';
 import { AppText } from '../../ui/AppText';
 import { czPlural } from '../../ui/format';

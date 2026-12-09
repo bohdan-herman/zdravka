@@ -22,6 +22,24 @@ export default defineConfig([
     },
   },
   {
+    // Metro does not tree-shake: the package root bundles every Lucide icon (~2 MB of Hermes bytecode).
+    files: ['src/**/*.{ts,tsx}', 'app/**/*.{ts,tsx}'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'lucide-react-native',
+              message: 'Import icons from src/ui/icons.ts (one module per icon).',
+              allowTypeImports: true,
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['*.config.js'],
     languageOptions: {
       sourceType: 'commonjs',

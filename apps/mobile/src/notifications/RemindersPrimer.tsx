@@ -1,6 +1,6 @@
 import { theme } from '@zdravka/tokens/native';
 import { router } from 'expo-router';
-import { AlarmClock, Bell } from 'lucide-react-native';
+import { AlarmClock, Bell } from '../ui/icons';
 import { useEffect } from 'react';
 import { View } from 'react-native';
 import { useDatabase } from '../local-db/database-context';

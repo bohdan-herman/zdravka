@@ -1,5 +1,5 @@
 import { theme } from '@zdravka/tokens/native';
-import { ChevronRight } from 'lucide-react-native';
+import { ChevronRight } from './icons';
 import type { ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { AppText, type TextTone } from './AppText';

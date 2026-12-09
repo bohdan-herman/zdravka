@@ -1,5 +1,5 @@
 import { theme } from '@zdravka/tokens/native';
-import { ShieldAlert } from 'lucide-react-native';
+import { ShieldAlert } from '../ui/icons';
 import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '../ui/AppText';

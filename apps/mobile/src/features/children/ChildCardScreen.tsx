@@ -3,7 +3,7 @@ import { ageOn, isPlanActiveOn } from '@zdravka/domain';
 import { theme } from '@zdravka/tokens/native';
 import { router, Stack } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
-import { Clock, Link2, NotebookPen, Pencil, Phone, Plus, TriangleAlert } from 'lucide-react-native';
+import { Clock, Link2, NotebookPen, Pencil, Phone, Plus, TriangleAlert } from '../../ui/icons';
 import { FlashList } from '@shopify/flash-list';
 import { useState } from 'react';
 import {

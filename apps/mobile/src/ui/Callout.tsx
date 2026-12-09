@@ -1,5 +1,5 @@
 import { theme } from '@zdravka/tokens/native';
-import { CircleAlert, Info, TriangleAlert } from 'lucide-react-native';
+import { CircleAlert, Info, TriangleAlert } from './icons';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { AppText } from './AppText';

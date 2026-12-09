@@ -1,14 +1,6 @@
 import { theme } from '@zdravka/tokens/native';
 import { router } from 'expo-router';
-import {
-  CloudCheck,
-  CloudOff,
-  CloudUpload,
-  History,
-  KeyRound,
-  RefreshCw,
-  TriangleAlert,
-} from 'lucide-react-native';
+import { CloudCheck, CloudOff, CloudUpload, History, KeyRound, RefreshCw, TriangleAlert } from '../ui/icons';
 import { Pressable } from 'react-native';
 import { AppText } from '../ui/AppText';
 import { useColors } from '../ui/theme';
