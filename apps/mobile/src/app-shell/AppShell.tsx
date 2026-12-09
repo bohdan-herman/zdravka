@@ -1,6 +1,7 @@
 import { isRunningInExpoGo } from 'expo';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { sweepCaptureCache } from '../features/documents/capture-cache';
 import { DatabaseProvider, useOpenDatabase } from '../local-db/database-context';
 import { useColors } from '../ui/theme';
 import { LockScreen, NoPasscodeScreen } from './LockScreen';
@@ -18,6 +19,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const colors = useColors();
   const { state: db, reopen } = useOpenDatabase();
   const lock = useAppLock();
+  // Camera and manipulator JPEGs left by a capture the app never finished (L-7).
+  useEffect(() => {
+    sweepCaptureCache();
+  }, []);
 
   if (db.status === 'blocked') return <StorageGate />;
   if (db.status === 'failed') {

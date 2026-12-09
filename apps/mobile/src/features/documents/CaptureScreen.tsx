@@ -2,10 +2,12 @@ import type { StaffDocumentKind } from '@zdravka/contracts';
 import { theme } from '@zdravka/tokens/native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { File } from 'expo-file-system';
+import { Image } from 'expo-image';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { router } from 'expo-router';
-import { useRef, useState } from 'react';
-import { Linking, Pressable, View } from 'react-native';
+import { Flashlight, FlashlightOff } from 'lucide-react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Linking, Pressable, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDatabase } from '../../local-db/database-context';
 import type { LocalCamp } from '../../local-db/camps-repo';
@@ -15,21 +17,24 @@ import { Button } from '../../ui/Button';
 import { ChoiceGroup } from '../../ui/ChoiceGroup';
 import { Screen } from '../../ui/Screen';
 import { useToast } from '../../ui/Toast';
+import { haptic } from '../../ui/haptics';
 import { useColors } from '../../ui/theme';
+import { ComposerFrame, type FrameError } from '../diary/ComposerFrame';
+import { discardTempFile } from './capture-cache';
 import { CAPTURE_KINDS } from './document-labels';
 import { saveCapturedDocument } from './documents-repo';
 
 /** Long side of a stored document photo (same rule as the parent form). */
 const MAX_SIDE = 1600;
 
-/** Deletes a temporary camera or manipulator file (ADR-0012 § 6: no plain files with health data). */
-function discard(uri: string) {
-  try {
-    new File(uri).delete();
-  } catch {
-    // Already gone.
-  }
-}
+/** The review photo takes about 60 % of the screen height (03 § File capture). */
+const REVIEW_HEIGHT_RATIO = 0.6;
+const SHUTTER_SIZE = 72;
+
+const SAVE_FAILED: FrameError = {
+  title: 'Dokument se nepodařilo uložit',
+  text: 'Fotka zůstala tady. Zkuste to znovu.',
+};
 
 /**
  * 03 § File capture (native): full-screen camera, then *Použít* / *Znovu*
@@ -47,6 +52,20 @@ export function CaptureScreen({ camp, childId }: { camp: LocalCamp; childId: str
   const [shot, setShot] = useState<{ uri: string; width: number; height: number } | null>(null);
   const [kind, setKind] = useState<StaffDocumentKind>('health_certificate');
   const [busy, setBusy] = useState(false);
+  const [torch, setTorch] = useState(false);
+  const [saveError, setSaveError] = useState<FrameError | null>(null);
+  const { height } = useWindowDimensions();
+  // Leaving the screen (back, swipe, unmount) with a photo pending must not leave it in the cache (L-7).
+  const pending = useRef<string | null>(null);
+  useEffect(() => {
+    pending.current = shot?.uri ?? null;
+  }, [shot]);
+  useEffect(
+    () => () => {
+      if (pending.current) discardTempFile(pending.current);
+    },
+    [],
+  );
 
   if (!permission) return null;
   if (!permission.granted) {
@@ -71,10 +90,18 @@ export function CaptureScreen({ camp, childId }: { camp: LocalCamp; childId: str
     if (picture) setShot({ uri: picture.uri, width: picture.width, height: picture.height });
   }
 
+  function retake() {
+    if (shot) discardTempFile(shot.uri);
+    setSaveError(null);
+    setShot(null);
+  }
+
   async function use() {
     if (!shot) return;
     setBusy(true);
+    setSaveError(null);
     let compressedUri: string | null = null;
+    let saved = false;
     try {
       const longSide = Math.max(shot.width, shot.height);
       const context = ImageManipulator.manipulate(shot.uri);
@@ -92,44 +119,64 @@ export function CaptureScreen({ camp, childId }: { camp: LocalCamp; childId: str
         bytes,
         contentType: 'image/jpeg',
       });
-      toast.show('Dokument uložen');
-      requestSync();
-      router.back();
+      saved = true;
     } catch {
-      toast.show('Dokument se nepodařilo uložit. Zkuste to znovu.');
+      // Inline above the footer: a toast would sit under the iOS sheet (MJ-11).
+      setSaveError(SAVE_FAILED);
+      haptic('saveBlocked');
+      AccessibilityInfo.announceForAccessibility(`${SAVE_FAILED.title}. ${SAVE_FAILED.text ?? ''}`);
     } finally {
-      discard(shot.uri);
-      if (compressedUri) discard(compressedUri);
+      if (compressedUri) discardTempFile(compressedUri);
       setBusy(false);
     }
+    if (!saved) return;
+    discardTempFile(shot.uri);
+    setShot(null);
+    haptic('saved');
+    toast.show('Dokument uložen');
+    requestSync();
+    router.back();
   }
 
   if (shot) {
     return (
-      <Screen>
-        <AppText variant="title2">Použít fotku?</AppText>
+      <ComposerFrame
+        error={saveError}
+        footer={
+          <>
+            <Button size="lg" label="Použít" busy={busy} busyLabel="Ukládám" onPress={() => void use()} />
+            <Button size="lg" label="Znovu" variant="secondary" disabled={busy} onPress={retake} />
+          </>
+        }
+      >
+        <AppText variant="title2" accessibilityRole="header">
+          Použít fotku?
+        </AppText>
+        {/* The medic checks legibility before keeping it (MJ-17); not cached on disk (T-06). */}
+        <Image
+          source={{ uri: shot.uri }}
+          contentFit="contain"
+          cachePolicy="none"
+          accessibilityLabel="Vyfocený dokument"
+          style={{
+            height: height * REVIEW_HEIGHT_RATIO,
+            borderRadius: theme.radius.md,
+            backgroundColor: colors.bgControl,
+          }}
+        />
         <ChoiceGroup<StaffDocumentKind>
           label="Druh dokumentu"
           value={kind}
           onChange={setKind}
           options={CAPTURE_KINDS}
         />
-        <Button label="Použít" busy={busy} busyLabel="Ukládám" onPress={() => void use()} />
-        <Button
-          label="Znovu"
-          variant="secondary"
-          onPress={() => {
-            discard(shot.uri);
-            setShot(null);
-          }}
-        />
-      </Screen>
+      </ComposerFrame>
     );
   }
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bgInverse }}>
-      <CameraView ref={camera} style={{ flex: 1 }} facing="back" />
+      <CameraView ref={camera} style={{ flex: 1 }} facing="back" enableTorch={torch} />
       <View
         pointerEvents="none"
         style={{
@@ -149,17 +196,45 @@ export function CaptureScreen({ camp, childId }: { camp: LocalCamp; childId: str
           bottom: insets.bottom + theme.space[6],
           left: 0,
           right: 0,
+          flexDirection: 'row',
           alignItems: 'center',
+          justifyContent: 'center',
         }}
       >
+        <Pressable
+          accessibilityRole="switch"
+          accessibilityLabel="Svítilna"
+          accessibilityState={{ checked: torch }}
+          onPress={() => setTorch((on) => !on)}
+          style={{
+            position: 'absolute',
+            left: theme.screenMargin,
+            width: theme.size.targetPrimary,
+            height: theme.size.targetPrimary,
+            borderRadius: theme.size.targetPrimary / 2,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: torch ? colors.textInverse : colors.bgInverse,
+          }}
+        >
+          {torch ? (
+            <Flashlight size={theme.size.iconMd} color={colors.bgInverse} strokeWidth={theme.iconStroke} />
+          ) : (
+            <FlashlightOff
+              size={theme.size.iconMd}
+              color={colors.textInverse}
+              strokeWidth={theme.iconStroke}
+            />
+          )}
+        </Pressable>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Vyfotit"
           onPress={() => void take()}
           style={{
-            width: 72,
-            height: 72,
-            borderRadius: 36,
+            width: SHUTTER_SIZE,
+            height: SHUTTER_SIZE,
+            borderRadius: SHUTTER_SIZE / 2,
             borderWidth: 4,
             borderColor: colors.textInverse,
             backgroundColor: colors.bgRaised,
