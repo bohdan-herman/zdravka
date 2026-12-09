@@ -5,6 +5,18 @@ import type { NumberedEntry } from './report-view.ts';
 const VIEW_LABEL: Record<BodyView, string> = { front: 'zepředu', back: 'zezadu' };
 
 /**
+ * N-W2: numbered pins are 11 r on screen (03 § Body map). A figure is never
+ * drawn narrower than 150 (04 § B3: two figures in the 320 column), so the
+ * pin is sized in viewBox units for that width and only grows on wider maps.
+ */
+export const MIN_FIGURE_WIDTH = 150;
+const UNIT = BODY_VIEWBOX.width / MIN_FIGURE_WIDTH;
+export const PIN_R = 11 * UNIT;
+const PIN_STROKE = 2 * UNIT;
+const PIN_NUMBER_SIZE = 11 * UNIT;
+const PIN_NUMBER_BASELINE = 4 * UNIT;
+
+/**
  * The B3 body map: the same neutral figure as the app, numbered pins from
  * stored coordinates. Colours come from body tokens via CSS classes (no
  * inline styles under the CSP).
@@ -35,15 +47,15 @@ export function BodyFigure({ view, entries }: { view: BodyView; entries: readonl
               <circle
                 cx={pin.bodyPoint.x * BODY_VIEWBOX.width}
                 cy={pin.bodyPoint.y * BODY_VIEWBOX.height}
-                r={9}
+                r={PIN_R}
                 className="report-body-pin"
-                strokeWidth={2}
+                strokeWidth={PIN_STROKE}
               />
               <text
                 x={pin.bodyPoint.x * BODY_VIEWBOX.width}
-                y={pin.bodyPoint.y * BODY_VIEWBOX.height + 4}
+                y={pin.bodyPoint.y * BODY_VIEWBOX.height + PIN_NUMBER_BASELINE}
                 textAnchor="middle"
-                fontSize={11}
+                fontSize={PIN_NUMBER_SIZE}
                 fontWeight="bold"
                 className="report-body-pin-label"
               >

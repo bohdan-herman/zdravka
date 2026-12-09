@@ -25,6 +25,11 @@ test('the landing page explains the app and passes axe, with Turnstile allowed o
     'Zdravotnický deník, který funguje i bez signálu.',
   );
   await expect(page.locator('section[lang="en"]')).toContainText('offline-first health diary');
+  // N-W3: the two calls to action never wrap inside their 56 px buttons.
+  for (const name of ['Stáhnout pro Android', 'Vyzkoušet formulář rodiče']) {
+    const box = await page.getByRole('link', { name }).boundingBox();
+    expect(box?.height).toBeLessThanOrEqual(57);
+  }
   const csp = response?.headers()['content-security-policy'] ?? '';
   expect(csp).toContain('frame-src https://challenges.cloudflare.com');
   const results = await new AxeBuilder({ page }).analyze();

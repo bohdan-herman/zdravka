@@ -78,6 +78,13 @@ test('the gate checks the birth date, then shows the report', async ({ page }) =
   await expect(page.getByText('Na co dávat pozor')).toBeVisible();
   await expect(page.getByText('podáno 13 · 1 odmítnuto')).toBeVisible();
   await expect(page.getByRole('img', { name: /zezadu, značky 1/ })).toBeVisible();
+  // N-W2: from 640 the figures are 150 wide, and a numbered pin stays at least 22 px on screen.
+  if (test.info().project.name === 'desktop') {
+    const figure = await page.getByRole('img', { name: /zezadu/ }).boundingBox();
+    expect(figure?.width).toBeCloseTo(150, 0);
+  }
+  const pin = await page.locator('.report-body-pin').first().boundingBox();
+  expect(pin?.width).toBeGreaterThanOrEqual(21.9);
 
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations).toEqual([]);

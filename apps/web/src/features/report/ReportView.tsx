@@ -77,9 +77,9 @@ export function ReportView({ report }: { report: ParentReportResponse }) {
       ) : (
         <section className="flex flex-col gap-3">
           <h2 className="text-title-2 text-fg">Klíšťata a úrazy</h2>
-          {/* MJ-2: maps side by side above the list < 640; from 640 a 220 column (two 104 figures) left of the list. */}
+          {/* MJ-2, N-W2: maps side by side above the list < 640; from 640 a 320 column (two 150 figures) left of the list. */}
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-            <div className="grid shrink-0 grid-cols-2 gap-3 sm:w-55">
+            <div className="grid shrink-0 grid-cols-2 gap-3 sm:w-80 sm:gap-5">
               <BodyFigure view="front" entries={mapped} />
               <BodyFigure view="back" entries={mapped} />
             </div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { campRange, dateTimeOf, linkFailureCopy, longDate, onDate, shortDate } from './copy.ts';
+import { campRange, dateTimeOf, endSentence, linkFailureCopy, longDate, onDate, shortDate } from './copy.ts';
 
 const nb = (text: string) => text.replaceAll(' ', '\u00a0');
 
@@ -17,6 +17,12 @@ describe('parent form dates (cs-CZ)', () => {
     expect(onDate('2026-07-16', 2026)).toBe(`ve čtvrtek ${nb('16. 7.')}`);
     expect(onDate('2026-07-12', 2026)).toBe(`v neděli ${nb('12. 7.')}`);
     expect(onDate('2027-01-01', 2026)).toBe(`v pátek ${nb('1. 1. 2027')}`);
+  });
+
+  it('ends a sentence on a date with a single full stop (N-W1)', () => {
+    expect(`až ${endSentence(onDate('2026-07-11', 2026))}`).toBe(`až v sobotu ${nb('11. 7.')}`);
+    expect(endSentence(onDate('2027-01-01', 2026))).toBe(`v pátek ${nb('1. 1. 2027')}.`);
+    expect(endSentence('Odkaz platí')).toBe('Odkaz platí.');
   });
 
   it('shows an instant in local time without breaking the date', () => {

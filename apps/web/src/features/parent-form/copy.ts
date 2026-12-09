@@ -48,6 +48,9 @@ export function onDate(isoDate: string, campYear: number): string {
   return `${ON_WEEKDAY[date.getUTCDay()] ?? ''} ${year === campYear ? dm(day, month) : dmy(day, month, year)}`;
 }
 
+/** N-W1: closes a sentence without a second full stop after a date such as *11. 7.* */
+export const endSentence = (text: string) => (text.endsWith('.') ? text : `${text}.`);
+
 export const shortDate = (isoDate: string) => {
   const date = utc(isoDate);
   return dm(date.getUTCDate(), date.getUTCMonth() + 1);

@@ -441,13 +441,19 @@ export function QuestionnaireForm({ token, context }: { token: string; context: 
                 </span>
                 {doc.status === 'failed' ? (
                   held.has(doc.id) ? (
-                    <Button variant="ghost" size="md" onClick={() => retry(doc.id)}>
+                    <Button
+                      variant="ghost"
+                      size="md"
+                      className="shrink-0 whitespace-nowrap"
+                      onClick={() => retry(doc.id)}
+                    >
                       Zkusit znovu
                     </Button>
                   ) : (
                     <Button
                       variant="ghost"
                       size="md"
+                      className="shrink-0 whitespace-nowrap"
                       onClick={() => removeDocument(doc.id)}
                       aria-label={`Odebrat ${doc.name}`}
                     >

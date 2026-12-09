@@ -81,7 +81,7 @@ export default function HomePage() {
       </header>
 
       <main className="flex flex-col gap-16 pb-16">
-        <section className="flex flex-col gap-5 pt-8 md:w-7/12">
+        <section className="flex flex-col gap-5 pt-8 lg:w-7/12">
           <p className="text-footnote font-semibold text-fg-secondary">Pro zdravotníky dětských táborů</p>
           <h1 className="text-hero text-fg">Zdravotnický deník, který funguje i bez signálu.</h1>
           <p className="max-w-(--zd-measure) text-lead text-fg-secondary">
@@ -91,13 +91,13 @@ export default function HomePage() {
           <div className="flex flex-col gap-3 sm:flex-row">
             <a
               href={APK_URL}
-              className="inline-flex min-h-14 items-center justify-center rounded-md bg-accent px-5 text-body font-semibold text-fg-on-accent hover:bg-accent-hover"
+              className="inline-flex min-h-14 items-center justify-center whitespace-nowrap rounded-md bg-accent px-5 text-body font-semibold text-fg-on-accent hover:bg-accent-hover"
             >
               Stáhnout pro Android
             </a>
             <a
               href="#rodice"
-              className="inline-flex min-h-14 items-center justify-center rounded-md border-(length:--zd-border-control) border-border-strong px-5 text-body font-semibold text-fg hover:bg-control-hover"
+              className="inline-flex min-h-14 items-center justify-center whitespace-nowrap rounded-md border-(length:--zd-border-control) border-border-strong px-5 text-body font-semibold text-fg hover:bg-control-hover"
             >
               Vyzkoušet formulář rodiče
             </a>

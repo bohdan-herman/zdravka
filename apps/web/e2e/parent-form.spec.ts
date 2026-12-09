@@ -102,6 +102,13 @@ test('the declaration is refused before the day before departure', async ({ page
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Jak se vám ozveme?');
 });
 
+test('too early, the declaration names the day with a single full stop (N-W1)', async ({ page }) => {
+  await mockParentApi(page, context({ open: { questionnaire: true, declaration: true, report: false } }));
+  await open(page);
+  await page.getByRole('button', { name: 'Prohlášení o bezinfekčnosti' }).click();
+  await expect(page.getByText(/^Prohlášení jde podepsat až/)).toHaveText(/až v sobotu 11\.\s7\.$/);
+});
+
 test('the declaration can be signed with the typed alternative', async ({ page }) => {
   const submissions: { payload?: { signature?: unknown; declarationDate?: string } }[] = [];
   await mockParentApi(
@@ -192,6 +199,9 @@ test('a failed upload says so in the review and can be tried again (MJ-1)', asyn
   expect(results.violations).toEqual([]);
 
   await page.getByRole('button', { name: 'Změnit: Dokumenty' }).click();
+  // N-W5: the row's button keeps its label on one line beside the file name.
+  const retryBox = await page.getByRole('button', { name: 'Zkusit znovu' }).boundingBox();
+  expect(retryBox?.height).toBeLessThanOrEqual(48);
   failing = false;
   await page.getByRole('button', { name: 'Zkusit znovu' }).click();
   await expect(page.getByText('Nahráno', { exact: true })).toBeVisible();

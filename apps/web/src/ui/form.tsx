@@ -283,7 +283,8 @@ export function ErrorState({
 }) {
   return (
     <section className="flex flex-col items-start gap-3 pt-4">
-      <Icon name={icon} size={32} className="text-accent-fg" />
+      {/* N-W4: error states use the secondary ink (03 § Error states); empty states keep the accent. */}
+      <Icon name={icon} size={32} className="text-fg-secondary" />
       <h1 className="text-title-1 text-fg">{title}</h1>
       <p className="text-body text-fg-secondary">{children}</p>
       {onRetry ? (

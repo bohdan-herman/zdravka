@@ -13,7 +13,7 @@ import {
   TextField,
 } from '../../ui/form.tsx';
 import { ParentApiError, submit, uploadDocument, type ParentFailure } from './api.ts';
-import { FAILURE_COPY, dateTimeOf, longDate, onDate, shortDate } from './copy.ts';
+import { FAILURE_COPY, dateTimeOf, endSentence, longDate, onDate, shortDate } from './copy.ts';
 import { newId } from './ids.ts';
 import { signatureLongEnough, signaturePng, type Stroke } from './signature.ts';
 import { SignaturePad } from './SignaturePad.tsx';
@@ -140,7 +140,7 @@ export function DeclarationForm({ token, context }: { token: string; context: Pa
         <Callout tone="warning">
           <p className="font-semibold">
             Prohlášení jde podepsat až{' '}
-            {onDate(suggestedDeclarationDate(today, startsOn), Number(startsOn.slice(0, 4)))}.
+            {endSentence(onDate(suggestedDeclarationDate(today, startsOn), Number(startsOn.slice(0, 4))))}
           </p>
           <p>Zákon chce podpis nejdříve den před odjezdem. Odkaz si nechte, bude fungovat.</p>
         </Callout>
