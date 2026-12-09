@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, type PointerEvent } from 'react';
-import { Button } from '../../ui/form.tsx';
+import { Button, fieldBorder } from '../../ui/form.tsx';
 import { drawStrokes, type Stroke } from './signature.ts';
 
 /**
@@ -51,7 +51,7 @@ export function SignaturePad({
         role="img"
         aria-label="Pole pro podpis prstem"
         aria-describedby={describedBy}
-        className={`block h-42 w-full touch-none rounded-md border-[1.5px] bg-raised text-fg landscape:max-sm:h-[60vh] ${invalid ? 'border-danger' : 'border-border-strong'}`}
+        className={`block h-42 w-full touch-none rounded-md bg-raised text-fg landscape:max-sm:h-[60vh] ${fieldBorder(invalid)}`}
         onPointerDown={(event) => {
           event.currentTarget.setPointerCapture(event.pointerId);
           drawing.current = [point(event)];

@@ -1,21 +1,34 @@
 'use client';
 
 import type { ParentContextResponse } from '@zdravka/contracts';
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import { ParentApiError, fetchContext, tokenFromHash, type ParentFailure } from './api.ts';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { ParentApiError, fetchContext, takeToken, type ParentFailure } from './api.ts';
 
 export type LinkState =
   | { status: 'loading' }
   | { status: 'failed'; failure: ParentFailure }
   | { status: 'ready'; token: string; context: ParentContextResponse };
 
-/** Reads the token from `#t=…` once and loads the parent context (B1 loading and unrecoverable states). */
+function sessionStore(): Storage | null {
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Reads the token from `#t=…` once, drops it from the address bar (L-8) and
+ * loads the parent context (B1 loading and unrecoverable states).
+ */
 export function useParentLink(): LinkState & { reload: () => void } {
   const [state, setState] = useState<LinkState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  const taken = useRef<string | null | undefined>(undefined);
 
   useEffect(() => {
-    const token = tokenFromHash(window.location.hash);
+    taken.current ??= takeToken(window.location, window.history, sessionStore());
+    const token = taken.current;
     let active = true;
     const load = token ? fetchContext(token) : Promise.reject(new ParentApiError('invalid_link'));
     load.then(

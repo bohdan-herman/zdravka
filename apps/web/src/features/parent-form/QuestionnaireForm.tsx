@@ -2,7 +2,16 @@
 
 import { INSURERS, type ParentContextResponse } from '@zdravka/contracts';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Button, Callout, ErrorSummary, TextArea, TextField } from '../../ui/form.tsx';
+import {
+  Button,
+  Callout,
+  ErrorSummary,
+  FieldError,
+  TextArea,
+  TextField,
+  fieldBorder,
+} from '../../ui/form.tsx';
+import { Icon } from '../../ui/icon.tsx';
 import { ParentApiError, submit, uploadDocument, type ParentFailure } from './api.ts';
 import { FAILURE_COPY, campRange, dateTimeOf, timeOf } from './copy.ts';
 import { clearDraft, draftKey, loadDraft, saveDraft } from './draft.ts';
@@ -20,7 +29,7 @@ import {
   type QuestionnaireDraft,
   type UploadDraft,
 } from './questionnaire.ts';
-import { compressedTooBig, fileProblem, fileProblemText } from './uploads.ts';
+import { compressedTooBig, documentStatus, fileProblem, fileProblemText, reviewStatus } from './uploads.ts';
 import { useOnline } from './useParentLink.ts';
 import { useStepHistory } from './useStepHistory.ts';
 
@@ -51,6 +60,14 @@ export function QuestionnaireForm({ token, context }: { token: string; context: 
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [sending, setSending] = useState<Sending>({ status: 'idle' });
   const summary = useRef<HTMLDivElement>(null);
+  /** MJ-1: the prepared bytes of each document stay in memory for a retry (never in storage). */
+  const blobs = useRef(new Map<string, Blob>());
+  const [held, setHeld] = useState<ReadonlySet<string>>(new Set());
+  const hold = useCallback((id: string, blob: Blob | null) => {
+    if (blob) blobs.current.set(id, blob);
+    else blobs.current.delete(id);
+    setHeld(new Set(blobs.current.keys()));
+  }, []);
   const firstName = context.child.firstName;
 
   // Restore a draft younger than 24 h; an upload cut off by closing the page has failed.
@@ -102,6 +119,43 @@ export function QuestionnaireForm({ token, context }: { token: string; context: 
 
   const errors = attempted.has(step) ? validateStep(step, draft) : {};
 
+  const removeDocument = useCallback(
+    (id: string) => {
+      hold(id, null);
+      setDraft((current) => ({ ...current, documents: current.documents.filter((doc) => doc.id !== id) }));
+      if (key) setSavedAt(Date.now());
+    },
+    [hold, key],
+  );
+
+  /** Announce + PUT; the id is the client's, so a retry of the same document is safe. */
+  const upload = useCallback(
+    async (id: string, blob: Blob) => {
+      setDocument(id, { status: 'uploading' });
+      try {
+        await uploadDocument(token, { id, kind: 'health_certificate', blob });
+        hold(id, null);
+        setDocument(id, { status: 'stored' });
+        setUploadError(null);
+      } catch (error) {
+        const failure = error instanceof ParentApiError ? error.failure : 'server';
+        if (failure === 'too_many_documents') {
+          // M-1: the server's per-link cap; retrying cannot help.
+          removeDocument(id);
+          setUploadError(FAILURE_COPY.too_many_documents);
+          return;
+        }
+        setDocument(id, { status: 'failed' });
+        setUploadError(
+          failure === 'offline'
+            ? 'Spojení spadlo. Zkusíme to znovu, až bude signál — formulář se neztratí.'
+            : 'Posudek se nepodařilo nahrát. Zkuste to znovu.',
+        );
+      }
+    },
+    [hold, removeDocument, setDocument, token],
+  );
+
   async function addFile(file: File) {
     setUploadError(null);
     const problem = fileProblem(file);
@@ -111,22 +165,43 @@ export function QuestionnaireForm({ token, context }: { token: string; context: 
     }
     const id = newId();
     update({ documents: [...draft.documents, { id, name: file.name, status: 'compressing' }] });
+    let blob: Blob;
     try {
-      const blob = file.type === 'application/pdf' ? file : await compressPhoto(file);
-      const tooBig = compressedTooBig(blob);
-      if (tooBig) {
-        setDocument(id, { status: 'failed' });
-        setUploadError(fileProblemText(tooBig));
-        return;
-      }
-      setDocument(id, { status: 'uploading' });
-      await uploadDocument(token, { id, kind: 'health_certificate', blob });
-      setDocument(id, { status: 'stored' });
+      blob = file.type === 'application/pdf' ? file : await compressPhoto(file);
     } catch {
-      setDocument(id, { status: 'failed' });
-      setUploadError('Spojení spadlo. Zkusíme to znovu, až bude signál — formulář se neztratí.');
+      removeDocument(id);
+      setUploadError(fileProblemText({ kind: 'wrong_type' }));
+      return;
     }
+    const tooBig = compressedTooBig(blob);
+    if (tooBig) {
+      removeDocument(id);
+      setUploadError(fileProblemText(tooBig));
+      return;
+    }
+    hold(id, blob);
+    await upload(id, blob);
   }
+
+  const retry = useCallback(
+    (id: string) => {
+      const blob = blobs.current.get(id);
+      if (blob) void upload(id, blob);
+    },
+    [upload],
+  );
+
+  // MJ-1: failed documents whose bytes are still here go again when the signal is back.
+  const failedIds = draft.documents
+    .filter((doc) => doc.status === 'failed')
+    .map((doc) => doc.id)
+    .join(',');
+  useEffect(() => {
+    if (failedIds === '') return;
+    const again = () => failedIds.split(',').forEach(retry);
+    window.addEventListener('online', again);
+    return () => window.removeEventListener('online', again);
+  }, [failedIds, retry]);
 
   const send = useCallback(async () => {
     if (!navigator.onLine) {
@@ -210,7 +285,14 @@ export function QuestionnaireForm({ token, context }: { token: string; context: 
           <span>
             Krok {step + 1} z {STEPS.length} · {STEPS[step]}
           </span>
-          <span aria-live="polite">{savedAt ? `✓ Uloženo v telefonu ${timeOf(savedAt)}` : ''}</span>
+          <span aria-live="polite" className="inline-flex items-center gap-1">
+            {savedAt ? (
+              <>
+                <Icon name="check" />
+                Uloženo v telefonu {timeOf(savedAt)}
+              </>
+            ) : null}
+          </span>
         </div>
       </div>
 
@@ -225,7 +307,7 @@ export function QuestionnaireForm({ token, context }: { token: string; context: 
       ) : null}
       {step === 0 && resumedStep === null && context.submitted.questionnaire === null ? (
         <p className="text-body text-fg">
-          Dobrý den, tento formulář je pro {firstName} na tábor {context.camp.name} (
+          Dobrý den, tento formulář je pro dítě {firstName} na tábor {context.camp.name} (
           {campRange(context.camp.startsOn, context.camp.endsOn)}). Zabere asi 5 minut. Odpovědi se průběžně
           ukládají v tomto telefonu.
         </p>
@@ -295,7 +377,7 @@ export function QuestionnaireForm({ token, context }: { token: string; context: 
                   insurerCode: INSURER_OPTIONS.find((o) => o.code === event.target.value)?.code ?? '',
                 })
               }
-              className={`min-h-14 rounded-md border-[1.5px] bg-raised px-3 text-body text-fg ${errors['insurer'] ? 'border-danger' : 'border-border-strong'}`}
+              className={`min-h-14 rounded-md bg-raised px-3 text-body text-fg ${fieldBorder(Boolean(errors['insurer']))}`}
             >
               <option value="">Vyberte…</option>
               {INSURER_OPTIONS.map((option) => (
@@ -304,11 +386,7 @@ export function QuestionnaireForm({ token, context }: { token: string; context: 
                 </option>
               ))}
             </select>
-            {errors['insurer'] ? (
-              <p id="insurer-error" className="text-footnote font-semibold text-danger-fg">
-                {errors['insurer']}
-              </p>
-            ) : null}
+            {errors['insurer'] ? <FieldError id="insurer-error">{errors['insurer']}</FieldError> : null}
           </div>
         </>
       ) : null}
@@ -324,7 +402,7 @@ export function QuestionnaireForm({ token, context }: { token: string; context: 
           </p>
           <label
             htmlFor="document"
-            className="flex min-h-24 cursor-pointer items-center justify-center rounded-md border-[1.5px] border-dashed border-border-strong bg-raised px-4 text-center text-body font-semibold text-accent-fg"
+            className="flex min-h-24 cursor-pointer items-center justify-center rounded-md border-(length:--zd-border-control) border-dashed border-border-strong bg-raised px-4 text-center text-body font-semibold text-accent-fg"
           >
             Vyfotit nebo vybrat posudek
           </label>
@@ -349,18 +427,34 @@ export function QuestionnaireForm({ token, context }: { token: string; context: 
             {draft.documents.map((doc) => (
               <li
                 key={doc.id}
-                className="flex items-center justify-between gap-3 rounded-md bg-subtle px-3 py-2"
+                className="flex min-h-12 items-center justify-between gap-3 rounded-md bg-subtle py-1 pl-3"
               >
-                <span className="truncate text-body text-fg">{doc.name}</span>
-                <span className="text-footnote text-fg-secondary">
-                  {doc.status === 'compressing'
-                    ? 'Zmenšuji…'
-                    : doc.status === 'uploading'
-                      ? 'Nahrávám…'
-                      : doc.status === 'stored'
-                        ? '✓ Nahráno'
-                        : 'Nahrání se nepovedlo'}
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate text-body text-fg">{doc.name}</span>
+                  <span
+                    className={`inline-flex items-center gap-1 text-footnote ${doc.status === 'failed' ? 'font-semibold text-danger-fg' : 'text-fg-secondary'}`}
+                  >
+                    {doc.status === 'stored' ? <Icon name="check" /> : null}
+                    {doc.status === 'failed' ? <Icon name="circle-alert" /> : null}
+                    {documentStatus(doc.status)}
+                  </span>
                 </span>
+                {doc.status === 'failed' ? (
+                  held.has(doc.id) ? (
+                    <Button variant="ghost" size="md" onClick={() => retry(doc.id)}>
+                      Zkusit znovu
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="ghost"
+                      size="md"
+                      onClick={() => removeDocument(doc.id)}
+                      aria-label={`Odebrat ${doc.name}`}
+                    >
+                      Odebrat
+                    </Button>
+                  )
+                ) : null}
               </li>
             ))}
           </ul>
@@ -375,8 +469,8 @@ export function QuestionnaireForm({ token, context }: { token: string; context: 
         </Callout>
       ) : null}
 
-      <div className="fixed inset-x-0 bottom-0 border-t border-border-subtle bg-raised pb-[env(safe-area-inset-bottom)] sm:static sm:border-0 sm:bg-transparent sm:pb-0">
-        <div className="mx-auto flex max-w-form gap-3 px-5 py-3 sm:px-0">
+      <div className="fixed inset-x-0 bottom-0 border-t border-border-subtle bg-raised pb-[env(safe-area-inset-bottom)] short:static short:border-0 short:bg-transparent short:pb-0 sm:static sm:border-0 sm:bg-transparent sm:pb-0">
+        <div className="mx-auto flex max-w-form gap-3 px-5 py-3 short:px-0 sm:px-0">
           {step > 0 ? (
             <Button
               variant="secondary"
@@ -385,7 +479,7 @@ export function QuestionnaireForm({ token, context }: { token: string; context: 
               aria-label={`Zpět na krok ${step}`}
               onClick={() => window.history.back()}
             >
-              <span aria-hidden>←</span>
+              <Icon name="arrow-left" size={24} />
             </Button>
           ) : null}
           <Button
@@ -436,14 +530,23 @@ function Review({
     {
       step: 3,
       title: 'Dokumenty',
-      lines: draft.documents.length === 0 ? ['Žádný dokument'] : draft.documents.map((d) => d.name),
+      lines:
+        draft.documents.length === 0
+          ? ['Žádný dokument']
+          : draft.documents.map((d) => `${d.name} · ${reviewStatus(d.status)}`),
     },
   ];
+  const notUploaded = draft.documents.some((doc) => doc.status === 'failed');
   return (
     <div className="flex flex-col gap-3">
       {uploading ? (
         <Callout tone="info" role="status">
           Dokument se ještě nahrává — odeslat můžete, až doběhne.
+        </Callout>
+      ) : null}
+      {notUploaded ? (
+        <Callout tone="info">
+          Posudek se nenahrál. Odeslat můžete i bez něj, nebo ho zkuste nahrát znovu.
         </Callout>
       ) : null}
       {rows.map((row) => (
@@ -453,6 +556,7 @@ function Review({
             <Button
               variant="ghost"
               size="sm"
+              className="-mr-4"
               onClick={() => goTo(row.step)}
               aria-label={`Změnit: ${row.title}`}
             >

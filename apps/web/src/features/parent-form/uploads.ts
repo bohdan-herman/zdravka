@@ -24,3 +24,24 @@ export function compressedTooBig(blob: Blob): FileProblem | null {
     ? { kind: 'too_big', megabytes: Math.ceil(blob.size / 1024 / 1024) }
     : null;
 }
+
+type UploadStatus = 'compressing' | 'uploading' | 'stored' | 'failed';
+
+/** The row status on step 4. */
+export function documentStatus(status: UploadStatus): string {
+  switch (status) {
+    case 'compressing':
+      return 'Zmenšuji…';
+    case 'uploading':
+      return 'Nahrávám…';
+    case 'stored':
+      return 'Nahráno';
+    case 'failed':
+      return 'Nenahráno';
+  }
+}
+
+/** *Kontrola* says per document whether the medic will get it (MJ-1). */
+export function reviewStatus(status: UploadStatus): string {
+  return status === 'stored' ? 'Nahráno' : status === 'failed' ? 'Nenahráno — zkuste znovu' : 'Nahrává se…';
+}

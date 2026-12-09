@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { Button, Checkbox, TextField } from '../../ui/form.tsx';
+import { Button, Checkbox, FieldError, TextField, fieldBorder } from '../../ui/form.tsx';
+import { Icon } from '../../ui/icon.tsx';
 import {
   DOSE_COUNTER_FROM,
   DOSE_MAX,
@@ -42,11 +43,7 @@ export function MedicinesStep({ draft, firstName, errors, update }: Props) {
           })
         }
       />
-      {errors['medicines'] ? (
-        <p id="medicines" className="text-footnote font-semibold text-danger-fg">
-          {errors['medicines']}
-        </p>
-      ) : null}
+      {errors['medicines'] ? <FieldError id="medicines">{errors['medicines']}</FieldError> : null}
       {draft.noMedicines
         ? null
         : draft.medicines.map((medicine, index) => (
@@ -95,6 +92,7 @@ function MedicineCard({
     onChange({ times: [...medicine.times, time].sort() });
     setTime('');
   };
+  const timesError = errors[id('times')];
   const doseCounter =
     medicine.dose.length >= DOSE_COUNTER_FROM ? `${medicine.dose.length} / ${DOSE_MAX} znaků` : undefined;
 
@@ -133,11 +131,11 @@ function MedicineCard({
               <li key={t}>
                 <button
                   type="button"
-                  className="inline-flex min-h-10 items-center gap-1 rounded-full bg-accent-subtle px-3 text-body text-accent-fg"
+                  className="inline-flex min-h-12 items-center gap-1 rounded-full bg-accent-subtle px-3 text-body text-accent-fg"
                   aria-label={`Odebrat čas ${t}`}
                   onClick={() => onChange({ times: medicine.times.filter((x) => x !== t) })}
                 >
-                  {t} <span aria-hidden>×</span>
+                  {t} <Icon name="x" />
                 </button>
               </li>
             ))}
@@ -147,18 +145,18 @@ function MedicineCard({
               <input
                 type="time"
                 aria-label={`Nový čas pro lék ${index + 1}`}
+                aria-invalid={timesError ? true : undefined}
+                aria-describedby={timesError ? `${id('times')}-error` : undefined}
                 value={time}
                 onChange={(event) => setTime(event.target.value)}
-                className="min-h-12 rounded-md border-[1.5px] border-border-strong bg-raised px-3 text-body text-fg"
+                className={`min-h-12 rounded-md bg-raised px-3 text-body text-fg ${fieldBorder(Boolean(timesError))}`}
               />
               <Button variant="secondary" onClick={addTime}>
                 + Přidat čas
               </Button>
             </div>
           ) : null}
-          {errors[id('times')] ? (
-            <p className="text-footnote font-semibold text-danger-fg">{errors[id('times')]}</p>
-          ) : null}
+          {timesError ? <FieldError id={`${id('times')}-error`}>{timesError}</FieldError> : null}
         </div>
       )}
       <Checkbox

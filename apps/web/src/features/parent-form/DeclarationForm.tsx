@@ -3,9 +3,17 @@
 import type { ParentContextResponse } from '@zdravka/contracts';
 import { declarationDateError, suggestedDeclarationDate } from '@zdravka/domain';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Button, Callout, Checkbox, DEMO_NOTICE, ErrorSummary, TextField } from '../../ui/form.tsx';
+import {
+  Button,
+  Callout,
+  Checkbox,
+  DEMO_NOTICE,
+  ErrorSummary,
+  FieldError,
+  TextField,
+} from '../../ui/form.tsx';
 import { ParentApiError, submit, uploadDocument, type ParentFailure } from './api.ts';
-import { FAILURE_COPY, dateTimeOf, longDate, shortDate } from './copy.ts';
+import { FAILURE_COPY, dateTimeOf, longDate, onDate, shortDate } from './copy.ts';
 import { newId } from './ids.ts';
 import { signatureLongEnough, signaturePng, type Stroke } from './signature.ts';
 import { SignaturePad } from './SignaturePad.tsx';
@@ -131,7 +139,8 @@ export function DeclarationForm({ token, context }: { token: string; context: Pa
         <h1 className="text-title-1 text-fg">Prohlášení o bezinfekčnosti</h1>
         <Callout tone="warning">
           <p className="font-semibold">
-            Prohlášení jde podepsat až {longDate(suggestedDeclarationDate(today, startsOn)).toLowerCase()}.
+            Prohlášení jde podepsat až{' '}
+            {onDate(suggestedDeclarationDate(today, startsOn), Number(startsOn.slice(0, 4)))}.
           </p>
           <p>Zákon chce podpis nejdříve den před odjezdem. Odkaz si nechte, bude fungovat.</p>
         </Callout>
@@ -187,7 +196,10 @@ export function DeclarationForm({ token, context }: { token: string; context: Pa
 
       <ErrorSummary errors={errors} ref={summary} />
 
-      <fieldset className="flex flex-col">
+      <fieldset
+        className="flex flex-col"
+        aria-describedby={errors['statement-noSymptoms'] ? 'statements-error' : undefined}
+      >
         <legend className="mb-1 text-body font-semibold text-fg">Prohlašuji, že {firstName}</legend>
         {STATEMENTS.map((statement) => (
           <Checkbox
@@ -200,7 +212,7 @@ export function DeclarationForm({ token, context }: { token: string; context: Pa
           />
         ))}
         {errors['statement-noSymptoms'] ? (
-          <p className="text-footnote font-semibold text-danger-fg">{errors['statement-noSymptoms']}</p>
+          <FieldError id="statements-error">{errors['statement-noSymptoms']}</FieldError>
         ) : null}
       </fieldset>
 
@@ -231,11 +243,7 @@ export function DeclarationForm({ token, context }: { token: string; context: Pa
             Podepíšete se jménem výše a zaškrtnutými prohlášeními.
           </p>
         )}
-        {errors['signature'] ? (
-          <p id="signature-error" className="text-footnote font-semibold text-danger-fg">
-            {errors['signature']}
-          </p>
-        ) : null}
+        {errors['signature'] ? <FieldError id="signature-error">{errors['signature']}</FieldError> : null}
         <Button variant="ghost" onClick={() => setMethod(method === 'drawn' ? 'typed' : 'drawn')}>
           {method === 'drawn' ? 'Nemůžu se podepsat prstem' : 'Zpět k podpisu prstem'}
         </Button>

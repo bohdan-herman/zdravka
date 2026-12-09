@@ -1,8 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { Button, Callout, Skeleton } from '../../ui/form.tsx';
-import { FAILURE_COPY } from './copy.ts';
+import { Button, Callout, ErrorState, Skeleton } from '../../ui/form.tsx';
+import { linkFailureCopy } from './copy.ts';
 import { DeclarationForm } from './DeclarationForm.tsx';
 import { ParentShell } from './ParentShell.tsx';
 import { QuestionnaireForm } from './QuestionnaireForm.tsx';
@@ -27,19 +27,16 @@ export function ParentApp() {
     );
   }
   if (link.status === 'failed') {
+    const copy = linkFailureCopy(link.failure, 'form');
     return (
       <ParentShell context={null}>
-        <Callout
-          tone={link.failure === 'invalid_link' || link.failure === 'gone' ? 'warning' : 'danger'}
-          role="alert"
+        <ErrorState
+          icon={link.failure === 'offline' ? 'wifi-off' : 'circle-alert'}
+          title={copy.title}
+          onRetry={copy.retry ? link.reload : undefined}
         >
-          {FAILURE_COPY[link.failure]}
-        </Callout>
-        {link.failure === 'offline' || link.failure === 'server' ? (
-          <Button variant="secondary" onClick={link.reload}>
-            Zkusit znovu
-          </Button>
-        ) : null}
+          {copy.body}
+        </ErrorState>
       </ParentShell>
     );
   }
