@@ -1,6 +1,7 @@
 import { Redirect } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
 import { useCurrentCamp } from '../../src/features/camp/useCurrentCamp';
+import { badgeText } from '../../src/features/inbox/inbox';
 import { useInbox } from '../../src/features/inbox/useInbox';
 import { usePushRegistration } from '../../src/notifications/usePushRegistration';
 import { useSync } from '../../src/sync/SyncProvider';
@@ -46,7 +47,7 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Label>Došlé</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="tray" md="inbox" />
         <NativeTabs.Trigger.Badge hidden={inbox.badge.count === 0}>
-          {String(inbox.badge.count)}
+          {badgeText(inbox.badge.count)}
         </NativeTabs.Trigger.Badge>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="camp">

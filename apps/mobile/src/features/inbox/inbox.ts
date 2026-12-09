@@ -5,6 +5,7 @@ import {
   type ReviewOutcome,
 } from '@zdravka/contracts';
 import { declarationDateError, declarationOpen } from '@zdravka/domain';
+import { czPlural } from '../../ui/format';
 import type { ChildForm } from '../children/child-form';
 import type { PlanForm } from '../children/plan-form';
 
@@ -134,10 +135,18 @@ export function inboxBadge(
 ): { count: number; label: string } {
   if (declarationOpen(today, campStartsOn)) {
     const missing = board.filter((row) => row.status !== 'valid').length;
-    return { count: missing, label: `Došlé, ${missing} dětí bez platného prohlášení` };
+    return {
+      count: missing,
+      label: `Došlé, ${czPlural(missing, 'dítě', 'děti', 'dětí')} bez platného prohlášení`,
+    };
   }
   const unread = items.filter((item) => item.state === 'unread').length;
-  return { count: unread, label: `Došlé, ${unread} nepřečtených` };
+  return { count: unread, label: `Došlé, ${czPlural(unread, 'nepřečtená', 'nepřečtené', 'nepřečtených')}` };
+}
+
+/** Tab badges stop at *99+* (03 § Badge, mi-M18); the label keeps the exact count. */
+export function badgeText(count: number): string {
+  return count > 99 ? '99+' : String(count);
 }
 
 const appendLine = (current: string, addition: string) => {

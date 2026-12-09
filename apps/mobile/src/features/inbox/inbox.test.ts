@@ -1,6 +1,8 @@
 import { describe, expect, it } from '@jest/globals';
 import { EMPTY_CHILD_FORM } from '../children/child-form';
+import { boardLine } from './BoardSummary';
 import {
+  badgeText,
   filterItems,
   inboxBadge,
   inboxItems,
@@ -69,11 +71,30 @@ describe('Došlé (A11, US-16)', () => {
       '2026-07-12',
     );
     const board = [{ status: 'valid' }, { status: 'missing' }, { status: 'too_early' }];
-    expect(inboxBadge(items, board, '2026-07-11', '2026-07-12').count).toBe(2);
+    expect(inboxBadge(items, board, '2026-07-11', '2026-07-12')).toEqual({
+      count: 2,
+      label: 'Došlé, 2 děti bez platného prohlášení',
+    });
     expect(inboxBadge(items, board, '2026-07-01', '2026-07-12')).toEqual({
       count: 1,
-      label: 'Došlé, 1 nepřečtených',
+      label: 'Došlé, 1 nepřečtená',
     });
+  });
+
+  it('caps the tab badge at 99+ (design mi-M18)', () => {
+    expect(badgeText(7)).toBe('7');
+    expect(badgeText(99)).toBe('99');
+    expect(badgeText(100)).toBe('99+');
+  });
+
+  it('counts with Czech plurals (design mi-M14)', () => {
+    expect(boardLine({ missing: 3, too_early: 1, valid: 1 })).toBe('3 chybí · 1 příliš brzy · 1 platné z 5');
+    expect(boardLine({ missing: 0, too_early: 0, valid: 42 })).toBe(
+      '0 chybí · 0 příliš brzy · 42 platných z 42',
+    );
+    expect(inboxBadge([], [{ status: 'missing' }], '2026-07-11', '2026-07-12').label).toBe(
+      'Došlé, 1 dítě bez platného prohlášení',
+    );
   });
 
   it('merges a questionnaire into the child form without duplicating text', () => {

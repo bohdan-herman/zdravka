@@ -3,6 +3,7 @@ import { theme } from '@zdravka/tokens/native';
 import { ChevronRight } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
 import { AppText } from '../../ui/AppText';
+import { czPlural } from '../../ui/format';
 import { useColors } from '../../ui/theme';
 
 export type BoardCounts = Record<DeclarationStatus, number>;
@@ -13,11 +14,16 @@ export function boardCounts(board: readonly { status: DeclarationStatus }[]): Bo
   return counts;
 }
 
+/** *3 chybí · 1 příliš brzy · 42 platných z 46*, with Czech plurals (mi-M14). */
+export function boardLine(counts: BoardCounts): string {
+  const total = counts.missing + counts.too_early + counts.valid;
+  return `${counts.missing} chybí · ${counts.too_early} příliš brzy · ${czPlural(counts.valid, 'platné', 'platná', 'platných')} z ${total}`;
+}
+
 /** A11 § 1: the departure board in one card — a stacked bar, missing first. */
 export function BoardSummary({ counts, onPress }: { counts: BoardCounts; onPress: () => void }) {
   const colors = useColors();
-  const total = counts.missing + counts.too_early + counts.valid;
-  const line = `${counts.missing} chybí · ${counts.too_early} příliš brzy · ${counts.valid} platných z ${total}`;
+  const line = boardLine(counts);
   const segments = [
     { key: 'missing', value: counts.missing, color: colors.dangerSolid },
     { key: 'too_early', value: counts.too_early, color: colors.warningSolid },

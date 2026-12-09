@@ -11,7 +11,7 @@ import { useSync } from '../../sync/SyncProvider';
 import { AppText } from '../../ui/AppText';
 import { Button } from '../../ui/Button';
 import { Callout } from '../../ui/Callout';
-import { formatInstant, todayIn } from '../../ui/format';
+import { czPlural, formatInstant, todayIn } from '../../ui/format';
 import { Screen } from '../../ui/Screen';
 import { reportCounts } from './report-stats';
 
@@ -58,17 +58,21 @@ export function PublishReportsScreen({ camp }: { camp: LocalCamp }) {
   }
 
   function confirm() {
-    Alert.alert('Zveřejnit zprávy?', `Rodiče ${counts.reports} dětí uvidí zprávu na svém odkazu.`, [
-      { text: 'Zrušit', style: 'cancel' },
-      { text: 'Zveřejnit', onPress: () => void publish() },
-    ]);
+    Alert.alert(
+      'Zveřejnit zprávy?',
+      `Rodiče ${czPlural(counts.reports, 'dítěte', 'dětí', 'dětí')} uvidí zprávu na svém odkazu.`,
+      [
+        { text: 'Zrušit', style: 'cancel' },
+        { text: 'Zveřejnit', onPress: () => void publish() },
+      ],
+    );
   }
 
   return (
     <Screen>
       <AppText>Zprávy uvidí rodiče na stejném odkazu po zadání data narození dítěte.</AppText>
       <AppText tone="secondary" tabular>
-        {`${counts.reports} zpráv · ${counts.withTick} s klíštětem · ${counts.withFollowUp} s kontrolou po táboře`}
+        {`${czPlural(counts.reports, 'zpráva', 'zprávy', 'zpráv')} · ${counts.withTick} s klíštětem · ${counts.withFollowUp} s kontrolou po táboře`}
       </AppText>
       {camp.reportsPublishedAt ? (
         <Callout
