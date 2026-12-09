@@ -1,6 +1,6 @@
 import { correctionIndex, regionLabel } from '@zdravka/domain';
 import { theme } from '@zdravka/tokens/native';
-import { and, eq, isNotNull } from 'drizzle-orm';
+import { and, eq, isNotNull, or } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { MapPin } from '../../ui/icons';
 import { View } from 'react-native';
@@ -14,14 +14,23 @@ import { KIND_LABEL } from '../diary/entry-form';
 
 const SMALL_MAP_WIDTH = 140;
 
-/** Current body points of a child (latest version of each entry), oldest first, numbered. */
+/**
+ * Current body points of a child (latest version of each entry), oldest first,
+ * numbered. Corrections are read even without a place: one that removes the
+ * place must retire the old pin (QA-MOB-3).
+ */
 export function useBodyPins(childId: string) {
   const { database } = useDatabase();
   const rows = useLiveQuery(
     database.db
       .select()
       .from(diaryEntries)
-      .where(and(eq(diaryEntries.childId, childId), isNotNull(diaryEntries.bodyView))),
+      .where(
+        and(
+          eq(diaryEntries.childId, childId),
+          or(isNotNull(diaryEntries.bodyView), isNotNull(diaryEntries.supersedesId)),
+        ),
+      ),
     [childId],
   );
   const current = correctionIndex(rows.data)

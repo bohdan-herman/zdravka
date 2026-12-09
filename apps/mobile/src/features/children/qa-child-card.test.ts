@@ -191,9 +191,9 @@ describe('QA Karta dítěte — Tělo · n equals the pins listed', () => {
     ]);
   });
 
-  // QA-MOB-3: a correction that removes the place keeps the old pin — the pin query only reads
-  // entries with a place, so it never sees the correction that superseded the original.
-  it.failing('a correction without a place removes the pin (Tělo · 0)', async () => {
+  // QA-MOB-3 (fixed): a correction that removes the place retires the old pin — the pin query
+  // also reads corrections without a place.
+  it('a correction without a place removes the pin (Tělo · 0)', async () => {
     const injury = seedEntry(test.db, camp.id, childId, { ...point });
     seedEntry(test.db, camp.id, childId, {
       supersedesId: injury.id,
