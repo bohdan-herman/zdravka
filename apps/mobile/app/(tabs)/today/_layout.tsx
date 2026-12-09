@@ -14,6 +14,15 @@ export default function TodayStack() {
         }}
       />
       <Stack.Screen
+        name="check"
+        options={{
+          title: 'Kontrola klíštěte',
+          presentation: 'formSheet',
+          sheetGrabberVisible: true,
+          sheetAllowedDetents: [1],
+        }}
+      />
+      <Stack.Screen
         name="resolve"
         options={{
           title: 'Možná dvojitá dávka',

@@ -36,6 +36,7 @@ function Navigator() {
                 <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
                 <Stack.Screen name="removed" options={{ headerShown: false }} />
                 <Stack.Screen name="reminders-primer" options={{ title: '', presentation: 'modal' }} />
+                <Stack.Screen name="compose" options={{ headerShown: false, presentation: 'modal' }} />
                 <Stack.Screen
                   name="sync"
                   options={{

@@ -8,7 +8,7 @@ type Props = Omit<TextInputProps, 'style' | 'value' | 'onChangeText'> & {
   label: string;
   value: string;
   onChangeText: (value: string) => void;
-  helper?: string;
+  helper?: string | undefined;
   error?: string | null | undefined;
 };
 

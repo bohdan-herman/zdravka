@@ -12,6 +12,8 @@ type Props<T extends string> = {
   value: T;
   onChange: (value: T) => void;
   layout?: 'segmented' | 'list';
+  /** The label is still announced; hide it where the context names the choice (front/back). */
+  labelHidden?: boolean;
 };
 
 /**
@@ -24,11 +26,12 @@ export function ChoiceGroup<T extends string>({
   value,
   onChange,
   layout = 'list',
+  labelHidden = false,
 }: Props<T>) {
   const colors = useColors();
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel={label} style={{ gap: theme.space[2] }}>
-      <AppText weight="semibold">{label}</AppText>
+      {labelHidden ? null : <AppText weight="semibold">{label}</AppText>}
       <View
         style={
           layout === 'segmented'

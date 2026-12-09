@@ -14,7 +14,7 @@ export type NotificationApi = {
   cancel(identifier: string): Promise<void>;
 };
 
-const PREFIXES = ['round:', 'again:', 'safety:'] as const;
+const PREFIXES = ['round:', 'again:', 'safety:', 'check:'] as const;
 
 function isReminderId(identifier: string): boolean {
   return PREFIXES.some((prefix) => identifier.startsWith(prefix));

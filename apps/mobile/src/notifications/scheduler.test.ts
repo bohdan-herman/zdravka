@@ -62,9 +62,12 @@ describe('reconcileReminders (M3.3)', () => {
     expect([...api.held.keys()].sort()).toEqual(['round:c:1', 'tick:other']);
   });
 
-  it('cancels every reminder on wipe', async () => {
+  it('cancels every reminder on wipe, tick checks included (M4.3)', async () => {
     const api = new FakeNotifications();
-    await reconcileReminders(api, 'c', [reminder('round:c:1', '2026-07-15T05:30:00.000Z')]);
+    await reconcileReminders(api, 'c', [
+      reminder('round:c:1', '2026-07-15T05:30:00.000Z'),
+      { ...reminder('check:c:2026-07-20', '2026-07-20T07:00:00.000Z'), kind: 'check', roundAt: null },
+    ]);
     api.held.set('other-app', { identifier: 'other-app', title: null, body: null, at: null });
     await cancelAllReminders(api);
     expect([...api.held.keys()]).toEqual(['other-app']);

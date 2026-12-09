@@ -3,18 +3,29 @@ import { ageOn, isPlanActiveOn } from '@zdravka/domain';
 import { theme } from '@zdravka/tokens/native';
 import { router, Stack } from 'expo-router';
 import { Clock, NotebookPen, Pencil, Phone, Plus } from 'lucide-react-native';
-import { Linking, Pressable, StyleSheet, View } from 'react-native';
+import { FlashList } from '@shopify/flash-list';
+import { useState } from 'react';
+import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { LocalCamp } from '../../local-db/camps-repo';
 import { SyncPill } from '../../sync/SyncPill';
 import { AppText } from '../../ui/AppText';
 import { Button } from '../../ui/Button';
 import { Callout } from '../../ui/Callout';
 import { EmptyState } from '../../ui/EmptyState';
-import { formatInstant, formatIsoDate, todayIn } from '../../ui/format';
+import { ChoiceGroup } from '../../ui/ChoiceGroup';
+import { Fab } from '../../ui/Fab';
+import { formatInstant, formatIsoDate, formatWeekdayDate, todayIn } from '../../ui/format';
 import { Screen } from '../../ui/Screen';
 import { useColors } from '../../ui/theme';
+import { ChildBody, useBodyPins } from './ChildBody';
 import { routeLabel } from './plan-form';
 import { useChild } from './queries';
+import { TimelineRow } from './TimelineRow';
+import { useTimeline } from './useTimeline';
+
+/** iOS native tabs draw over the content; the FAB and the last row clear the bar. */
+const IOS_TAB_BAR = 64;
 
 function planSummary(plan: PlanDto): string {
   const when = plan.asNeeded ? 'při potřebě' : plan.scheduleTimes.join(', ');
@@ -84,15 +95,20 @@ function Guardian({ child, isMedic }: { child: ChildDto; isMedic: boolean }) {
 }
 
 /**
- * 04 § A8 — *Karta dítěte* in M2: header and the critical strip (allergies,
- * medicines, insurer, guardian with a call button). The timeline, body map
- * and documents segments arrive with M3, M4 and M6.
+ * 04 § A8 — *Karta dítěte*: the critical strip (allergies, medicines,
+ * insurer, guardian with a call button), then *Deník* (keyset-paged
+ * timeline with corrections) and *Tělo* (numbered pins). Documents arrive
+ * with M6.
  */
 export function ChildCardScreen({ camp, childId }: { camp: LocalCamp; childId: string }) {
   const colors = useColors();
   const { child, plans, pending, loaded } = useChild(childId);
   const isMedic = camp.role === 'medic';
   const today = todayIn(camp.timezone);
+  const insets = useSafeAreaInsets();
+  const [segment, setSegment] = useState<'diary' | 'body'>('diary');
+  const timeline = useTimeline(camp, childId);
+  const bodyPins = useBodyPins(childId);
 
   if (!loaded) return null;
   if (!child) {
@@ -121,34 +137,8 @@ export function ChildCardScreen({ camp, childId }: { camp: LocalCamp; childId: s
     .filter(Boolean)
     .join(' · ');
 
-  return (
-    <Screen>
-      <Stack.Screen
-        options={{
-          title: name,
-          headerRight: () => (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space[2] }}>
-              <SyncPill />
-              {isMedic ? (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Upravit dítě"
-                  hitSlop={theme.space[2]}
-                  onPress={() => router.push({ pathname: '/children/edit', params: { childId } })}
-                  style={{
-                    width: theme.size.targetMin,
-                    height: theme.size.targetMin,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Pencil size={theme.size.iconLg} color={colors.accentText} strokeWidth={theme.iconStroke} />
-                </Pressable>
-              ) : null}
-            </View>
-          ),
-        }}
-      />
+  const header = (
+    <View style={{ gap: theme.space[4], paddingTop: theme.space[2], paddingBottom: theme.space[2] }}>
       <View accessible style={{ gap: theme.space[1] }}>
         <AppText variant="title1" weight="bold" accessibilityRole="header">
           {name}
@@ -247,12 +237,102 @@ export function ChildCardScreen({ camp, childId }: { camp: LocalCamp; childId: s
           </StripRow>
         ) : null}
       </View>
-
-      <EmptyState
-        icon={NotebookPen}
-        title="Zatím žádné záznamy."
-        text="Úraz, klíště nebo kontakt s rodičem zapíšete tlačítkem Zapsat."
+      <ChoiceGroup
+        label="Část karty"
+        labelHidden
+        layout="segmented"
+        value={segment}
+        onChange={setSegment}
+        options={[
+          { value: 'diary', label: 'Deník' },
+          { value: 'body', label: bodyPins.length > 0 ? `Tělo · ${bodyPins.length}` : 'Tělo' },
+        ]}
       />
-    </Screen>
+      {segment === 'body' ? <ChildBody childId={childId} timeZone={camp.timezone} /> : null}
+    </View>
+  );
+  const tabBar = Platform.OS === 'ios' ? insets.bottom + IOS_TAB_BAR : 0;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bgCanvas }}>
+      <Stack.Screen
+        options={{
+          title: name,
+          headerRight: () => (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space[2] }}>
+              <SyncPill />
+              {isMedic ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Upravit dítě"
+                  hitSlop={theme.space[2]}
+                  onPress={() => router.push({ pathname: '/children/edit', params: { childId } })}
+                  style={{
+                    width: theme.size.targetMin,
+                    height: theme.size.targetMin,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Pencil size={theme.size.iconLg} color={colors.accentText} strokeWidth={theme.iconStroke} />
+                </Pressable>
+              ) : null}
+            </View>
+          ),
+        }}
+      />
+      <FlashList
+        data={segment === 'diary' && timeline.loaded ? timeline.items : []}
+        keyExtractor={(item) => item.id}
+        getItemType={(item) => item.type}
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={{
+          paddingHorizontal: theme.screenMargin,
+          // Room for *Zapsat* over the last row (A1: 120 pt).
+          paddingBottom: theme.space[24] + theme.space[6] + tabBar,
+        }}
+        ListHeaderComponent={header}
+        ListEmptyComponent={
+          segment === 'diary' && timeline.loaded ? (
+            <EmptyState
+              icon={NotebookPen}
+              title="Zatím žádné záznamy."
+              text="Úraz, klíště nebo kontakt s rodičem zapíšete tlačítkem Zapsat."
+            />
+          ) : null
+        }
+        ListFooterComponent={
+          segment !== 'diary' || timeline.items.length === 0 ? null : timeline.hasMore ? (
+            <View style={{ flexDirection: 'row', gap: theme.space[2], paddingVertical: theme.space[3] }}>
+              <ActivityIndicator size="small" />
+              <AppText variant="footnote" tone="secondary">
+                Načítám starší záznamy…
+              </AppText>
+            </View>
+          ) : (
+            <View style={{ paddingVertical: theme.space[3] }}>
+              <AppText
+                variant="footnote"
+                tone="secondary"
+              >{`Začátek tábora · ${formatWeekdayDate(camp.startsOn)}`}</AppText>
+            </View>
+          )
+        }
+        onEndReached={timeline.loadMore}
+        onEndReachedThreshold={0.5}
+        renderItem={({ item }) =>
+          item.type === 'day' ? (
+            <View style={{ paddingTop: theme.space[4], paddingBottom: theme.space[1] }}>
+              <AppText variant="footnote" weight="semibold" tone="secondary" accessibilityRole="header">
+                {item.title}
+              </AppText>
+            </View>
+          ) : (
+            <TimelineRow entry={item} childId={childId} />
+          )
+        }
+      />
+      <Fab bottom={tabBar} onPress={() => router.push({ pathname: '/compose', params: { childId } })} />
+    </View>
   );
 }

@@ -1,12 +1,15 @@
 import {
+  dueChecks,
   expandSlots,
   groupIntoRounds,
+  plannedCheckReminders,
   plannedReminders,
   REMINDER_WINDOW_MS,
   slotStates,
   type Reminder,
 } from '@zdravka/domain';
-import { and, eq, gte, isNotNull } from 'drizzle-orm';
+import { and, eq, gte, inArray, isNotNull } from 'drizzle-orm';
+import { chainFields } from '../features/diary/entry-rows';
 import type { LocalCamp } from '../local-db/camps-repo';
 import type { LocalDb } from '../local-db/open-database';
 import { children, diaryEntries, doseEvents, medicationPlans } from '../local-db/schema';
@@ -50,12 +53,27 @@ export function remindersForCamp(db: LocalDb, camp: LocalCamp, now = new Date())
       .flatMap((row) => (row.id ? [row.id] : [])),
   );
 
+  const tickRows = db
+    .select()
+    .from(diaryEntries)
+    .where(and(eq(diaryEntries.campId, camp.id), inArray(diaryEntries.kind, ['tick', 'follow_up'])))
+    .all();
+
   const rounds = groupIntoRounds(expandSlots(plans, { from, to, timeZone: camp.timezone }, departed));
-  return plannedReminders({
-    campId: camp.id,
-    rounds,
-    states: slotStates(events, resolved),
-    now,
-    intervalMin: settings.intervalMin,
-  });
+  return [
+    ...plannedReminders({
+      campId: camp.id,
+      rounds,
+      states: slotStates(events, resolved),
+      now,
+      intervalMin: settings.intervalMin,
+    }),
+    // Tick checks ring at 09:00 on their day (M4.3); counts only, like the rounds.
+    ...plannedCheckReminders({
+      campId: camp.id,
+      checks: dueChecks(tickRows.map(chainFields), { timeZone: camp.timezone, endsOn: camp.endsOn }),
+      timeZone: camp.timezone,
+      now,
+    }),
+  ];
 }

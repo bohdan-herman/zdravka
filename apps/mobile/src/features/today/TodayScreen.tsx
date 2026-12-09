@@ -2,7 +2,7 @@ import { childCount, slotKey, stateOf, type RoundProgress, type Slot } from '@zd
 import { theme } from '@zdravka/tokens/native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
-import { ChevronRight, Sun } from 'lucide-react-native';
+import { ChevronRight, SearchCheck, Sun } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,6 +22,7 @@ import { AppText } from '../../ui/AppText';
 import { Button } from '../../ui/Button';
 import { Callout } from '../../ui/Callout';
 import { EmptyState } from '../../ui/EmptyState';
+import { Fab } from '../../ui/Fab';
 import { formatClock, formatInstant } from '../../ui/format';
 import { ProgressRing } from '../../ui/ProgressRing';
 import { SkeletonRows } from '../../ui/Skeleton';
@@ -31,6 +32,8 @@ import { recordDose } from './dose-repo';
 import { DoseRow } from './DoseRow';
 import type { SwipeOutcome } from './swipe';
 import { recordedToast, todaySubtitle } from './today-format';
+import { checkLabel } from '../diary/follow-up-form';
+import { useDueChecks, type CheckItem } from './useDueChecks';
 import { useTodayData, type DoubleDoseAlert, type TodayData } from './useTodayData';
 
 /** The hint line shows until three swipes were committed (03 § Dose row). */
@@ -41,6 +44,8 @@ const HINT_MAX_FONT_SCALE = 1.5;
 const HIGHLIGHT_MS = 1_000;
 /** At most two callouts stack; more collapse (03 § Callout). */
 const MAX_CALLOUTS = 2;
+/** iOS native tabs draw over the content; the FAB and the last row clear the bar. */
+const IOS_TAB_BAR = 64;
 
 function RoundHeader({ progress, highlighted }: { progress: RoundProgress; highlighted: boolean }) {
   const colors = useColors();
@@ -182,6 +187,7 @@ export function TodayScreen({ camp }: { camp: LocalCamp }) {
   const toast = useToast();
   const reminders = useReminders();
   const data = useTodayData(camp);
+  const { checks } = useDueChecks(camp, data.today);
   const highlighted = useHighlightedRound();
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const prefRows = useLiveQuery(database.db.select().from(settings));
@@ -357,7 +363,7 @@ export function TodayScreen({ camp }: { camp: LocalCamp }) {
   };
 
   let body: React.ReactNode;
-  if (!data.hasPlans && data.rounds.length === 0) {
+  if (!data.hasPlans && data.rounds.length === 0 && checks.length === 0) {
     body =
       camp.lastSyncAt === null ? (
         <View
@@ -383,6 +389,14 @@ export function TodayScreen({ camp }: { camp: LocalCamp }) {
     body = (
       <View style={{ gap: theme.space[4] }}>
         {active.map((progress) => renderRound(progress, true))}
+        {checks.length > 0 ? (
+          <View>
+            <SectionTitle title="Kontroly" />
+            {checks.map((item) => (
+              <CheckRow key={`${item.tickId}:${item.check}`} item={item} data={data} />
+            ))}
+          </View>
+        ) : null}
         {later.length > 0 ? (
           <View>
             <SectionTitle title="Další kola" />
@@ -401,34 +415,81 @@ export function TodayScreen({ camp }: { camp: LocalCamp }) {
     );
   }
 
+  const tabBar = Platform.OS === 'ios' ? insets.bottom + IOS_TAB_BAR : 0;
   return (
-    <ScrollView
-      contentInsetAdjustmentBehavior="automatic"
-      style={{ backgroundColor: colors.bgCanvas }}
-      contentContainerStyle={{
-        paddingTop: theme.space[2],
-        // Room for the *Zapsat* button over the last row (A1).
-        paddingBottom: theme.space[24] + theme.space[6] + (Platform.OS === 'android' ? insets.bottom : 0),
-        gap: theme.space[4],
-      }}
-    >
-      {header}
-      <View style={{ paddingHorizontal: theme.screenMargin }}>
-        <AppText tone="secondary">{todaySubtitle(data.today, camp)}</AppText>
-      </View>
-      {callouts.length > 0 ? (
-        <View style={{ paddingHorizontal: theme.screenMargin, gap: theme.space[2] }}>
-          {callouts.slice(0, MAX_CALLOUTS)}
-          {callouts.length > MAX_CALLOUTS ? (
-            <AppText
-              variant="footnote"
-              tone="secondary"
-            >{`Další upozornění (${callouts.length - MAX_CALLOUTS})`}</AppText>
-          ) : null}
+    <View style={{ flex: 1 }}>
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        style={{ backgroundColor: colors.bgCanvas }}
+        contentContainerStyle={{
+          paddingTop: theme.space[2],
+          // Room for the *Zapsat* button over the last row (A1: 120 pt).
+          paddingBottom: theme.space[24] + theme.space[6] + (Platform.OS === 'android' ? insets.bottom : 0),
+          gap: theme.space[4],
+        }}
+      >
+        {header}
+        <View style={{ paddingHorizontal: theme.screenMargin }}>
+          <AppText tone="secondary">{todaySubtitle(data.today, camp)}</AppText>
         </View>
-      ) : null}
-      {body}
-    </ScrollView>
+        {callouts.length > 0 ? (
+          <View style={{ paddingHorizontal: theme.screenMargin, gap: theme.space[2] }}>
+            {callouts.slice(0, MAX_CALLOUTS)}
+            {callouts.length > MAX_CALLOUTS ? (
+              <AppText
+                variant="footnote"
+                tone="secondary"
+              >{`Další upozornění (${callouts.length - MAX_CALLOUTS})`}</AppText>
+            ) : null}
+          </View>
+        ) : null}
+        {body}
+      </ScrollView>
+      <Fab bottom={tabBar} onPress={() => router.push('/compose')} />
+    </View>
+  );
+}
+
+function CheckRow({ item, data }: { item: CheckItem; data: TodayData }) {
+  const colors = useColors();
+  const child = data.children.get(item.childId);
+  if (!child) return null;
+  const name = `${child.firstName} ${child.lastName}`;
+  const line = [`Klíště${item.region ? `, ${item.region}` : ''}`, checkLabel(item.check)].join(' · ');
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${name}, ${line}, ${item.overdue ? 'po termínu' : 'dnes'}`}
+      onPress={() =>
+        router.push({ pathname: '/today/check', params: { tickId: item.tickId, check: item.check } })
+      }
+      style={({ pressed }) => ({
+        minHeight: theme.size.rowDouble,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: theme.space[3],
+        paddingHorizontal: theme.screenMargin,
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        borderBottomColor: colors.borderSubtle,
+        backgroundColor: pressed ? colors.bgControl : 'transparent',
+      })}
+    >
+      <SearchCheck size={theme.size.iconMd} color={colors.textSecondary} strokeWidth={theme.iconStroke} />
+      <View style={{ flex: 1 }}>
+        <AppText weight="semibold">{name}</AppText>
+        <AppText variant="footnote" tone="secondary">
+          {line}
+        </AppText>
+      </View>
+      <AppText
+        variant="footnote"
+        weight={item.overdue ? 'bold' : 'regular'}
+        tone={item.overdue ? 'warning' : 'secondary'}
+      >
+        {item.overdue ? 'PO TERMÍNU' : 'dnes'}
+      </AppText>
+      <ChevronRight size={theme.size.iconMd} color={colors.textTertiary} strokeWidth={theme.iconStroke} />
+    </Pressable>
   );
 }
 

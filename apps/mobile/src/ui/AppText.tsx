@@ -23,13 +23,22 @@ type Props = Omit<TextProps, 'style' | 'maxFontSizeMultiplier'> & {
   tone?: TextTone;
   weight?: FontWeight;
   tabular?: boolean;
+  /** Corrected diary entries stay visible, struck through (US-11). */
+  strikethrough?: boolean;
   children: ReactNode;
 };
 
 const TITLE_ROLES: readonly TypeRole[] = ['title3', 'title2', 'title1', 'display'];
 
 /** Text in a type role from the design tokens, with the role's Dynamic Type cap. */
-export function AppText({ variant = 'body', tone = 'primary', weight, tabular = false, ...props }: Props) {
+export function AppText({
+  variant = 'body',
+  tone = 'primary',
+  weight,
+  tabular = false,
+  strikethrough = false,
+  ...props
+}: Props) {
   const { colors, fontsLoaded } = useUiTheme();
   const { fontSize, lineHeight, letterSpacing, maxFontSizeMultiplier } = theme.type[variant];
   const color = {
@@ -58,6 +67,7 @@ export function AppText({ variant = 'body', tone = 'primary', weight, tabular = 
         color,
         ...fontStyle(weight ?? (TITLE_ROLES.includes(variant) ? 'bold' : 'regular'), fontsLoaded),
         ...(tabular ? { fontVariant: ['tabular-nums'] } : {}),
+        ...(strikethrough ? { textDecorationLine: 'line-through' } : {}),
       }}
     />
   );
