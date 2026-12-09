@@ -14,7 +14,8 @@ const SiteverifyResponse = z.object({
  * Server-side Turnstile check (M7.2b, T-42). Tokens are single-use and
  * expire after 5 minutes; a replay fails at Cloudflare (`timeout-or-duplicate`).
  * With real keys the hostname and action must match; Cloudflare's test keys
- * answer `example.com` and no action, so those checks apply only in production.
+ * answer `example.com` and no action, so the caller turns the checks off for
+ * a test secret, which only development accepts (L-2).
  */
 export async function verifyTurnstile(
   input: { secret: string; token: string; expectedHostname: string; strict: boolean },

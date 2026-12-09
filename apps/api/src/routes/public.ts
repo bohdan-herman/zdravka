@@ -1,5 +1,6 @@
 import { DemoParentLinkRequest } from '@zdravka/contracts';
 import { Hono } from 'hono';
+import { isTurnstileTestSecret } from '../config.ts';
 import { ApiError } from '../http/errors.ts';
 import { parseJson } from '../http/parse.ts';
 import { clientIp, enforceLimit } from '../http/rate-limit.ts';
@@ -25,7 +26,8 @@ export const publicRoutes = new Hono<AppEnv>().use(withPrisma).post('/demo-paren
     secret,
     token: turnstileToken,
     expectedHostname: new URL(config.PUBLIC_BASE_URL).hostname,
-    strict: config.APP_ENV === 'production',
+    // L-2: strictness follows the key; test secrets exist only in development (readConfig).
+    strict: !isTurnstileTestSecret(secret),
   });
   if (!verified) throw new ApiError(403, 'turnstile_failed', 'Verification failed');
   const requester = await demoRequesterHash(config.BETTER_AUTH_SECRET, clientIp(c));

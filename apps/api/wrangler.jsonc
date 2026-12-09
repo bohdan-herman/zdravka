@@ -10,8 +10,10 @@
 //
 // Bindings arrive with the milestone that first uses them: FILES (R2, EU
 // jurisdiction) and RL_PARENT in M5, the Cron Trigger in M6.5, RL_DEMO and
-// DEMO_DAILY_CAP in M7.1. Optional secrets: EXPO_ACCESS_TOKEN (without it
-// Android push is off), TURNSTILE_SECRET_KEY (without it the web demo is off).
+// DEMO_DAILY_CAP in M7.1. Switchable secrets (M8, security M-3): EXPO_ACCESS_TOKEN
+// (Android push) and TURNSTILE_SECRET_KEY (web demo; a real key outside
+// development) are required like BETTER_AUTH_SECRET, so a deploy fails until
+// each is set; the value `off` switches the feature off on purpose.
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "zdravka",
@@ -64,8 +66,9 @@
   // M6.5: daily retention purge and housekeeping at 02:00 UTC, production only (docs/infra/cloudflare.md).
   "triggers": { "crons": ["0 2 * * *"] },
 
-  // Declared so `wrangler types` gives the same Env with or without a local .dev.vars.
-  "secrets": { "required": ["BETTER_AUTH_SECRET"] },
+  // Declared so `wrangler types` gives the same Env with or without a local .dev.vars,
+  // and so a deploy fails while one is unset. env.preview does not inherit this list.
+  "secrets": { "required": ["BETTER_AUTH_SECRET", "TURNSTILE_SECRET_KEY", "EXPO_ACCESS_TOKEN"] },
 
   "vars": {
     "APP_ENV": "production",
@@ -96,7 +99,7 @@
       "r2_buckets": [{ "binding": "FILES", "bucket_name": "zdravka-files-preview", "jurisdiction": "eu" }],
       // No cron on preview: the account's Cron Trigger budget is shared (docs/infra/cloudflare.md § 3).
       "triggers": { "crons": [] },
-      "secrets": { "required": ["BETTER_AUTH_SECRET"] },
+      "secrets": { "required": ["BETTER_AUTH_SECRET", "TURNSTILE_SECRET_KEY", "EXPO_ACCESS_TOKEN"] },
       "vars": {
         "APP_ENV": "preview",
         "PUBLIC_BASE_URL": "https://zdravka-preview.bohdan-herman.workers.dev",
