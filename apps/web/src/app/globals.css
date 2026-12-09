@@ -2,6 +2,14 @@
 @import '@zdravka/tokens/styles/tokens.css';
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
+/* next/font serves Atkinson Hyperlegible Next under a generated family name
+   with its size-adjusted fallback; the token stack keeps its system fallbacks.
+   `html.zd-fonts` outranks the token's `:root` declaration. */
+html.zd-fonts {
+  --zd-font-sans:
+    var(--font-atkinson-next), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
 /* The token focus ring for keyboard focus everywhere (02-design-system.md § 6). */
 @layer base {
   :focus-visible {
