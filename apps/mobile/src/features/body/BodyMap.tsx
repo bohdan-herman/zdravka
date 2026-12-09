@@ -1,7 +1,6 @@
 import type { BodyPoint } from '@zdravka/contracts';
 import { BODY_PATH, BODY_VIEWBOX, regionLabel, type BodyView } from '@zdravka/domain';
 import { theme } from '@zdravka/tokens/native';
-import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useRef } from 'react';
 import { View } from 'react-native';
 import {
@@ -19,7 +18,8 @@ import Animated, {
 import Svg, { Circle, Path, Text as SvgText } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 import { AppText } from '../../ui/AppText';
-import { useColors } from '../../ui/theme';
+import { haptic } from '../../ui/haptics';
+import { useUiTheme } from '../../ui/theme';
 import { BODY_ASPECT, bodySummary, DRAG_LIFT_PT, pointAt } from './body-map';
 
 /** Long press before a pin drops (03 § Body map). */
@@ -33,6 +33,18 @@ const SIDE_MARK_Y = 200;
 const SIDE_MARK_INSET = 6;
 /** Below this movement (normalised) a drag does not re-render. */
 const MOVE_EPSILON = 0.004;
+/** The number inside a 22 pt pin; a graphic size, smaller than any text role. */
+const PIN_NUMBER_SIZE = 11;
+
+/**
+ * SVG text takes the weight as a font family like any RN text (02 § 2,
+ * mi-M5); the system font carries the weight only if the family failed to load.
+ */
+function svgFont(weight: 'regular' | 'bold', fontsLoaded: boolean) {
+  return fontsLoaded
+    ? { fontFamily: theme.fontFamily[weight] }
+    : { fontWeight: weight === 'bold' ? ('bold' as const) : ('normal' as const) };
+}
 
 export type NumberedPin = { point: BodyPoint; number: number };
 
@@ -54,7 +66,7 @@ type Props = {
  * the pin through the region list next to the map.
  */
 export function BodyMap({ view, width, point = null, onChange, pins = [] }: Props) {
-  const colors = useColors();
+  const { colors, fontsLoaded } = useUiTheme();
   const reducedMotion = useReducedMotion();
   const height = width * BODY_ASPECT;
   const scale = width / BODY_VIEWBOX.width;
@@ -80,13 +92,13 @@ export function BodyMap({ view, width, point = null, onChange, pins = [] }: Prop
         return;
       }
       if (dropped) {
-        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        haptic('pinDrop');
         if (!reducedMotion) {
           drop.set(0);
           drop.set(withSpring(1, theme.spring.pin));
         }
       } else if (previous?.region !== next.region) {
-        void Haptics.selectionAsync();
+        haptic('pinRegion');
       }
       last.current = next;
       onChange(next);
@@ -133,14 +145,21 @@ export function BodyMap({ view, width, point = null, onChange, pins = [] }: Prop
     >
       <Svg width={width} height={height} viewBox={`0 0 ${BODY_VIEWBOX.width} ${BODY_VIEWBOX.height}`}>
         <Path d={BODY_PATH} fill={colors.bodyFill} stroke={colors.bodyStroke} strokeWidth={1.5 / scale} />
-        <SvgText x={SIDE_MARK_INSET} y={SIDE_MARK_Y} fill={colors.textSecondary} fontSize={14 / scale}>
+        <SvgText
+          x={SIDE_MARK_INSET}
+          y={SIDE_MARK_Y}
+          fill={colors.textSecondary}
+          fontSize={theme.type.caption.fontSize / scale}
+          {...svgFont('regular', fontsLoaded)}
+        >
           {markLeft}
         </SvgText>
         <SvgText
           x={BODY_VIEWBOX.width - SIDE_MARK_INSET}
           y={SIDE_MARK_Y}
           fill={colors.textSecondary}
-          fontSize={14 / scale}
+          fontSize={theme.type.caption.fontSize / scale}
+          {...svgFont('regular', fontsLoaded)}
           textAnchor="end"
         >
           {markRight}
@@ -162,8 +181,8 @@ export function BodyMap({ view, width, point = null, onChange, pins = [] }: Prop
             x={pin.point.x * BODY_VIEWBOX.width}
             y={pin.point.y * BODY_VIEWBOX.height + 4 / scale}
             fill={colors.pinRing}
-            fontSize={11 / scale}
-            fontWeight="bold"
+            fontSize={PIN_NUMBER_SIZE / scale}
+            {...svgFont('bold', fontsLoaded)}
             textAnchor="middle"
           >
             {String(pin.number)}

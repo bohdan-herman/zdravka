@@ -12,11 +12,7 @@ jest.mock('react-native-gesture-handler', () => ({
 jest.mock('react-native-worklets', () => ({
   scheduleOnRN: (fn: (...args: unknown[]) => void, ...args: unknown[]) => fn(...args),
 }));
-jest.mock('expo-haptics', () => ({
-  selectionAsync: jest.fn(),
-  impactAsync: jest.fn(),
-  ImpactFeedbackStyle: { Medium: 'medium' },
-}));
+jest.mock('../../ui/haptics', () => ({ haptic: jest.fn() }));
 
 describe('BodyPlacePicker (M4.2, 03 § Body map)', () => {
   it('places the pin from the region list, the screen-reader path', async () => {
