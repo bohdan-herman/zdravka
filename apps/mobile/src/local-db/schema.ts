@@ -154,6 +154,7 @@ export const parentLinks = sqliteTable(
     expiresAt: text('expires_at').notNull(),
     lastUsedAt: text('last_used_at'),
     revokedAt: text('revoked_at'),
+    reportLockedAt: text('report_locked_at'),
     createdAt: text('created_at').notNull(),
   },
   (t) => [index('parent_links_child').on(t.campId, t.childId)],

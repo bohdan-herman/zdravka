@@ -1,7 +1,13 @@
 import { formatIsoDate } from '../../ui/format';
 
 export type LinkStatusInput = {
-  link: { createdAt: string; lastUsedAt: string | null; revokedAt: string | null; expiresAt: string } | null;
+  link: {
+    createdAt: string;
+    lastUsedAt: string | null;
+    revokedAt: string | null;
+    expiresAt: string;
+    reportLockedAt?: string | null;
+  } | null;
   questionnaireAt: string | null;
   declarationAt: string | null;
 };
@@ -20,10 +26,15 @@ export function linkStatus(
     link.lastUsedAt ? `otevřeno ${day(link.lastUsedAt)}` : 'zatím neotevřeno',
     questionnaireAt ? 'dotazník vyplněn' : null,
     declarationAt ? 'prohlášení podepsáno' : null,
+    link.reportLockedAt ? 'zpráva zamčená' : null,
   ]
     .filter(Boolean)
     .join(' · ');
 }
+
+/** H-2: five wrong birth dates locked the family report behind this link; only a new link opens it. */
+export const REPORT_LOCKED_NOTE =
+  'Rodič pětkrát zadal špatné datum narození, zpráva je pro tento odkaz zamčená. Pošlete mu nový odkaz.';
 
 /** The prefilled Czech share message; the link is for this one child only. */
 export function shareMessage(firstName: string, campName: string, url: string): string {

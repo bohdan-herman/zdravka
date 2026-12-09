@@ -26,6 +26,18 @@ describe('parent link status (A10)', () => {
     );
   });
 
+  it('says when the report is locked for the link (H-2)', () => {
+    const text = linkStatus(
+      {
+        link: { ...link, reportLockedAt: '2026-07-26T10:00:00Z' },
+        questionnaireAt: null,
+        declarationAt: null,
+      },
+      now,
+    );
+    expect(text).toMatch(/ · zpráva zamčená$/);
+  });
+
   it('shares the link with a first name only', () => {
     expect(shareMessage('Tomáš', 'Bobří řeka 2026', 'https://x/f#t=abc')).toContain(
       'pro Tomáš (Bobří řeka 2026)',

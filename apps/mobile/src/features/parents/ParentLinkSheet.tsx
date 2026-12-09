@@ -13,7 +13,7 @@ import { AppText } from '../../ui/AppText';
 import { Button } from '../../ui/Button';
 import { Callout } from '../../ui/Callout';
 import { Screen } from '../../ui/Screen';
-import { linkStatus, shareMessage } from './link-status';
+import { linkStatus, REPORT_LOCKED_NOTE, shareMessage } from './link-status';
 
 /**
  * 04 § A10 — *Odkaz pro rodiče* (US-13). Creating needs the server (the
@@ -90,6 +90,7 @@ export function ParentLinkSheet({ camp, childId }: { camp: LocalCamp; childId: s
           declarationAt: latest('declaration'),
         })}
       </AppText>
+      {active && link.reportLockedAt ? <Callout variant="warning" title={REPORT_LOCKED_NOTE} /> : null}
       {!online ? <Callout variant="info" title="Odkaz se vytváří na serveru, potřebuje signál." /> : null}
       {failed ? <Callout variant="danger" title="Odkaz se nepodařilo vytvořit. Zkuste to znovu." /> : null}
       <View style={{ gap: theme.space[2] }}>
