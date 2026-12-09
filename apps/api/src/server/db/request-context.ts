@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import type { Prisma, PrismaClient } from '../../generated/prisma/client.ts';
+import type { Prisma } from '../../generated/prisma/client.ts';
+import type { AppPrismaClient } from './client.ts';
 
 /**
  * Who the database work runs for. RLS policies read the matching
@@ -22,7 +23,7 @@ export const REQUEST_TX_OPTIONS = { maxWait: 2_000, timeout: 5_000 } as const;
  * use the `tx` passed to `fn`; nothing runs outside it.
  */
 export async function withRequestContext<T>(
-  prisma: PrismaClient,
+  prisma: AppPrismaClient,
   actor: Actor,
   fn: (tx: Tx) => Promise<T>,
 ): Promise<T> {

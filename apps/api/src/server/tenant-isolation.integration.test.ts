@@ -1,0 +1,343 @@
+import { CampListResponse } from '@zdravka/contracts';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { Prisma } from '../generated/prisma/client.ts';
+import { api, campWithTeam, newStaff, type Staff } from '../test/api.ts';
+import { testPrisma } from '../test/db.ts';
+import { withRequestContext, type Actor, type Tx } from './db/request-context.ts';
+import { sha256 } from './security/tokens.ts';
+
+/**
+ * M1.4 — tenant-isolation suite (threat model T-12, T-13, T-32).
+ *
+ * Two camps, A and B, each with a medic and a leader, and a record in every
+ * camp-scoped table of camp B. Then, for every table:
+ *   1. directly in Postgres as zdravka_app (RLS only, no application code):
+ *      A's medic, A's leader, a parent link of camp A and a transaction
+ *      without an actor see none of B's rows and cannot write into B;
+ *   2. leaders see no medic-only rows of their own camp;
+ *   3. through the API: A cannot list, read or change B's data.
+ * Later milestones add their endpoints to the API part.
+ */
+
+const CAMP_TABLES = [
+  'camps',
+  'camp_members',
+  'camp_invites',
+  'children',
+  'medication_plans',
+  'dose_events',
+  'diary_entries',
+  'parent_links',
+  'parent_submissions',
+  'submission_reviews',
+  'child_documents',
+  'applied_mutations',
+  'sync_changes',
+  'audit_events',
+] as const;
+type CampTable = (typeof CAMP_TABLES)[number];
+
+/** Rows a leader must never see, even in their own camp (T-13). */
+const MEDIC_ONLY_TABLES: CampTable[] = [
+  'camp_invites',
+  'parent_links',
+  'parent_submissions',
+  'submission_reviews',
+  'child_documents',
+];
+
+const campColumn = (table: CampTable) => (table === 'camps' ? 'id' : 'camp_id');
+
+async function countInCamp(tx: Tx, table: CampTable, campId: string): Promise<number> {
+  // Table and column names come from the constant list above, never from input.
+  const rows = await tx.$queryRaw<{ n: number }[]>(
+    Prisma.sql`select count(*)::int as n from ${Prisma.raw(`public.${table}`)}
+               where ${Prisma.raw(campColumn(table))} = ${campId}::uuid`,
+  );
+  return rows[0]?.n ?? -1;
+}
+
+type Seeded = {
+  campId: string;
+  medic: Staff;
+  leader: Staff;
+  childId: string;
+  planId: string;
+  linkId: string;
+  submissionId: string;
+};
+
+/** One row in every camp-scoped table, written under RLS as the camp's own actors. */
+async function seedCamp(prisma: ReturnType<typeof testPrisma>): Promise<Seeded> {
+  const { camp, medic, leader } = await campWithTeam();
+  const asMedic: Actor = { kind: 'member', userId: medic.userId };
+  const ids = {
+    child: crypto.randomUUID(),
+    plan: crypto.randomUUID(),
+    link: crypto.randomUUID(),
+    submission: crypto.randomUUID(),
+    device: crypto.randomUUID(),
+  };
+
+  await withRequestContext(prisma, asMedic, async (tx) => {
+    await tx.$executeRaw`
+      insert into public.children (id, camp_id, first_name, last_name, birth_date, created_by_id)
+      values (${ids.child}::uuid, ${camp.id}::uuid, 'Tomáš', 'Novák', '2015-03-02', ${medic.userId}::uuid)`;
+    await tx.$executeRaw`
+      insert into public.medication_plans (id, camp_id, child_id, drug_name, dose_text, route, schedule_times, starts_on)
+      values (${ids.plan}::uuid, ${camp.id}::uuid, ${ids.child}::uuid, 'Zyrtec', '1 tableta', 'oral', array['07:30'], '2026-07-11')`;
+    await tx.$executeRaw`
+      insert into public.dose_events (id, camp_id, child_id, plan_id, slot_at, status, recorded_by_id, recorded_by_name, device_id, recorded_at)
+      values (gen_random_uuid(), ${camp.id}::uuid, ${ids.child}::uuid, ${ids.plan}::uuid, now(), 'given',
+              ${medic.userId}::uuid, 'Tereza', ${ids.device}::uuid, now())`;
+    await tx.$executeRaw`
+      insert into public.diary_entries (id, camp_id, child_id, kind, occurred_at, summary, recorded_by_id, recorded_by_name, device_id, recorded_at, parent_visible)
+      values (gen_random_uuid(), ${camp.id}::uuid, ${ids.child}::uuid, 'observation', now(), 'Bolí ho břicho',
+              ${medic.userId}::uuid, 'Tereza', ${ids.device}::uuid, now(), false)`;
+    await tx.$executeRaw`
+      insert into public.parent_links (id, camp_id, child_id, token_hash, created_by_id, expires_at)
+      values (${ids.link}::uuid, ${camp.id}::uuid, ${ids.child}::uuid, ${await sha256(crypto.randomUUID())},
+              ${medic.userId}::uuid, now() + interval '30 days')`;
+    await tx.$executeRaw`
+      insert into public.child_documents (id, camp_id, child_id, kind, object_key, content_type, byte_size, sha256, uploaded_by_user_id)
+      values (gen_random_uuid(), ${camp.id}::uuid, ${ids.child}::uuid, 'health_certificate',
+              ${`camps/${camp.id}/children/${ids.child}/${crypto.randomUUID()}`}, 'image/jpeg', 1000,
+              ${await sha256('file')}, ${medic.userId}::uuid)`;
+    await tx.$executeRaw`
+      insert into public.devices (id, user_id, platform, app_version) values (${ids.device}::uuid, ${medic.userId}::uuid, 'android', '0.1.0')`;
+    await tx.$executeRaw`
+      insert into public.applied_mutations (mutation_id, camp_id, user_id, device_id, result)
+      values (gen_random_uuid(), ${camp.id}::uuid, ${medic.userId}::uuid, ${ids.device}::uuid, '{"status":"applied"}')`;
+  });
+  await withRequestContext(
+    prisma,
+    { kind: 'parent', parentLinkId: ids.link },
+    (tx) =>
+      tx.$executeRaw`
+      insert into public.parent_submissions (id, camp_id, child_id, parent_link_id, kind, payload, client_submission_id)
+      values (${ids.submission}::uuid, ${camp.id}::uuid, ${ids.child}::uuid, ${ids.link}::uuid, 'update', '{}', gen_random_uuid())`,
+  );
+  await withRequestContext(
+    prisma,
+    asMedic,
+    (tx) =>
+      tx.$executeRaw`
+      insert into public.submission_reviews (id, camp_id, submission_id, outcome, reviewed_by_id, reviewed_by_name, device_id, recorded_at)
+      values (gen_random_uuid(), ${camp.id}::uuid, ${ids.submission}::uuid, 'accepted', ${medic.userId}::uuid, 'Tereza',
+              ${ids.device}::uuid, now())`,
+  );
+
+  return {
+    campId: camp.id,
+    medic,
+    leader,
+    childId: ids.child,
+    planId: ids.plan,
+    linkId: ids.link,
+    submissionId: ids.submission,
+  };
+}
+
+describe('tenant isolation (M1.4)', () => {
+  const prisma = testPrisma(2);
+  let a: Seeded;
+  let b: Seeded;
+
+  beforeAll(async () => {
+    a = await seedCamp(prisma);
+    b = await seedCamp(prisma);
+  });
+  afterAll(() => prisma.$disconnect());
+
+  describe('in Postgres as zdravka_app (RLS alone)', () => {
+    const actors = (): [string, Actor][] => [
+      ["camp A's medic", { kind: 'member', userId: a.medic.userId }],
+      ["camp A's leader", { kind: 'member', userId: a.leader.userId }],
+      ['a parent link of camp A', { kind: 'parent', parentLinkId: a.linkId }],
+    ];
+
+    it("every seeded table has rows in camp B for B's medic", async () => {
+      for (const table of CAMP_TABLES.filter((t) => t !== 'sync_changes')) {
+        const n = await withRequestContext(prisma, { kind: 'member', userId: b.medic.userId }, (tx) =>
+          countInCamp(tx, table, b.campId),
+        );
+        expect(n, table).toBeGreaterThan(0);
+      }
+    });
+
+    it.each(CAMP_TABLES)("no other actor sees camp B's %s", async (table) => {
+      for (const [name, actor] of actors()) {
+        const n = await withRequestContext(prisma, actor, (tx) => countInCamp(tx, table, b.campId));
+        expect(n, name).toBe(0);
+      }
+    });
+
+    it('a transaction without an actor sees nothing at all', async () => {
+      await prisma.$transaction(async (tx) => {
+        for (const table of [...CAMP_TABLES, 'profiles', 'devices', 'purge_log'] as const) {
+          if (table === 'purge_log') {
+            await expect(tx.$queryRaw`select count(*) from public.purge_log`).rejects.toThrow(
+              /permission denied/,
+            );
+            continue;
+          }
+          const rows = await tx.$queryRaw<{ n: number }[]>(
+            Prisma.sql`select count(*)::int as n from ${Prisma.raw(`public.${table}`)}`,
+          );
+          expect(rows[0]?.n, table).toBe(0);
+        }
+      });
+    });
+
+    it.each(MEDIC_ONLY_TABLES)("a leader does not see their own camp's %s", async (table) => {
+      const n = await withRequestContext(prisma, { kind: 'member', userId: a.leader.userId }, (tx) =>
+        countInCamp(tx, table, a.campId),
+      );
+      expect(n).toBe(0);
+    });
+
+    it("a parent link sees only its own child's records, never hidden diary entries", async () => {
+      await withRequestContext(prisma, { kind: 'parent', parentLinkId: a.linkId }, async (tx) => {
+        expect(await countInCamp(tx, 'children', a.campId)).toBe(1);
+        expect(await countInCamp(tx, 'diary_entries', a.campId)).toBe(0); // seeded with parent_visible = false
+        expect(await countInCamp(tx, 'camps', a.campId)).toBe(0);
+        expect(await countInCamp(tx, 'camp_members', a.campId)).toBe(0);
+      });
+    });
+
+    it("profiles of camp B's team are invisible to camp A", async () => {
+      const visible = await withRequestContext(prisma, { kind: 'member', userId: a.medic.userId }, (tx) =>
+        tx.profile.findMany({
+          where: { id: { in: [b.medic.userId, b.leader.userId] } },
+          select: { id: true },
+        }),
+      );
+      expect(visible).toEqual([]);
+    });
+
+    it('devices of another user are invisible, even in the same camp', async () => {
+      const n = await withRequestContext(prisma, { kind: 'member', userId: a.leader.userId }, (tx) =>
+        tx.device.count({ where: { userId: a.medic.userId } }),
+      );
+      expect(n).toBe(0);
+    });
+
+    const writes: [string, (tx: Tx) => Promise<unknown>][] = [
+      [
+        'insert a child into camp B',
+        (tx) => tx.$executeRaw`
+          insert into public.children (id, camp_id, first_name, last_name, birth_date)
+          values (gen_random_uuid(), ${b.campId}::uuid, 'X', 'Y', '2015-01-01')`,
+      ],
+      [
+        'record a dose in camp B',
+        (tx) => tx.$executeRaw`
+          insert into public.dose_events (id, camp_id, child_id, plan_id, status, recorded_by_id, recorded_by_name, device_id, recorded_at)
+          values (gen_random_uuid(), ${b.campId}::uuid, ${b.childId}::uuid, ${b.planId}::uuid, 'given',
+                  ${a.medic.userId}::uuid, 'X', gen_random_uuid(), now())`,
+      ],
+      [
+        'append a diary entry in camp B',
+        (tx) => tx.$executeRaw`
+          insert into public.diary_entries (id, camp_id, child_id, kind, occurred_at, summary, recorded_by_id, recorded_by_name, device_id, recorded_at)
+          values (gen_random_uuid(), ${b.campId}::uuid, ${b.childId}::uuid, 'observation', now(), 'x',
+                  ${a.medic.userId}::uuid, 'X', gen_random_uuid(), now())`,
+      ],
+      [
+        'create an invite to camp B',
+        (tx) => tx.$executeRaw`
+          insert into public.camp_invites (camp_id, role, token_hash, created_by_id, expires_at)
+          values (${b.campId}::uuid, 'medic', ${new Uint8Array(32)}, ${a.medic.userId}::uuid, now() + interval '1 day')`,
+      ],
+      [
+        'write an audit event into camp B',
+        (tx) => tx.$executeRaw`
+          insert into public.audit_events (camp_id, action, actor_user_id)
+          values (${b.campId}::uuid, 'member_invited', ${a.medic.userId}::uuid)`,
+      ],
+    ];
+
+    it.each(writes)('camp A cannot %s', async (_, write) => {
+      await expect(
+        withRequestContext(prisma, { kind: 'member', userId: a.medic.userId }, write),
+      ).rejects.toThrow();
+    });
+
+    it("updates and deletes of camp B's rows touch nothing", async () => {
+      const changed = await withRequestContext(
+        prisma,
+        { kind: 'member', userId: a.medic.userId },
+        async (tx) => [
+          await tx.$executeRaw`update public.camps set name = 'x' where id = ${b.campId}::uuid`,
+          await tx.$executeRaw`update public.children set first_name = 'x' where camp_id = ${b.campId}::uuid`,
+          await tx.$executeRaw`delete from public.children where camp_id = ${b.campId}::uuid`,
+          await tx.$executeRaw`update public.camp_members set role = 'leader' where camp_id = ${b.campId}::uuid`,
+          await tx.$executeRaw`update public.parent_links set revoked_at = now() where camp_id = ${b.campId}::uuid`,
+        ],
+      );
+      expect(changed).toEqual([0, 0, 0, 0, 0]);
+    });
+
+    it('a leader cannot change medic-only rows of their own camp', async () => {
+      const changed = await withRequestContext(
+        prisma,
+        { kind: 'member', userId: a.leader.userId },
+        async (tx) => [
+          await tx.$executeRaw`update public.camps set name = 'x' where id = ${a.campId}::uuid`,
+          await tx.$executeRaw`update public.children set first_name = 'x' where camp_id = ${a.campId}::uuid`,
+          await tx.$executeRaw`update public.camp_members set role = 'medic' where camp_id = ${a.campId}::uuid`,
+        ],
+      );
+      expect(changed).toEqual([0, 0, 0]);
+    });
+
+    it('append-only records cannot be updated or deleted, not even by their medic', async () => {
+      for (const statement of [
+        Prisma.sql`update public.dose_events set note = 'x' where camp_id = ${a.campId}::uuid`,
+        Prisma.sql`delete from public.diary_entries where camp_id = ${a.campId}::uuid`,
+      ]) {
+        await expect(
+          withRequestContext(prisma, { kind: 'member', userId: a.medic.userId }, (tx) =>
+            tx.$executeRaw(statement),
+          ),
+        ).rejects.toThrow();
+      }
+    });
+  });
+
+  describe('through the API', () => {
+    it("camp A's medic can neither list nor read camp B", async () => {
+      const list = await api(a.medic, 'GET', '/camps');
+      expect(CampListResponse.parse(await list.json()).camps.map((c) => c.id)).not.toContain(b.campId);
+      for (const path of [`/camps/${b.campId}`, `/camps/${b.campId}/members`]) {
+        expect((await api(a.medic, 'GET', path)).status, path).toBe(403);
+      }
+    });
+
+    it("camp A's medic cannot invite to, or manage the team of, camp B", async () => {
+      expect((await api(a.medic, 'POST', `/camps/${b.campId}/invites`, { role: 'medic' })).status).toBe(403);
+      const memberId = await withRequestContext(
+        prisma,
+        { kind: 'member', userId: b.medic.userId },
+        async (tx) => {
+          const member = await tx.campMember.findFirstOrThrow({
+            where: { campId: b.campId, userId: b.medic.userId },
+          });
+          return member.id;
+        },
+      );
+      expect(
+        (await api(a.medic, 'PATCH', `/camps/${b.campId}/members/${memberId}`, { revoked: true })).status,
+      ).toBe(403);
+      expect(
+        (await api(a.medic, 'PATCH', `/camps/${a.campId}/members/${memberId}`, { revoked: true })).status,
+      ).toBe(404);
+    });
+
+    it('a stranger without a camp is refused everywhere', async () => {
+      const stranger = await newStaff();
+      expect((await api(stranger, 'GET', `/camps/${a.campId}`)).status).toBe(403);
+      expect((await api(stranger, 'GET', `/camps/${a.campId}/members`)).status).toBe(403);
+    });
+  });
+});

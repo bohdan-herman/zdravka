@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import type { PrismaClient } from '../../generated/prisma/client.ts';
+import type { AppPrismaClient } from '../../server/db/client.ts';
 import { testPrisma } from '../../test/db.ts';
 import { withRequestContext, type Tx } from './request-context.ts';
 
@@ -10,7 +10,7 @@ const LINK = '0193f0a0-0000-7000-8000-0000000000c1';
 
 const State = z.object({ userId: z.string().nullable(), linkId: z.string().nullable(), pid: z.number() });
 
-async function state(db: PrismaClient | Tx) {
+async function state(db: AppPrismaClient | Tx) {
   const rows = await db.$queryRaw<unknown[]>`
     select nullif(current_setting('app.user_id', true), '') as "userId",
            nullif(current_setting('app.parent_link_id', true), '') as "linkId",
