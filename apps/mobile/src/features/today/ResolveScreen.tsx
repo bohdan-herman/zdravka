@@ -10,6 +10,7 @@ import { AppText } from '../../ui/AppText';
 import { Button } from '../../ui/Button';
 import { ChoiceGroup } from '../../ui/ChoiceGroup';
 import { formatClock, formatInstant } from '../../ui/format';
+import { GoneState } from '../../ui/GoneState';
 import { haptic } from '../../ui/haptics';
 import { InfoRow } from '../../ui/InfoRow';
 import { Screen } from '../../ui/Screen';
@@ -50,9 +51,10 @@ export function ResolveScreen({ camp, planId, slotAt }: { camp: LocalCamp; planI
   if (!loaded) return null;
   if (!plan || !child) {
     return (
-      <Screen>
-        <AppText>Lék nebo dítě už v táboře není.</AppText>
-      </Screen>
+      <GoneState
+        title="Lék nebo dítě už v táboře není."
+        text="Někdo je mezitím odebral. Rozhodnutí už není potřeba zapsat."
+      />
     );
   }
   const name = `${child.firstName} ${child.lastName}`;
