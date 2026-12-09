@@ -1,0 +1,19 @@
+import { ApiRequestError, NetworkError } from '../api/client';
+
+/**
+ * Plain-Czech cause and next step for a failed online action (03 § Error
+ * states: never *Něco se pokazilo* alone). Domain codes get their own text
+ * where the screen handles them.
+ */
+export function describeError(error: unknown): string {
+  if (error instanceof NetworkError)
+    return 'Telefon je offline nebo server neodpovídá. Zkuste to znovu, až bude signál.';
+  if (error instanceof ApiRequestError) {
+    if (error.status === 429) return 'Příliš mnoho pokusů za krátkou dobu. Zkuste to za minutu.';
+    if (error.status === 401)
+      return 'Přihlášení tohoto telefonu vypršelo. Požádejte zdravotníka o novou pozvánku.';
+    if (error.status === 403) return 'K tomu tento telefon nemá oprávnění.';
+    if (error.status >= 500) return 'Server teď nefunguje. Zkuste to za chvíli znovu.';
+  }
+  return 'Akce se nepovedla. Zkuste to znovu.';
+}

@@ -1,13 +1,14 @@
-import { colorsFor } from '@zdravka/tokens/native';
+import { theme, type ThemeColors } from '@zdravka/tokens/native';
 import { DefaultTheme, type Theme } from 'expo-router';
 
 /**
  * React Navigation theme from the design tokens (02-design-system.md § 9), so
- * headers, screen backgrounds and tints follow light and dark instead of
- * React Navigation's light default.
+ * headers, screen backgrounds and tints follow light, dark and more contrast,
+ * and header titles use Atkinson Hyperlegible Next once it has loaded.
  */
-export function navigationTheme(scheme: 'light' | 'dark'): Theme {
-  const colors = colorsFor(scheme);
+export function navigationTheme(scheme: 'light' | 'dark', colors: ThemeColors, fontsLoaded: boolean): Theme {
+  const family = (weight: 'regular' | 'semibold' | 'bold', fallback: Theme['fonts']['regular']) =>
+    fontsLoaded ? { fontFamily: theme.fontFamily[weight], fontWeight: 'normal' as const } : fallback;
   return {
     dark: scheme === 'dark',
     colors: {
@@ -18,6 +19,11 @@ export function navigationTheme(scheme: 'light' | 'dark'): Theme {
       border: colors.borderSubtle,
       notification: colors.dangerSolid,
     },
-    fonts: DefaultTheme.fonts,
+    fonts: {
+      regular: family('regular', DefaultTheme.fonts.regular),
+      medium: family('semibold', DefaultTheme.fonts.medium),
+      bold: family('bold', DefaultTheme.fonts.bold),
+      heavy: family('bold', DefaultTheme.fonts.heavy),
+    },
   };
 }

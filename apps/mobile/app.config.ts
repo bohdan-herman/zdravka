@@ -1,4 +1,5 @@
 import type { ExpoConfig } from 'expo/config';
+import { colorsFor } from '@zdravka/tokens/native';
 
 /**
  * iOS runs only in Expo Go (ADR-0001), where config plugins have no effect;
@@ -22,7 +23,31 @@ const config: ExpoConfig = {
     // Health data must not leave the device through Android backups (T-05).
     allowBackup: false,
   },
-  plugins: ['expo-router', ['expo-sqlite', { useSQLCipher: true }]],
+  plugins: [
+    'expo-router',
+    ['expo-sqlite', { useSQLCipher: true }],
+    'expo-font',
+    [
+      'expo-splash-screen',
+      {
+        backgroundColor: colorsFor('light').bgCanvas,
+        dark: { backgroundColor: colorsFor('dark').bgCanvas },
+        imageWidth: 160,
+      },
+    ],
+    '@react-native-community/datetimepicker',
+    [
+      'expo-camera',
+      {
+        cameraPermission: 'Zdravka používá fotoaparát ke skenování pozvánky do týmu a k focení dokladů.',
+        recordAudioAndroid: false,
+      },
+    ],
+    [
+      'expo-local-authentication',
+      { faceIDPermission: 'Zdravka se odemyká obličejem, aby zdravotní údaje dětí neviděl nikdo cizí.' },
+    ],
+  ],
   extra: {
     // EAS project (Android builds); not a secret.
     eas: { projectId: '1f342a2b-5dcd-48a2-a7d9-379f9a1b782b' },
