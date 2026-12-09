@@ -14,12 +14,19 @@ const config: ExpoConfig = {
   version: '0.1.0',
   orientation: 'portrait',
   userInterfaceStyle: 'automatic',
+  // App icon, splash and notification icon: docs/design/05-native-platforms.md § 6.
+  icon: './assets/icon.png',
   ios: {
     bundleIdentifier: 'io.github.bohdanherman.zdravka',
     supportsTablet: true,
   },
   android: {
     package: 'io.github.bohdanherman.zdravka',
+    adaptiveIcon: {
+      foregroundImage: './assets/adaptive-icon-foreground.png',
+      monochromeImage: './assets/adaptive-icon-monochrome.png',
+      backgroundColor: '#12773d',
+    },
     // Health data must not leave the device through Android backups (T-05).
     allowBackup: false,
     // Dose reminders (ADR-0009): SCHEDULE_EXACT_ALARM is user-granted, never USE_EXACT_ALARM.
@@ -33,13 +40,14 @@ const config: ExpoConfig = {
     [
       'expo-splash-screen',
       {
+        image: './assets/splash-icon.png',
         backgroundColor: colorsFor('light').bgCanvas,
-        dark: { backgroundColor: colorsFor('dark').bgCanvas },
+        dark: { image: './assets/splash-icon-dark.png', backgroundColor: colorsFor('dark').bgCanvas },
         imageWidth: 160,
       },
     ],
     '@react-native-community/datetimepicker',
-    ['expo-notifications', { color: colorsFor('light').accentSolid }],
+    ['expo-notifications', { icon: './assets/notification-icon.png', color: colorsFor('light').accentSolid }],
     [
       'expo-camera',
       {
