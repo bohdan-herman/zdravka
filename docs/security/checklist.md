@@ -111,6 +111,9 @@ written; the tests run in M8 (build-then-verify mode, roadmap note) ·
 | No IP addresses stored by auth (data minimisation) | done | `disableIpTracking`; `auth.integration.test.ts` |
 | Health data never cached (`no-store`) | done | API headers |
 | Retention date rule (6 months, Act 258/2000 Sb.) | done (domain rule); purge planned (M6.5) | `packages/domain/src/retention.ts` + tests |
+| Lock-screen notifications carry counts and times only, never names or health details; the payload holds only the round's instant (T-04) | written | `packages/domain/src/rounds/reminders.ts` (`rounds.test.ts` asserts no names), `apps/mobile/src/notifications/expo-api.ts` |
+| Reminders cancelled on sign-out, account deletion and removal from a camp; no reminder outlives its data | written | `apps/mobile/src/account/session.ts`, `src/sync/SyncProvider.tsx`, `notifications/scheduler.test.ts` |
+| Reminder reliability: 48-round budget, safety-net notification, visible warnings for denied notifications and exact alarms, background extension in the Android build (T-10) | written; 48 h soak in M8.5 | `packages/domain/src/rounds/reminders.ts`, `apps/mobile/src/notifications/*`, `features/today/TodayScreen.tsx` |
 
 ## V16 Security logging and error handling
 

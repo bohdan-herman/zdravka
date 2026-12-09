@@ -119,6 +119,28 @@ same Expo Push code path starts working on iOS without server changes.
 - Negative: Android exact delivery depends on a user-granted permission; the
   app makes the state visible instead of hiding it.
 
+## M3 outcome (2026-12-09, code written; verified in M8)
+
+- The window logic is pure TypeScript in `packages/domain/src/rounds/`
+  (`expandSlots` on the camp's wall clock with only `Intl`, `slotState`,
+  `todayRounds`, `plannedReminders`); `apps/mobile/src/notifications/scheduler.ts`
+  only diffs against the OS. Ids are `round:{campId}:{instant}`,
+  `again:{campId}:{planId}@{slotAt}` and `safety:{campId}`; at most 48 rounds
+  and 10 re-reminders.
+- **Undo is a new dose status `undone`** (migration `20261209130000_m3_dose_undone`):
+  dose events stay append-only, the latest record wins, and `undone` returns
+  the slot to open. Undoing a change of outcome re-records the previous one.
+- A possible double dose is two or more **devices** whose latest record for
+  the slot is `given`; a re-swipe on the same phone is a correction. A
+  `dose_review` entry pointing at one of the records resolves it.
+- The background task (`apps/mobile/src/notifications/background.ts`) is
+  defined at startup only in the Android build: `expo-background-task` is
+  required lazily after the Expo Go check, `expo-task-manager` (part of Expo
+  Go) defines it. The body syncs once and reschedules; a failed sync still
+  reschedules.
+- The pull answer now carries the caller's `userId`, so a device names its own
+  records offline (*Tereza · 07:32*) before the server confirms them.
+
 ## Links
 
 - [expo-background-task](https://docs.expo.dev/versions/latest/sdk/background-task/)

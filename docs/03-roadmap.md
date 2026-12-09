@@ -164,12 +164,13 @@ on preview; initial sync of 2,000 changes ≤ 5 s on Wi-Fi; children list 60 fps
 **Goal:** the core loop — the right dose, on time, recorded with one swipe,
 even in airplane mode.
 
-- [ ] M3.1 `packages/domain`: `expandSlots` (camp time zone, DST), `groupIntoRounds`, `slotState` (latest wins, `possible_double_dose`) — unit + property tests including a DST weekend
-- [ ] M3.2 *Today*: rounds timeline, swipe given / refused / not here, haptics at thresholds, progress ring, 5 s undo, empty state; accessible actions for every swipe
-- [ ] M3.3 Local notification scheduler: rolling 48 h, deterministic ids, ≤ 48 rounds, safety-net notification, per-device reminder setting, `POST_NOTIFICATIONS` and `SCHEDULE_EXACT_ALARM` flows with a visible inexact warning, Android channel "Léky"; payload privacy test
-- [ ] M3.4 *Not here* → re-reminder (default 60 min); double-dose card + `dose_review` entry
-- [ ] M3.4b Re-reminder interval setting (30 / 60 / 120 min, per device); changing it reschedules pending re-reminders
-- [ ] M3.5 `expo-background-task` in the Android build: extend the 48 h window and run one sync when the OS grants time (WorkManager, ≥ 15 min). On iOS (Expo Go) the window is extended on app open and foreground only
+- [x] M3.1 `packages/domain`: `expandSlots` (camp time zone, DST), `groupIntoRounds`, `slotState` (latest wins, `possible_double_dose`) — unit + property tests including a DST weekend
+- [x] M3.2 *Today*: rounds timeline, swipe given / refused / not here, haptics at thresholds, progress ring, 5 s undo, empty state; accessible actions for every swipe
+- [x] M3.3 Local notification scheduler: rolling 48 h, deterministic ids, ≤ 48 rounds, safety-net notification, per-device reminder setting, `POST_NOTIFICATIONS` and `SCHEDULE_EXACT_ALARM` flows with a visible inexact warning, Android channel "Léky"; payload privacy test
+- [x] M3.4 *Not here* → re-reminder (default 60 min); double-dose card + `dose_review` entry
+- [x] M3.4b Re-reminder interval setting (30 / 60 / 120 min, per device); changing it reschedules pending re-reminders
+- [x] M3.5 `expo-background-task` in the Android build: extend the 48 h window and run one sync when the OS grants time (WorkManager, ≥ 15 min). On iOS (Expo Go) the window is extended on app open and foreground only
+  — *written 2026-12-09, not run (build-then-verify):* undo is a new append-only dose status `undone` (migration `20261209130000_m3_dose_undone`, ADR-0009 § M3 outcome). Not built in M3 and left for the design review: the tablet two-column layout, hardware-keyboard shortcuts, the leader's *Moje oddíly* filter and deferring sync updates while a finger is on a row; the *Zapsat* button arrives with M4. The Maestro airplane-mode round and the manual worker trigger are M8 tasks.
 
 **Acceptance:** US-05 … US-08 on Android (APK) and the iPhone (Expo Go) with airplane
 mode on; reminders reschedule after a synced dose from the other device; the
