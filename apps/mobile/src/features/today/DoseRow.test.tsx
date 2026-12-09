@@ -97,6 +97,21 @@ describe('DoseRow (03 § Dose row)', () => {
     expect(props.onResolve).toHaveBeenCalledTimes(1);
   });
 
+  it('marks refused and not-here circles with a glyph, not colour alone (design mi-M1)', async () => {
+    const latest = {
+      id: 'a',
+      recordedAt: '2026-07-15T05:34:00.000Z',
+      recordedByName: 'Tereza',
+      deviceId: 'p',
+    };
+    const refused = { ...latest, status: 'refused' as const };
+    await renderRow({ state: { ...open, status: 'refused', latest: refused, history: [refused] } });
+    expect(screen.getByTestId('glyph-refused')).toBeOnTheScreen();
+    const absent = { ...latest, status: 'absent' as const };
+    await renderRow({ state: { ...open, status: 'absent', latest: absent, history: [absent] } });
+    expect(screen.getByTestId('glyph-absent')).toBeOnTheScreen();
+  });
+
   it('says nezapsáno for an open dose of a past round', async () => {
     await renderRow({ past: true });
     expect(screen.getByText('nezapsáno')).toBeOnTheScreen();

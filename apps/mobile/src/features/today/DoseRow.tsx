@@ -91,6 +91,17 @@ function StatusCircle({ state }: { state: SlotState }) {
       {state.possibleDoubleDose ? (
         <Copy size={theme.size.iconSm} color={colors.textOnDanger} strokeWidth={theme.iconStroke} />
       ) : null}
+      {/* The amber and blue states carry a glyph: their contrast exception relies on it (02 § 1, mi-M1). */}
+      {state.status === 'refused' && !state.possibleDoubleDose ? (
+        <View testID="glyph-refused">
+          <Hand size={theme.size.iconSm} color={colors.textOnWarning} strokeWidth={theme.iconStroke} />
+        </View>
+      ) : null}
+      {state.status === 'absent' && !state.possibleDoubleDose ? (
+        <View testID="glyph-absent">
+          <UserX size={theme.size.iconSm} color={colors.doseAbsent} strokeWidth={theme.iconStroke} />
+        </View>
+      ) : null}
     </View>
   );
 }
