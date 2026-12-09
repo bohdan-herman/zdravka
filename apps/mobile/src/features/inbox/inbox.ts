@@ -144,8 +144,12 @@ export function inboxBadge(
   return { count: unread, label: `Došlé, ${czPlural(unread, 'nepřečtená', 'nepřečtené', 'nepřečtených')}` };
 }
 
-/** Tab badges stop at *99+* (03 § Badge, mi-M18); the label keeps the exact count. */
-export function badgeText(count: number): string {
+/**
+ * The Došlé tab badge: none at zero, then the count, stopping at *99+*
+ * (03 § Badge, mi-M18); the label keeps the exact count.
+ */
+export function tabBadgeText(count: number): string | null {
+  if (count <= 0) return null;
   return count > 99 ? '99+' : String(count);
 }
 

@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 import { EMPTY_CHILD_FORM } from '../children/child-form';
 import { boardLine } from './BoardSummary';
 import {
-  badgeText,
+  tabBadgeText,
   filterItems,
   inboxBadge,
   inboxItems,
@@ -82,9 +82,11 @@ describe('Došlé (A11, US-16)', () => {
   });
 
   it('caps the tab badge at 99+ (design mi-M18)', () => {
-    expect(badgeText(7)).toBe('7');
-    expect(badgeText(99)).toBe('99');
-    expect(badgeText(100)).toBe('99+');
+    expect(tabBadgeText(7)).toBe('7');
+    expect(tabBadgeText(99)).toBe('99');
+    expect(tabBadgeText(100)).toBe('99+');
+    // No badge at all at zero: a text badge is shown even when marked hidden.
+    expect(tabBadgeText(0)).toBeNull();
   });
 
   it('counts with Czech plurals (design mi-M14)', () => {
