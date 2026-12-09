@@ -89,6 +89,7 @@ async function seedCamp(prisma: ReturnType<typeof testPrisma>): Promise<Seeded> 
     link: crypto.randomUUID(),
     submission: crypto.randomUUID(),
     device: crypto.randomUUID(),
+    document: crypto.randomUUID(),
   };
 
   await withRequestContext(prisma, asMedic, async (tx) => {
@@ -112,8 +113,8 @@ async function seedCamp(prisma: ReturnType<typeof testPrisma>): Promise<Seeded> 
               ${medic.userId}::uuid, now() + interval '30 days')`;
     await tx.$executeRaw`
       insert into public.child_documents (id, camp_id, child_id, kind, object_key, content_type, byte_size, sha256, uploaded_by_user_id)
-      values (gen_random_uuid(), ${camp.id}::uuid, ${ids.child}::uuid, 'health_certificate',
-              ${`camps/${camp.id}/children/${ids.child}/${crypto.randomUUID()}`}, 'image/jpeg', 1000,
+      values (${ids.document}::uuid, ${camp.id}::uuid, ${ids.child}::uuid, 'health_certificate',
+              ${`camps/${camp.id}/children/${ids.child}/${ids.document}`}, 'image/jpeg', 1000,
               ${await sha256('file')}, ${medic.userId}::uuid)`;
     await tx.$executeRaw`
       insert into public.devices (id, user_id, platform, app_version) values (${ids.device}::uuid, ${medic.userId}::uuid, 'android', '0.1.0')`;
@@ -363,6 +364,33 @@ describe('tenant isolation (M1.4)', () => {
         ],
       );
       expect(changed).toEqual([0, 0, 0]);
+    });
+
+    it('a medic cannot rewrite server-owned columns of their own camp (L-5)', async () => {
+      for (const statement of [
+        Prisma.sql`update public.camps set is_demo = true where id = ${a.campId}::uuid`,
+        Prisma.sql`update public.camps set purge_after = '9999-01-01' where id = ${a.campId}::uuid`,
+        Prisma.sql`update public.child_documents set object_key = 'camps/x' where camp_id = ${a.campId}::uuid`,
+      ]) {
+        await expect(
+          withRequestContext(prisma, { kind: 'member', userId: a.medic.userId }, (tx) =>
+            tx.$executeRaw(statement),
+          ),
+        ).rejects.toThrow(/permission denied/);
+      }
+      // An object key that is not derived from its row is refused even on insert.
+      await expect(
+        withRequestContext(
+          prisma,
+          { kind: 'member', userId: a.medic.userId },
+          async (tx) =>
+            tx.$executeRaw`
+            insert into public.child_documents (id, camp_id, child_id, kind, object_key, content_type, byte_size, sha256, uploaded_by_user_id)
+            values (gen_random_uuid(), ${a.campId}::uuid, ${a.childId}::uuid, 'other',
+                    ${`camps/${b.campId}/children/${b.childId}/x`}, 'image/jpeg', 10,
+                    ${await sha256('x')}, ${a.medic.userId}::uuid)`,
+        ),
+      ).rejects.toThrow(/child_documents_object_key_ck|check constraint/);
     });
 
     it('append-only records cannot be updated or deleted, not even by their medic', async () => {
