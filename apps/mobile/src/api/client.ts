@@ -25,6 +25,14 @@ export class ApiRequestError extends Error {
   }
 }
 
+/** The server refused a new account from this network today (security N-2). */
+export class SignUpQuotaError extends Error {
+  override readonly name = 'SignUpQuotaError';
+  constructor() {
+    super('Too many new accounts from this network today.');
+  }
+}
+
 /** No answer at all: offline, DNS, TLS or timeout. The caller keeps the user's input. */
 export class NetworkError extends Error {
   override readonly name = 'NetworkError';
@@ -106,7 +114,15 @@ export function fetchHealth(baseUrl?: string): Promise<HealthResponse> {
 
 /** Creates an anonymous staff account and keeps its bearer token in SecureStore. */
 export async function signInAnonymously(): Promise<{ userId: string }> {
-  const response = await request('/api/auth/sign-in/anonymous', { method: 'POST', body: {}, auth: false });
+  const response = await request('/api/auth/sign-in/anonymous', {
+    method: 'POST',
+    body: {},
+    auth: false,
+  }).catch((error: unknown) => {
+    throw error instanceof ApiRequestError && error.code === 'quota_exceeded'
+      ? new SignUpQuotaError()
+      : error;
+  });
   const token = response.headers.get('set-auth-token');
   if (!token) throw new Error('The server did not return a session token.');
   const { user } = SignInResponse.parse(await response.json());

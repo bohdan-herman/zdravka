@@ -6,6 +6,7 @@ import {
   NetworkError,
   requestJson,
   signInAnonymously,
+  SignUpQuotaError,
 } from './client';
 import { CampListResponse } from '@zdravka/contracts';
 import { readSessionToken, saveSessionToken } from './session-store';
@@ -67,6 +68,14 @@ describe('API client', () => {
   it('turns an HTTP error into ApiRequestError', async () => {
     fetchMock.mockResolvedValueOnce(json({ error: { code: 'rate_limited', message: 'x' } }, { status: 429 }));
     await expect(signInAnonymously()).rejects.toMatchObject({ name: 'ApiRequestError', status: 429 });
+  });
+
+  it('tells a refused new account (network quota, N-2) apart from other 429s', async () => {
+    fetchMock.mockResolvedValueOnce(
+      json({ error: { code: 'quota_exceeded', message: 'x' } }, { status: 429 }),
+    );
+    await expect(signInAnonymously()).rejects.toBeInstanceOf(SignUpQuotaError);
+    expect(saveSessionToken).not.toHaveBeenCalled();
   });
 
   it('sends the stored token as a bearer token', async () => {
