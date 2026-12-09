@@ -278,8 +278,8 @@ describe('QA: parent report — what the family sees', () => {
     ]);
   });
 
-  // QA-API-5: a slot recorded again ("latest record wins", US-06) is counted twice in the report.
-  it.fails('counts a corrected slot once, by its latest record (refused, then given)', async () => {
+  // QA-API-5 (fixed): a slot recorded again ("latest record wins", US-06) is counted once.
+  it('counts a corrected slot once, by its latest record (refused, then given)', async () => {
     const { camp, medic, zyrtec, report } = await reportCamp();
     await push(medic, camp.id, [
       doseRecord(doseInput(zyrtec, { slotAt: SLOT_1, status: 'refused', recordedAt: at(30) })),
@@ -288,8 +288,8 @@ describe('QA: parent report — what the family sees', () => {
     expect((await report()).medications[0]).toMatchObject({ given: 1, refused: 0 });
   });
 
-  // QA-API-6: undoing a refusal decrements `given` of another slot and keeps the refusal.
-  it.fails('lets an undo cancel only its own slot (undo of a refusal)', async () => {
+  // QA-API-6 (fixed): undoing a refusal cancels only that refusal, not a given dose of another slot.
+  it('lets an undo cancel only its own slot (undo of a refusal)', async () => {
     const { camp, medic, zyrtec, report } = await reportCamp();
     await push(medic, camp.id, [
       doseRecord(doseInput(zyrtec, { slotAt: SLOT_1, status: 'given', recordedAt: at(30) })),
@@ -299,8 +299,8 @@ describe('QA: parent report — what the family sees', () => {
     expect((await report()).medications[0]).toMatchObject({ given: 1, refused: 0 });
   });
 
-  // QA-API-8 (root cause of QA-API-5): a possible double dose resolved as "one dose given" still reports two.
-  it.fails('counts one given dose for a slot two phones recorded, once resolved as one dose', async () => {
+  // QA-API-8 (fixed, root cause of QA-API-5): a double dose resolved as "one dose given" reports one.
+  it('counts one given dose for a slot two phones recorded, once resolved as one dose', async () => {
     const { camp, medic, leader, tomas, zyrtec, report } = await reportCamp();
     const first = doseInput(zyrtec, { slotAt: SLOT_1, status: 'given', recordedAt: at(30) });
     await push(medic, camp.id, [doseRecord(first)]);
@@ -326,8 +326,8 @@ describe('QA: parent report — what the family sees', () => {
     expect((await report()).medications[0]).toMatchObject({ given: 1, refused: 0 });
   });
 
-  // QA-API-7: a correction marked "not for parents" leaves the superseded original in the report.
-  it.fails('does not show an entry that was corrected, even when the correction is internal', async () => {
+  // QA-API-7 (fixed): a correction marked "not for parents" still retires the original in the report.
+  it('does not show an entry that was corrected, even when the correction is internal', async () => {
     const { camp, medic, tomas, report } = await reportCamp();
     const original = injuryInput(camp.id, tomas.id, { summary: 'Zlomená ruka' });
     const correction = {

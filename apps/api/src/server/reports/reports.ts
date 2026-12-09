@@ -6,6 +6,7 @@ import type {
   ReportMedication,
 } from '@zdravka/contracts';
 import { BodyPoint } from '@zdravka/contracts';
+import { slotKey, slotState, type SlotEvent, type SlotState } from '@zdravka/domain';
 import { z } from 'zod';
 import { ApiError } from '../../http/errors.ts';
 import type { AuthContext } from '../auth/session.ts';
@@ -48,27 +49,66 @@ export async function publishReports(
   return { reportsPublishedAt: now.toISOString() };
 }
 
-type DoseRow = { planId: string; status: string };
+export type ReportDose = SlotEvent & { planId: string; slotAt: string | null };
+export type ReportDoseReview = { doseEventId: string; outcome: string | null; recordedAt: string };
+export type DoseCounts = { given: number; refused: number };
 
-/** Given and refused per plan; an `undone` cancels one earlier `given` (M3 undo). */
-export function doseCounts(doses: readonly DoseRow[]): Map<string, { given: number; refused: number }> {
-  const counts = new Map<string, { given: number; refused: number }>();
+/** How many doses a given slot stands for (US-08: the medic's review decides a double dose). */
+function givenDoses(state: SlotState, reviews: readonly ReportDoseReview[]): number {
+  const decision = reviews.reduce<ReportDoseReview | null>(
+    (latest, review) => (latest === null || review.recordedAt > latest.recordedAt ? review : latest),
+    null,
+  );
+  if (decision?.outcome === 'one_dose_given') return 1;
+  if (decision?.outcome === 'two_doses_given') return 2;
+  return Math.max(1, state.givenEvents.length);
+}
+
+/**
+ * Given and refused doses per plan, by each slot's state as *Dnes* shows it
+ * (ADR-0008 § Slot state): the latest standing record of a slot decides, and
+ * an undo cancels only its own phone's record (QA-API-5, QA-API-6). A given
+ * slot is one dose; when two phones gave it, the medic's latest dose review
+ * decides (one or two doses), and until then every phone's dose counts
+ * (QA-API-8). A dose without a slot (as needed) stands alone.
+ */
+export function doseCounts(
+  doses: readonly ReportDose[],
+  reviews: readonly ReportDoseReview[],
+): Map<string, DoseCounts> {
+  const slots = new Map<string, ReportDose[]>();
   for (const dose of doses) {
-    const current = counts.get(dose.planId) ?? { given: 0, refused: 0 };
-    if (dose.status === 'given') current.given += 1;
-    else if (dose.status === 'refused') current.refused += 1;
-    else if (dose.status === 'undone') current.given = Math.max(0, current.given - 1);
-    counts.set(dose.planId, current);
+    const key = dose.slotAt === null ? dose.id : slotKey({ planId: dose.planId, slotAt: dose.slotAt });
+    slots.set(key, [...(slots.get(key) ?? []), dose]);
+  }
+  const reviewsOf = new Map<string, ReportDoseReview[]>();
+  for (const review of reviews) {
+    reviewsOf.set(review.doseEventId, [...(reviewsOf.get(review.doseEventId) ?? []), review]);
+  }
+  const counts = new Map<string, DoseCounts>();
+  for (const events of slots.values()) {
+    const planId = events[0]?.planId;
+    if (planId === undefined) continue;
+    const state = slotState(events);
+    const current = counts.get(planId) ?? { given: 0, refused: 0 };
+    if (state.status === 'refused') current.refused += 1;
+    if (state.status === 'given') {
+      current.given += givenDoses(
+        state,
+        state.history.flatMap((event) => reviewsOf.get(event.id) ?? []),
+      );
+    }
+    counts.set(planId, current);
   }
   return counts;
 }
 
-/** The latest version of each correction chain: entries nobody supersedes. */
-export function currentEntries<E extends { id: string; supersedesId: string | null }>(
+/** Entries that nothing corrects, visible or not: an internal correction still retires the original (QA-API-7). */
+export function currentEntries<E extends { id: string }>(
   entries: readonly E[],
+  supersededIds: ReadonlySet<string>,
 ): E[] {
-  const superseded = new Set(entries.flatMap((entry) => (entry.supersedesId ? [entry.supersedesId] : [])));
-  return entries.filter((entry) => !superseded.has(entry.id));
+  return entries.filter((entry) => !supersededIds.has(entry.id));
 }
 
 /**
@@ -77,6 +117,10 @@ export function currentEntries<E extends { id: string; supersedesId: string | nu
  * transaction would roll it back (H-2). The route throws it after commit.
  */
 export type ParentReportResult = { ok: true; report: ParentReportResponse } | { ok: false; error: ApiError };
+
+const reviewRow = z
+  .object({ doseEventId: z.string(), outcome: z.string().nullable(), recordedAt: z.date() })
+  .transform((row) => ({ ...row, recordedAt: row.recordedAt.toISOString() }));
 
 const gateOutcome = z.object({
   outcome: z.enum(['ok', 'mismatch', 'locked']),
@@ -113,7 +157,7 @@ export async function parentReport(
     };
   }
 
-  const [plans, doses, diary] = await Promise.all([
+  const [plans, doses, diary, superseded, reviews] = await Promise.all([
     tx.medicationPlan.findMany({
       where: { childId: scope.childId },
       select: { id: true, drugName: true, doseText: true, asNeeded: true },
@@ -121,8 +165,15 @@ export async function parentReport(
     }),
     tx.doseEvent.findMany({
       where: { childId: scope.childId },
-      select: { planId: true, status: true },
-      orderBy: { recordedAt: 'asc' },
+      select: {
+        id: true,
+        planId: true,
+        slotAt: true,
+        status: true,
+        recordedAt: true,
+        recordedByName: true,
+        deviceId: true,
+      },
     }),
     tx.diaryEntry.findMany({
       where: { childId: scope.childId, parentVisible: true },
@@ -132,7 +183,6 @@ export async function parentReport(
         occurredAt: true,
         summary: true,
         details: true,
-        supersedesId: true,
         bodyView: true,
         bodyX: true,
         bodyY: true,
@@ -140,15 +190,33 @@ export async function parentReport(
       },
       orderBy: { occurredAt: 'asc' },
     }),
+    // Entries and reviews the parent link cannot read (RLS) still shape the report.
+    tx.$queryRaw<unknown[]>`select id::text as id from app.report_superseded_entry_ids() as id`,
+    tx.$queryRaw<unknown[]>`
+      select dose_event_id::text as "doseEventId", outcome, recorded_at as "recordedAt"
+        from app.report_dose_reviews()`,
   ]);
-  const counts = doseCounts(doses);
+  const counts = doseCounts(
+    doses.map((dose) => ({
+      ...dose,
+      slotAt: dose.slotAt?.toISOString() ?? null,
+      recordedAt: dose.recordedAt.toISOString(),
+    })),
+    z.array(reviewRow).parse(reviews),
+  );
   const medications: ReportMedication[] = plans.map((plan) => ({
     drugName: plan.drugName,
     doseText: plan.doseText,
     asNeeded: plan.asNeeded,
     ...(counts.get(plan.id) ?? { given: 0, refused: 0 }),
   }));
-  const entries: ReportEntry[] = currentEntries(diary)
+  const supersededIds = new Set(
+    z
+      .array(z.object({ id: z.string() }))
+      .parse(superseded)
+      .map((row) => row.id),
+  );
+  const entries: ReportEntry[] = currentEntries(diary, supersededIds)
     .filter((entry) => entry.kind !== 'dose_review')
     .map((entry) => {
       const point = BodyPoint.safeParse({
