@@ -3,7 +3,7 @@ import { theme } from '@zdravka/tokens/native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { Clock, Pill, Plus, Users } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SyncPill } from '../../sync/SyncPill';
 import { useSync } from '../../sync/SyncProvider';
@@ -17,6 +17,7 @@ import { useColors } from '../../ui/theme';
 import type { LocalCamp } from '../../local-db/camps-repo';
 import { childListItems, type ChildListItem, type ChildRowItem, type ChildSort } from './child-list';
 import { useCampChildren } from './queries';
+import { childRowActions, showRowActions, type RowActionKey } from './row-actions';
 
 /** After this long without a first sync the skeleton gives way to a retry (03 § Skeleton). */
 const FIRST_SYNC_PATIENCE_MS = 10_000;
@@ -34,10 +35,12 @@ type RowProps = {
   pending: boolean;
   highlighted: boolean;
   timeZone: string;
+  isMedic: boolean;
   onPress: () => void;
+  onAction: (key: RowActionKey) => void;
 };
 
-function ChildRow({ item, pending, highlighted, timeZone, onPress }: RowProps) {
+export function ChildRow({ item, pending, highlighted, timeZone, isMedic, onPress, onAction }: RowProps) {
   const colors = useColors();
   const detail = `${item.allergies ? `Alergie: ${item.allergies}` : 'bez alergií'} · ${item.age} let`;
   // Not *odjel*: a gender-neutral noun (01 Voice, mi-M23).
@@ -51,11 +54,21 @@ function ChildRow({ item, pending, highlighted, timeZone, onPress }: RowProps) {
   ]
     .filter(Boolean)
     .join(', ');
+  const actions = childRowActions(item.phone, isMedic);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      // The long-press sheet's actions, one by one, for VoiceOver and TalkBack (03 § Lists).
+      accessibilityActions={actions
+        .filter((action) => !action.disabled)
+        .map((action) => ({ name: action.key, label: action.label }))}
+      onAccessibilityAction={(event) => {
+        const action = actions.find((a) => a.key === event.nativeEvent.actionName && !a.disabled);
+        if (action) onAction(action.key);
+      }}
       onPress={onPress}
+      onLongPress={() => showRowActions(item.name, actions, onAction)}
       style={({ pressed }) => ({
         minHeight: theme.size.rowDouble,
         flexDirection: 'row',
@@ -156,6 +169,11 @@ export function ChildrenScreen({ camp }: { camp: LocalCamp }) {
   }, [highlight]);
   const isMedic = camp.role === 'medic';
   const today = todayIn(camp.timezone);
+  const rowAction = (item: ChildRowItem, key: RowActionKey) => {
+    if (key === 'compose') router.push({ pathname: '/compose', params: { childId: item.id } });
+    else if (key === 'link') router.push({ pathname: '/children/link', params: { childId: item.id } });
+    else if (item.phone) void Linking.openURL(`tel:${item.phone.replace(/\s/g, '')}`);
+  };
 
   const items = useMemo(
     () => childListItems(children, plans, { sort, query, today }),
@@ -280,7 +298,9 @@ export function ChildrenScreen({ camp }: { camp: LocalCamp }) {
               pending={pending.has(item.id)}
               highlighted={highlighted === item.id}
               timeZone={camp.timezone}
+              isMedic={isMedic}
               onPress={() => router.push({ pathname: '/children/[childId]', params: { childId: item.id } })}
+              onAction={(key) => rowAction(item, key)}
             />
           )
         }

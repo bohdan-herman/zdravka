@@ -57,8 +57,23 @@ describe('childListItems (A7)', () => {
         medicinesToday: true,
         departed: false,
         departedAt: null,
+        phone: null,
       },
     ]);
+  });
+
+  // mi-M23: the long-press sheet calls the guardian, so the row carries the phone.
+  it('carries the guardian phone, null when blank', () => {
+    const withPhone = children.map((child) => ({ ...child, guardianPhone: ' +420 601 234 567 ' }));
+    expect(
+      childListItems(withPhone, [], { sort: 'name', query: 'simo', today: '2026-07-15' })[0],
+    ).toMatchObject({
+      phone: '+420 601 234 567',
+    });
+    const blank = children.map((child) => ({ ...child, guardianPhone: '  ' }));
+    expect(childListItems(blank, [], { sort: 'name', query: 'simo', today: '2026-07-15' })[0]).toMatchObject({
+      phone: null,
+    });
   });
 
   // mi-M23: the row says *Odjezd {when}*, so it needs the instant, not only a flag.

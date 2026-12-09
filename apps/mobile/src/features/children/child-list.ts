@@ -8,6 +8,7 @@ export type ListChild = {
   groupName: string | null;
   allergies: string;
   departedAt: string | null;
+  guardianPhone?: string | null;
 };
 
 export type ListPlan = {
@@ -30,6 +31,8 @@ export type ChildRowItem = {
   departed: boolean;
   /** When the child left (*Odjezd …*, A7); null while in the camp. */
   departedAt: string | null;
+  /** For *Volat zástupci* in the long-press sheet; null when missing. */
+  phone: string | null;
 };
 export type ChildListItem = { type: 'header'; id: string; title: string } | ChildRowItem;
 
@@ -60,6 +63,7 @@ export function childListItems(
     medicinesToday: withMedicines.has(child.id),
     departed: child.departedAt !== null,
     departedAt: child.departedAt,
+    phone: child.guardianPhone?.trim() ? child.guardianPhone.trim() : null,
   });
 
   const found = children
