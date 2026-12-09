@@ -72,6 +72,13 @@ describe('staff device auth', () => {
     expect(await prisma.session.count({ where: { userId: user.id } })).toBe(0);
   });
 
+  it('counts every auth endpoint against RL_API per IP (L-11)', async () => {
+    const ip = '198.51.100.98';
+    const ok = () => SELF.fetch(`${BASE}/api/auth/ok`, { headers: { 'cf-connecting-ip': ip } });
+    for (let i = 0; i < 300; i++) expect((await ok()).status).toBe(200);
+    expect((await ok()).status).toBe(429);
+  });
+
   it('limits anonymous sign-in to 5 per minute per IP (RL_AUTH)', async () => {
     const ip = '198.51.100.99';
     for (let i = 0; i < 5; i++) userIds.push((await signInAnonymously(ip)).user.id);
