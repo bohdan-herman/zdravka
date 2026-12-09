@@ -396,8 +396,9 @@ describe('QA: retention purge — delete of a whole camp', () => {
     expect((await env.FILES.list({ prefix: campPrefix(camp.id) })).objects).toHaveLength(0);
     for (const who of [medic, leader]) {
       const res = await api(who, 'GET', `/sync/pull?campId=${camp.id}&cursor=0&epoch=0`);
-      // The device wipes the camp on 403 or 410 (packages/domain sync engine).
-      expect([403, 410]).toContain(res.status);
+      // G-5: a purged camp is gone (architecture § 8.4); the device wipes it on 410 (and on 403).
+      expect(res.status).toBe(410);
+      expect(await res.json()).toMatchObject({ error: { code: 'gone' } });
       expect((await api(who, 'GET', `/camps/${camp.id}`)).status).toBe(403);
     }
     expect((await asParent(link.token, 'GET', '/parent/context')).status).toBe(401);
