@@ -18,6 +18,7 @@ import { Fab } from '../../ui/Fab';
 import { formatInstant, formatIsoDate, formatWeekdayDate, todayIn } from '../../ui/format';
 import { Screen } from '../../ui/Screen';
 import { useColors } from '../../ui/theme';
+import { ChildDocuments } from '../documents/ChildDocuments';
 import { ChildBody, useBodyPins } from './ChildBody';
 import { routeLabel } from './plan-form';
 import { useChild } from './queries';
@@ -106,7 +107,7 @@ export function ChildCardScreen({ camp, childId }: { camp: LocalCamp; childId: s
   const isMedic = camp.role === 'medic';
   const today = todayIn(camp.timezone);
   const insets = useSafeAreaInsets();
-  const [segment, setSegment] = useState<'diary' | 'body'>('diary');
+  const [segment, setSegment] = useState<'diary' | 'body' | 'documents'>('diary');
   const timeline = useTimeline(camp, childId);
   const bodyPins = useBodyPins(childId);
 
@@ -257,9 +258,12 @@ export function ChildCardScreen({ camp, childId }: { camp: LocalCamp; childId: s
         options={[
           { value: 'diary', label: 'Deník' },
           { value: 'body', label: bodyPins.length > 0 ? `Tělo · ${bodyPins.length}` : 'Tělo' },
+          // Leaders never see documents (A8).
+          ...(isMedic ? [{ value: 'documents' as const, label: 'Dokumenty' }] : []),
         ]}
       />
       {segment === 'body' ? <ChildBody childId={childId} timeZone={camp.timezone} /> : null}
+      {segment === 'documents' && isMedic ? <ChildDocuments childId={childId} /> : null}
     </View>
   );
   const tabBar = Platform.OS === 'ios' ? insets.bottom + IOS_TAB_BAR : 0;

@@ -1,7 +1,10 @@
 import { backoffDelay, syncCamp, SyncHttpError } from '@zdravka/domain';
 import { count, eq } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
-import { useNetworkState } from 'expo-network';
+import { NetworkStateType, useNetworkState } from 'expo-network';
+import { shouldWipeEndedCamp } from '../features/camp/retention';
+import { afterSync } from '../features/documents/after-sync';
+import { todayIn } from '../ui/format';
 import {
   createContext,
   useCallback,
@@ -60,6 +63,8 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const network = useNetworkState();
   const online = network.isConnected !== false && network.isInternetReachable !== false;
   const campId = camp?.id ?? null;
+  const role = camp?.role ?? null;
+  const wifi = network.type === NetworkStateType.WIFI;
 
   const [syncing, setSyncing] = useState(false);
   const [lastAttemptFailed, setLastAttemptFailed] = useState(false);
@@ -89,6 +94,19 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     [campId],
   );
   const pending = pendingRows.data[0]?.n ?? 0;
+  const pendingKnown = pendingRows.updatedAt !== undefined;
+  const endsOn = camp?.endsOn ?? null;
+  const timeZone = camp?.timezone ?? null;
+
+  // ADR-0012 § 8: 14 days after the camp, with nothing left to send, its data leaves the device.
+  useEffect(() => {
+    if (!campId || !endsOn || !timeZone) return;
+    if (!shouldWipeEndedCamp(endsOn, todayIn(timeZone), pendingKnown ? pending : null)) return;
+    void (async () => {
+      await cancelAllReminders(expoNotificationApi).catch(() => undefined);
+      await new SqliteSyncStore(database.db).wipeCamp(campId);
+    })();
+  }, [campId, endsOn, timeZone, pending, pendingKnown, database.db]);
   const problems = problemRows.data[0]?.n ?? 0;
 
   const run = useCallback(async () => {
@@ -113,6 +131,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       } while (again.current);
       attempt.current = 0;
       setLastAttemptFailed(false);
+      void afterSync(database.db, campId, { role: role ?? 'leader', wifi });
       setSessionEnded(false);
     } catch (error) {
       setLastAttemptFailed(true);
@@ -131,7 +150,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       setSyncing(false);
       setNow(Date.now());
     }
-  }, [campId, database.db]);
+  }, [campId, database.db, role, wifi]);
 
   useEffect(() => {
     runLatest.current = run;

@@ -1,4 +1,4 @@
-import { ParentDocumentRequest, ParentSubmissionRequest } from '@zdravka/contracts';
+import { ParentDocumentRequest, ParentReportRequest, ParentSubmissionRequest } from '@zdravka/contracts';
 import { Hono } from 'hono';
 import { asParent, requireParentLink } from '../http/parent-auth.ts';
 import { parseJson } from '../http/parse.ts';
@@ -7,11 +7,16 @@ import { withPrisma, createPrismaClient } from '../server/db/client.ts';
 import { withParentLink } from '../server/db/request-context.ts';
 import { announceDocument, createSubmission, parentContext } from '../server/parents/parent.ts';
 import { inboxMessage, sendExpoPush } from '../server/push/expo.ts';
+import { parentReport } from '../server/reports/reports.ts';
 
 /** M5.4 — the parent form's API: link auth, `RL_PARENT`, idempotent writes, uniform errors. */
 export const parentRoutes = new Hono<AppEnv>()
   .use(withPrisma, requireParentLink)
   .get('/context', async (c) => c.json(await asParent(c, (tx, scope) => parentContext(tx, scope))))
+  .post('/report', async (c) => {
+    const input = await parseJson(c, ParentReportRequest);
+    return c.json(await asParent(c, (tx, scope) => parentReport(tx, scope, input)));
+  })
   .post('/documents', async (c) => {
     const input = await parseJson(c, ParentDocumentRequest);
     return c.json(await asParent(c, (tx, scope) => announceDocument(tx, scope, input)), 201);

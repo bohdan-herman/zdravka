@@ -15,6 +15,7 @@ import { Callout } from '../../ui/Callout';
 import { formatDateRange, formatInstant } from '../../ui/format';
 import { InfoRow } from '../../ui/InfoRow';
 import { ListRow } from '../../ui/ListRow';
+import { DocumentStorageRow } from '../documents/DocumentStorageRow';
 import { Notice } from '../../ui/Notice';
 import { Screen } from '../../ui/Screen';
 import { deleteAccount } from './account-actions';
@@ -110,6 +111,16 @@ export function CampScreen() {
         />
         {isMedic ? <ListRow title="Pozvat do týmu" onPress={() => router.push('/camp/invite')} /> : null}
       </Section>
+      {isMedic ? (
+        <Section title="Rodiče a dokumenty">
+          <ListRow
+            title="Zprávy pro rodiče"
+            meta={camp.reportsPublishedAt ? 'Zveřejněno' : 'Po skončení tábora'}
+            onPress={() => router.push('/camp/reports')}
+          />
+          <DocumentStorageRow camp={camp} />
+        </Section>
+      ) : null}
       <Section title="Nastavení">
         <View style={{ gap: theme.space[3], paddingTop: theme.space[2] }}>
           <ChoiceGroup

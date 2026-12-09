@@ -1,4 +1,5 @@
 import type {
+  ChildDocumentRow,
   ChildDto,
   ChildInput,
   DiaryEntryRow,
@@ -11,6 +12,7 @@ import type {
   SubmissionReviewRow,
 } from '@zdravka/contracts';
 import type {
+  childDocuments,
   children,
   diaryEntries,
   doseEvents,
@@ -52,6 +54,10 @@ export function submissionValues(submission: ParentSubmissionRow): typeof parent
 
 export function reviewValues(review: SubmissionReviewRow): typeof submissionReviews.$inferInsert {
   return { ...review };
+}
+
+export function documentValues(document: ChildDocumentRow): typeof childDocuments.$inferInsert {
+  return { ...document };
 }
 
 export function diaryValues(entry: DiaryEntryRow): typeof diaryEntries.$inferInsert {

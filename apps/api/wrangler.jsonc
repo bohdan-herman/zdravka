@@ -59,6 +59,8 @@
 
   // Private bucket in the EU jurisdiction (ADR-0007); only this Worker reads it.
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "zdravka-files", "jurisdiction": "eu" }],
+  // M6.5: daily retention purge and housekeeping at 02:00 UTC, production only (docs/infra/cloudflare.md).
+  "triggers": { "crons": ["0 2 * * *"] },
 
   // Declared so `wrangler types` gives the same Env with or without a local .dev.vars.
   "secrets": { "required": ["BETTER_AUTH_SECRET"] },
@@ -87,6 +89,8 @@
         { "name": "RL_PARENT", "namespace_id": "3014", "simple": { "limit": 30, "period": 60 } },
       ],
       "r2_buckets": [{ "binding": "FILES", "bucket_name": "zdravka-files-preview", "jurisdiction": "eu" }],
+      // No cron on preview: the account's Cron Trigger budget is shared (docs/infra/cloudflare.md § 3).
+      "triggers": { "crons": [] },
       "secrets": { "required": ["BETTER_AUTH_SECRET"] },
       "vars": {
         "APP_ENV": "preview",

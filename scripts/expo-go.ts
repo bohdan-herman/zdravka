@@ -17,6 +17,7 @@ export const EXPO_GO_MODULES = new Set([
   'expo-crypto',
   'expo-dev-client', // dev-build launcher; Expo Go ignores it
   'expo-device',
+  'expo-file-system', // checked 2026-12-09 (expoGo: true); also a dependency of the expo package
   'expo-font',
   'expo-haptics',
   'expo-image',

@@ -1,4 +1,4 @@
-import { index, integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { customType, index, integer, real, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
 /**
  * The device database (ADR-0008, ADR-0012). The UI reads only from here.
@@ -195,6 +195,50 @@ export const submissionReviews = sqliteTable(
     receivedAt: text('received_at'),
   },
   (t) => [index('reviews_submission').on(t.submissionId, t.recordedAt)],
+);
+
+/** Raw bytes in a BLOB column (expo-sqlite binds and returns `Uint8Array`). */
+const bytes = customType<{ data: Uint8Array; driverData: Uint8Array }>({ dataType: () => 'blob' });
+
+/**
+ * Document metadata (medic devices only): from sync, or written here first
+ * for a photo taken on this device (`pending_upload` until the server has it).
+ */
+export const childDocuments = sqliteTable(
+  'child_documents',
+  {
+    id: text('id').primaryKey(),
+    campId: text('camp_id').notNull(),
+    childId: text('child_id').notNull(),
+    kind: text('kind').notNull(),
+    status: text('status', { enum: ['pending_upload', 'stored', 'rejected'] }).notNull(),
+    contentType: text('content_type').notNull(),
+    byteSize: integer('byte_size').notNull(),
+    sha256: text('sha256').notNull(),
+    fromParent: integer('from_parent', { mode: 'boolean' }).notNull(),
+    sourceSubmissionId: text('source_submission_id'),
+    storedAt: text('stored_at'),
+    deletedAt: text('deleted_at'),
+    createdAt: text('created_at').notNull(),
+    version: integer('version').notNull(),
+  },
+  (t) => [index('documents_child').on(t.campId, t.childId)],
+);
+
+/**
+ * Document bytes inside the encrypted database (ADR-0012 § 6), never plain
+ * files: photos taken here until uploaded, and prefetched copies (M6.3).
+ */
+export const documentBlobs = sqliteTable(
+  'document_blobs',
+  {
+    id: text('id').primaryKey(),
+    campId: text('camp_id').notNull(),
+    bytes: bytes('bytes').notNull(),
+    byteSize: integer('byte_size').notNull(),
+    savedAt: text('saved_at').notNull(),
+  },
+  (t) => [index('blobs_camp').on(t.campId)],
 );
 
 /** Local writes waiting for the server, in creation order (ADR-0008). */

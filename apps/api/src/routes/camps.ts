@@ -2,6 +2,7 @@ import {
   CreateCampRequest,
   CreateInviteRequest,
   CreateParentLinkRequest,
+  StaffDocumentRequest,
   UpdateMemberRequest,
   Uuid,
   type CampListResponse,
@@ -13,7 +14,9 @@ import { parseJson, parseValue } from '../http/parse.ts';
 import { createCamp, getCamp, listCamps } from '../server/camps/camps.ts';
 import { createInvite, revokeInvite } from '../server/camps/invites.ts';
 import { listMembers, updateMember } from '../server/camps/members.ts';
+import { announceStaffDocument } from '../server/files/staff-documents.ts';
 import { createParentLink, revokeParentLink } from '../server/parents/links.ts';
+import { publishReports } from '../server/reports/reports.ts';
 
 const CampParams = z.object({ campId: Uuid });
 const MemberParams = CampParams.extend({ memberId: Uuid });
@@ -70,4 +73,15 @@ export const campsRoutes = staffRouter()
     const { campId, linkId } = parseValue(LinkParams, c.req.param());
     await asMember(c, (tx) => revokeParentLink(tx, c.get('auth'), campId, linkId));
     return c.body(null, 204);
+  })
+  // M6.2 — a medic's document photo, announced before its bytes (PUT /files/{id}).
+  .post('/:campId/documents', async (c) => {
+    const { campId } = parseValue(CampParams, c.req.param());
+    const input = await parseJson(c, StaffDocumentRequest);
+    return c.json(await asMember(c, (tx) => announceStaffDocument(tx, c.get('auth'), campId, input)), 201);
+  })
+  // M6.4 — publish every family's report (US-19).
+  .post('/:campId/reports/publish', async (c) => {
+    const { campId } = parseValue(CampParams, c.req.param());
+    return c.json(await asMember(c, (tx) => publishReports(tx, c.get('auth'), campId)));
   });

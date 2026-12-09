@@ -36,6 +36,10 @@ export class NetworkError extends Error {
 type RequestOptions = {
   method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
+  /** Bytes instead of JSON (document uploads), with their own headers. */
+  raw?: { bytes: Uint8Array<ArrayBuffer>; headers: Record<string, string> };
+  /** File transfers get longer than the JSON timeout. */
+  timeoutMs?: number;
   /** Sends the stored bearer token (default). */
   auth?: boolean;
   baseUrl?: string;
@@ -56,19 +60,24 @@ export async function request(path: string, options: RequestOptions = {}): Promi
   const baseUrl = options.baseUrl ?? readApiBaseUrl();
   const headers: Record<string, string> = {};
   if (options.body !== undefined) headers['content-type'] = 'application/json';
+  if (options.raw) Object.assign(headers, options.raw.headers);
   if (options.auth !== false) {
     const token = await readSessionToken();
     if (token) headers.authorization = `Bearer ${token}`;
   }
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? REQUEST_TIMEOUT_MS);
   let response: Response;
   try {
     response = await fetch(`${baseUrl}${path}`, {
       method: options.method ?? 'GET',
       headers,
       signal: controller.signal,
-      ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
+      ...(options.raw
+        ? { body: options.raw.bytes }
+        : options.body === undefined
+          ? {}
+          : { body: JSON.stringify(options.body) }),
     });
   } catch {
     throw new NetworkError();

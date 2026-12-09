@@ -8,7 +8,7 @@ import { asParent, parentToken, requireParentLink } from '../http/parent-auth.ts
 import { parseValue } from '../http/parse.ts';
 import type { AppEnv } from '../http/types.ts';
 import { withPrisma } from '../server/db/client.ts';
-import { storeUpload } from '../server/files/files.ts';
+import { readDocument, storeUpload } from '../server/files/files.ts';
 
 const FileParams = z.object({ documentId: Uuid });
 
@@ -16,28 +16,39 @@ const FileParams = z.object({ documentId: Uuid });
  * `PUT /api/v1/files/{id}` (ADR-0007): a parent link or a staff session.
  * The body limit is the upload limit, not the JSON one.
  */
-export const filesRoutes = new Hono<AppEnv>().use(withPrisma).put(
-  '/:documentId',
-  bodyLimit({
-    maxSize: MAX_UPLOAD_BYTES,
-    onError: (c) => errorJson(c, 413, 'payload_too_large', 'File too large'),
-  }),
-  async (c, next) => {
-    // Parent uploads carry the link; anything else needs a staff session.
-    if (parentToken(c.req.header('authorization')) !== null) return requireParentLink(c, next);
-    return requireSession(c, next);
-  },
-  async (c) => {
+export const filesRoutes = new Hono<AppEnv>()
+  .use(withPrisma)
+  .get('/:documentId', requireSession, async (c) => {
     const { documentId } = parseValue(FileParams, c.req.param());
-    const input = {
-      contentType: c.req.header('content-type'),
-      sha256Header: c.req.header('x-content-sha256'),
-      body: await c.req.arrayBuffer(),
-    };
-    const asParentLink = parentToken(c.req.header('authorization')) !== null;
-    const result = asParentLink
-      ? await asParent(c, (tx) => storeUpload(tx, c.env.FILES, documentId, input))
-      : await asMember(c, (tx) => storeUpload(tx, c.env.FILES, documentId, input));
-    return c.json(result);
-  },
-);
+    const file = await asMember(c, (tx) => readDocument(tx, c.get('auth'), c.env.FILES, documentId));
+    return new Response(file.body, { status: 200, headers: file.headers });
+  })
+  .put(
+    '/:documentId',
+    bodyLimit({
+      maxSize: MAX_UPLOAD_BYTES,
+      onError: (c) => errorJson(c, 413, 'payload_too_large', 'File too large'),
+    }),
+    async (c, next) => {
+      // Parent uploads carry the link; anything else needs a staff session.
+      if (parentToken(c.req.header('authorization')) !== null) return requireParentLink(c, next);
+      return requireSession(c, next);
+    },
+    async (c) => {
+      const { documentId } = parseValue(FileParams, c.req.param());
+      const input = {
+        contentType: c.req.header('content-type'),
+        sha256Header: c.req.header('x-content-sha256'),
+        body: await c.req.arrayBuffer(),
+      };
+      const asParentLink = parentToken(c.req.header('authorization')) !== null;
+      const result = asParentLink
+        ? await asParent(c, (tx, scope) =>
+            storeUpload(tx, c.env.FILES, documentId, input, { actorParentLinkId: scope.linkId }),
+          )
+        : await asMember(c, (tx) =>
+            storeUpload(tx, c.env.FILES, documentId, input, { actorUserId: c.get('auth').userId }),
+          );
+      return c.json(result);
+    },
+  );

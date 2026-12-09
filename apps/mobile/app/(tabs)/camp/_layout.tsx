@@ -19,6 +19,7 @@ export default function CampStack() {
         }}
       />
       <Stack.Screen name="diagnostics" options={{ title: 'Diagnostika' }} />
+      <Stack.Screen name="reports" options={{ title: 'Zprávy pro rodiče' }} />
     </Stack>
   );
 }

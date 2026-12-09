@@ -48,6 +48,14 @@ export function ParentApp() {
   const view = chosen ?? (context.open.declaration ? null : 'questionnaire');
   return (
     <ParentShell context={context}>
+      {context.open.report ? (
+        <Callout tone="success">
+          Zpráva z tábora je připravená.{' '}
+          <a href={`/r#t=${token}`} className="font-semibold underline">
+            Zobrazit zprávu
+          </a>
+        </Callout>
+      ) : null}
       {view === 'questionnaire' ? (
         context.open.questionnaire ? (
           <QuestionnaireForm token={token} context={context} />

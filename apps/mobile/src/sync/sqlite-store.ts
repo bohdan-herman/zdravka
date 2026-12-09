@@ -1,10 +1,12 @@
 import { Mutation, type Change, type MutationResult, type PullResponse } from '@zdravka/contracts';
 import { mutationRow, resultAction, type OutboxItem, type SyncStore } from '@zdravka/domain';
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq, inArray, notInArray } from 'drizzle-orm';
 import type { LocalDb } from '../local-db/open-database';
 import {
   camps,
+  childDocuments,
   children,
+  documentBlobs,
   diaryEntries,
   doseEvents,
   medicationPlans,
@@ -19,6 +21,7 @@ import {
 import {
   childValues,
   diaryValues,
+  documentValues,
   doseValues,
   memberValues,
   parentLinkValues,
@@ -38,6 +41,7 @@ const ROW_TABLES = {
   parent_link: parentLinks,
   parent_submission: parentSubmissions,
   submission_review: submissionReviews,
+  child_document: childDocuments,
 } as const;
 
 function upsertChange(tx: Tx, change: Extract<Change, { op: 'upsert' }>) {
@@ -91,6 +95,14 @@ function upsertChange(tx: Tx, change: Extract<Change, { op: 'upsert' }>) {
         .run();
       return;
     }
+    case 'child_document': {
+      const values = documentValues(change.data);
+      tx.insert(childDocuments)
+        .values(values)
+        .onConflictDoUpdate({ target: childDocuments.id, set: values })
+        .run();
+      return;
+    }
     case 'submission_review': {
       const values = reviewValues(change.data);
       tx.insert(submissionReviews)
@@ -108,9 +120,35 @@ function deleteRow(tx: Tx, entity: Change['entity'], rowId: string) {
   tx.delete(table).where(eq(table.id, rowId)).run();
 }
 
-/** Removes every synced row of a camp (resync and wipe). */
-function deleteCampRows(tx: Tx, campId: string) {
-  for (const table of Object.values(ROW_TABLES)) tx.delete(table).where(eq(table.campId, campId)).run();
+/**
+ * Removes every synced row of a camp. A resync keeps photos taken here that
+ * are not uploaded yet (they exist nowhere else); a wipe removes everything.
+ */
+function deleteCampRows(tx: Tx, campId: string, keepPendingUploads = false) {
+  const pending = keepPendingUploads
+    ? tx
+        .select({ id: childDocuments.id })
+        .from(childDocuments)
+        .where(and(eq(childDocuments.campId, campId), eq(childDocuments.status, 'pending_upload')))
+        .all()
+        .map((row) => row.id)
+    : [];
+  for (const [entity, table] of Object.entries(ROW_TABLES)) {
+    if (entity === 'child_document' && pending.length > 0) {
+      tx.delete(childDocuments)
+        .where(and(eq(childDocuments.campId, campId), notInArray(childDocuments.id, pending)))
+        .run();
+    } else {
+      tx.delete(table).where(eq(table.campId, campId)).run();
+    }
+  }
+  tx.delete(documentBlobs)
+    .where(
+      pending.length > 0
+        ? and(eq(documentBlobs.campId, campId), notInArray(documentBlobs.id, pending))
+        : eq(documentBlobs.campId, campId),
+    )
+    .run();
 }
 
 /**
@@ -220,7 +258,7 @@ export class SqliteSyncStore implements SyncStore {
 
   resetForResync(campId: string) {
     this.db.transaction((tx) => {
-      deleteCampRows(tx, campId);
+      deleteCampRows(tx, campId, true);
       tx.update(camps).set({ cursor: 0, epoch: 0 }).where(eq(camps.id, campId)).run();
     });
     return Promise.resolve();

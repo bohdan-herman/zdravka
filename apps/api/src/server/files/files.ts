@@ -1,5 +1,7 @@
 import { MAX_UPLOAD_BYTES, UploadContentType } from '@zdravka/contracts';
 import { ApiError } from '../../http/errors.ts';
+import type { AuthContext } from '../auth/session.ts';
+import { authorize } from '../auth/policies.ts';
 import type { Tx } from '../db/request-context.ts';
 
 /** Magic bytes per allowed type (ADR-0007, T-25): the declared type must match the content. */
@@ -33,11 +35,13 @@ export async function storeUpload(
   bucket: R2Bucket,
   documentId: string,
   input: UploadInput,
+  actor: { actorUserId: string } | { actorParentLinkId: string },
 ): Promise<{ documentId: string; status: 'stored' }> {
   const doc = await tx.childDocument.findUnique({
     where: { id: documentId },
     select: {
       id: true,
+      campId: true,
       status: true,
       contentType: true,
       byteSize: true,
@@ -73,8 +77,69 @@ export async function storeUpload(
   });
   await tx.childDocument.update({
     where: { id: documentId },
-    data: { status: 'stored', storedAt: new Date() },
+    data: { status: 'stored', storedAt: new Date(), version: { increment: 1 } },
+    select: { id: true },
+  });
+  await tx.auditEvent.create({
+    data: { campId: doc.campId, action: 'document_uploaded', ...actor, targetId: documentId },
     select: { id: true },
   });
   return { documentId, status: 'stored' };
+}
+
+const EXTENSION: Record<UploadContentType, string> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'application/pdf': 'pdf',
+};
+
+/** Headers of a document download (ADR-0007, T-25): never rendered inline, never cached. */
+export function downloadHeaders(
+  documentId: string,
+  contentType: UploadContentType,
+  byteSize: number,
+): Headers {
+  return new Headers({
+    'content-type': contentType,
+    'content-length': String(byteSize),
+    'content-disposition': `attachment; filename="${documentId}.${EXTENSION[contentType]}"`,
+    'cache-control': 'private, no-store',
+    'x-content-type-options': 'nosniff',
+    'content-security-policy': "default-src 'none'; sandbox",
+  });
+}
+
+/**
+ * `GET /files/{id}` (M6.1, US-18): medics of the camp only (`documents.read`;
+ * leaders never, T-06). Every read is audited (T-34).
+ */
+export async function readDocument(
+  tx: Tx,
+  ctx: AuthContext,
+  bucket: R2Bucket,
+  documentId: string,
+): Promise<{ body: ReadableStream; headers: Headers }> {
+  const doc = await tx.childDocument.findUnique({
+    where: { id: documentId },
+    select: {
+      campId: true,
+      status: true,
+      contentType: true,
+      byteSize: true,
+      objectKey: true,
+      deletedAt: true,
+    },
+  });
+  if (!doc || doc.deletedAt !== null || doc.status !== 'stored') {
+    throw new ApiError(404, 'not_found', 'Document not found');
+  }
+  await authorize(tx, ctx, doc.campId, 'documents.read');
+  const type = UploadContentType.parse(doc.contentType);
+  const object = await bucket.get(doc.objectKey);
+  if (!object) throw new ApiError(404, 'not_found', 'Document not found');
+  await tx.auditEvent.create({
+    data: { campId: doc.campId, action: 'document_read', actorUserId: ctx.userId, targetId: documentId },
+    select: { id: true },
+  });
+  return { body: object.body, headers: downloadHeaders(documentId, type, doc.byteSize) };
 }

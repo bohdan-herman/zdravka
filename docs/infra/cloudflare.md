@@ -154,6 +154,11 @@ returns `{"ok":true,…}`.
   forward from M6.1 because parent uploads need `PUT /files/{id}`. **The next
   deploy fails until the author creates both buckets** (§ 4 step 3).
   `EXPO_ACCESS_TOKEN` is an optional secret: without it no remote push is sent.
+- **M6 (written 2026-12-09, not deployed):** the Cron Trigger `0 2 * * *` on
+  `zdravka` only (`"crons": []` on preview); its `scheduled` handler purges
+  camps due under the retention rule (R2 prefix first, then
+  `app.purge_camp`) and runs `app.housekeeping`. On preview run it by hand
+  with `wrangler dev --test-scheduled` (§ above).
 - The Hyperdrive ids in `wrangler.jsonc` are zero placeholders until the author
   creates the configs; a deploy with them fails at upload.
 - Before every deploy CI runs `pnpm check:bundle-secrets` (`wrangler deploy

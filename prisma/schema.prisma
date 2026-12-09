@@ -264,6 +264,7 @@ enum SyncAudience {
 
 enum AuditAction {
   document_read
+  document_uploaded
   report_viewed
   member_invited
   member_joined

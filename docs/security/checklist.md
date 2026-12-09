@@ -2,7 +2,7 @@
 
 > Owner: engineer. Each control points to the code or test that satisfies it.
 > Grouped by ASVS 5.0 chapter; threat ids (T-xx) refer to
-> [`threat-model.md`](threat-model.md). Status after **M1** (2026-12-09, code phase).
+> [`threat-model.md`](threat-model.md). Status after **M6** (2026-12-09, code phase).
 > M8.1 completes the list and checks every item.
 
 Legend: **done** — implemented and tested · **written** — implemented with tests
@@ -51,6 +51,7 @@ written; the tests run in M8 (build-then-verify mode, roadmap note) ·
 | `Origin` check on mutating requests: a browser `Origin` must equal the site's own origin (T-18) | written | `apps/api/src/http/origin.ts`; `camps.integration.test.ts` (cross-origin 403) |
 | JSON bodies only (`415` otherwise), zod-parsed with `.strict()` | written | `apps/api/src/http/parse.ts`; `camps.integration.test.ts` |
 | Uploads: type allow-list, announced size and SHA-256, magic bytes, 8 MiB own body limit, random keys, private R2 (T-25) | written (M5) | `server/files/files.ts` + test, `routes/files.ts`, `app.ts` |
+| Downloads only through the Worker after `documents.read`: `Content-Disposition: attachment`, `private, no-store`, `nosniff`, `CSP: sandbox`; keys derived server-side from the row, never from client paths; no `r2.dev`, no presigned URLs (T-25, T-34, T-35) | written (M6) | `server/files/files.ts` (`readDocument`, `downloadHeaders`, `objectKey`), `routes/files.ts`; `documents.integration.test.ts` |
 
 ## V6 Authentication
 
@@ -91,6 +92,8 @@ written; the tests run in M8 (build-then-verify mode, roadmap note) ·
 | Token hashes never leave the data layer (Prisma global `omit`) | written | `apps/api/src/server/db/client.ts` |
 | A parent link reaches one child: first name and camp only; submissions and uploads scoped by RLS to the link (T-23) | written (M5) | `server/parents/parent.ts`, `withParentLink`, `parent.integration.test.ts` (tenant isolation) |
 | Inbox, links and reviews only on medic devices (`audience = 'medic'` change capture); leaders' review pushes rejected | written (M5) | migration `20261209150000_m5_parent_links`, `parent.integration.test.ts` |
+| Parent report needs a published camp and the child's birth date (403 `birth_date_mismatch`), rate-limited per IP and per link by `RL_PARENT`; every view audited (T-22) | written (M6) | `server/reports/reports.ts` + test, `routes/parent.ts`; `documents.integration.test.ts`, `apps/web/e2e/report.spec.ts` |
+| Documents only on medic devices: `child_document` change capture with `audience = 'medic'`, leaders get 403 on download and never see the row in a pull; the app hides the segment and the routes for leaders | written (M6) | migration `20261209180000_m6_documents_retention`, `documents.integration.test.ts`, `app/(tabs)/children/{capture,document}.tsx` |
 
 ## V11 Cryptography
 
@@ -118,7 +121,10 @@ written; the tests run in M8 (build-then-verify mode, roadmap note) ·
 |---|---|---|
 | No IP addresses stored by auth (data minimisation) | done | `disableIpTracking`; `auth.integration.test.ts` |
 | Health data never cached (`no-store`) | done | API headers |
-| Retention date rule (6 months, Act 258/2000 Sb.) | done (domain rule); purge planned (M6.5) | `packages/domain/src/retention.ts` + tests |
+| Retention date rule (6 months, Act 258/2000 Sb.) | done (domain rule) | `packages/domain/src/retention.ts` + tests |
+| Daily purge (cron `0 2 * * *`, production): R2 prefix delete first, then `app.purge_camp`, which refuses camps that are not due; `app.housekeeping` for expired sessions, links and invites (T-08 server side) | written (M6) | `server/retention/purge.ts` + test, `index.ts` (`scheduled`), migration `20261209180000_m6_documents_retention`, `documents.integration.test.ts` |
+| Documents on the device only as BLOBs in SQLCipher; camera and manipulator temp files deleted at once; viewer with `FLAG_SECURE`, no share action; prefetch capped at 150 MB per camp, medic only (T-06) | written (M6) | `apps/mobile/src/features/documents/*` (`prefetch.test.ts`), `local-db/schema.ts` |
+| Device wipe 14 days after the camp with an empty outbox; at once on 403/410 (T-08) | written (M6) | `apps/mobile/src/features/camp/retention.ts` + test, `sync/SyncProvider.tsx`, `sync/sqlite-store.ts` (`wipeCamp`) |
 | Lock-screen notifications carry counts and times only, never names or health details; the payload holds only the round's instant (T-04) | written | `packages/domain/src/rounds/reminders.ts` (`rounds.test.ts` asserts no names), `apps/mobile/src/notifications/expo-api.ts` |
 | Reminders cancelled on sign-out, account deletion and removal from a camp; no reminder outlives its data | written | `apps/mobile/src/account/session.ts`, `src/sync/SyncProvider.tsx`, `notifications/scheduler.test.ts` |
 | Reminder reliability: 48-round budget, safety-net notification, visible warnings for denied notifications and exact alarms, background extension in the Android build (T-10) | written; 48 h soak in M8.5 | `packages/domain/src/rounds/reminders.ts`, `apps/mobile/src/notifications/*`, `features/today/TodayScreen.tsx` |
@@ -132,4 +138,4 @@ written; the tests run in M8 (build-then-verify mode, roadmap note) ·
 | Structured JSON logs with an allow-list of fields: no names, tokens, IPs, bodies | done | `apps/api/src/http/logger.ts`, `logger.test.ts` |
 | Unexpected errors logged by class and code only (DB messages can carry row data) | done | `apps/api/src/http/errors.ts`, `errors.test.ts` |
 | Server-generated request id on every response; client ids ignored | done | `apps/api/src/http/request-id.ts`, `app.test.ts` |
-| Audit log of security events: member invited, joined, role changed, revoked | written (team events); documents and purge planned (M6.1, M6.5) | `server/camps/invites.ts`, `members.ts`, `app.redeem_invite` |
+| Audit log of security events: member invited, joined, role changed, revoked | written (team events; M6: `document_uploaded`, `document_read`, `report_viewed`, `reports_published`) | `server/camps/invites.ts`, `members.ts`, `app.redeem_invite` |

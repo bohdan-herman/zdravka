@@ -4,12 +4,15 @@ import {
   InviteDto,
   MemberDto,
   MemberListResponse,
+  ParentDocumentResponse,
   ParentLinkDto,
   ProfileDto,
+  PublishReportsResponse,
   RedeemInviteResponse,
   type CreateCampRequest,
   type MemberRole,
   type RegisterDeviceRequest,
+  type StaffDocumentRequest,
   type UpdateMemberRequest,
 } from '@zdravka/contracts';
 import { request, requestJson } from './client';
@@ -43,6 +46,13 @@ export const staffApi = {
   registerDevice: async (deviceId: string, input: RegisterDeviceRequest) => {
     await request(`/api/v1/me/devices/${deviceId}`, { method: 'PUT', body: input });
   },
+  announceDocument: (campId: string, input: StaffDocumentRequest) =>
+    requestJson(`/api/v1/camps/${campId}/documents`, ParentDocumentResponse, { method: 'POST', body: input }),
+  publishReports: (campId: string) =>
+    requestJson(`/api/v1/camps/${campId}/reports/publish`, PublishReportsResponse, {
+      method: 'POST',
+      body: {},
+    }),
   redeemInvite: (token: string, demoOnly: boolean) =>
     requestJson('/api/v1/invites/redeem', RedeemInviteResponse, {
       method: 'POST',

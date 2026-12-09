@@ -230,11 +230,12 @@ client unit tests with a mocked Expo API.
 **Goal:** documents in the child card, a report for every family, and data
 that disappears on time.
 
-- [ ] M6.1 `PUT/GET /files/{id}` through the R2 binding: policy, size, allowlist, magic bytes, SHA-256, audit event, safe download headers
-- [ ] M6.2 Camera capture → compress → stored in the encrypted DB → outbox → upload; documents drive in the child card; viewer with `FLAG_SECURE`
-- [ ] M6.3 Prefetch of the camp's documents to medic devices after sync (Wi-Fi or on request) as BLOBs in SQLCipher, with a storage counter and a per-camp cap (150 MB); offline viewer; never on leader devices
-- [ ] M6.4 Publish reports (camp update), `/r` page with birth-date check, print stylesheet, body-map rendering from coordinates
-- [ ] M6.5 Cron: `app.camps_due_for_purge` → R2 prefix delete → `app.purge_camp` → `app.housekeeping`; device wipe rules (14 days after end with empty outbox, 403, 410)
+- [x] M6.1 `PUT/GET /files/{id}` through the R2 binding: policy, size, allowlist, magic bytes, SHA-256, audit event, safe download headers
+- [x] M6.2 Camera capture → compress → stored in the encrypted DB → outbox → upload; documents drive in the child card; viewer with `FLAG_SECURE`
+- [x] M6.3 Prefetch of the camp's documents to medic devices after sync (Wi-Fi or on request) as BLOBs in SQLCipher, with a storage counter and a per-camp cap (150 MB); offline viewer; never on leader devices
+- [x] M6.4 Publish reports (camp update), `/r` page with birth-date check, print stylesheet, body-map rendering from coordinates
+- [x] M6.5 Cron: `app.camps_due_for_purge` → R2 prefix delete → `app.purge_camp` → `app.housekeeping`; device wipe rules (14 days after end with empty outbox, 403, 410)
+  — *written 2026-12-09, not run (build-then-verify):* migration `20261209180000_m6_documents_retention` (audit action `document_uploaded`, medic-only change capture of `child_documents`, `app.purge_camp`, `app.camps_due_for_purge`, `app.housekeeping`); mobile local migration `0005_documents` (`child_documents` + `document_blobs` BLOBs in SQLCipher). Cron `0 2 * * *` (production only) runs the purge. Medic photos are announced with `POST /camps/{id}/documents` and uploaded after each successful sync (not through the row outbox: bytes do not fit a sync batch); a resync keeps photos not yet uploaded. Reports publish only from the camp's last day (`409 camp_running` before). `/f` links to `/r` once reports are published. Not built: thumbnails in the documents grid (a kind icon instead: thumbnails would need decoded image files or a second BLOB), PDF viewing in the app (stored, not rendered), *Skrýt zprávy* (unpublish) and the per-child web preview on A14, the *opraveno* note and the planned-dose count (*13 z 14*) in the report, and the remaining-attempts count on the gate (the server does not return it).
 
 **Acceptance:** US-18 (including offline viewing on a medic device in
 airplane mode), US-19, US-21.

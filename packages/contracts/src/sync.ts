@@ -1,3 +1,4 @@
+import { ChildDocumentRow } from './documents.ts';
 import { z } from 'zod';
 import { MemberRole } from './camps.ts';
 import { ChildDto, ChildInput, PlanDto, PlanInput } from './children.ts';
@@ -81,6 +82,7 @@ export const SyncEntity = z.enum([
   'parent_link',
   'parent_submission',
   'submission_review',
+  'child_document',
 ]);
 export type SyncEntity = z.infer<typeof SyncEntity>;
 
@@ -219,6 +221,7 @@ export const UpsertChange = z.discriminatedUnion('entity', [
   upsert('parent_link', ParentLinkRow),
   upsert('parent_submission', ParentSubmissionRow),
   upsert('submission_review', SubmissionReviewRow),
+  upsert('child_document', ChildDocumentRow),
 ]);
 export const DeleteChange = z
   .object({ seq: Seq, entity: SyncEntity, op: z.literal('delete'), rowId: Uuid })

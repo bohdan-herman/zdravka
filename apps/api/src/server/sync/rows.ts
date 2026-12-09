@@ -4,6 +4,7 @@ import {
   DiaryEntryRow,
   DoseEventRow,
   MemberRow,
+  ChildDocumentRow,
   ParentLinkRow,
   ParentSubmissionRow,
   PlanDto,
@@ -222,6 +223,48 @@ const diaryPayload = z
     }),
   );
 
+/** `to_jsonb(bytea)` renders `\\x…` hex. */
+const byteaHex = z
+  .string()
+  .regex(/^\\x[0-9a-f]{64}$/)
+  .transform((value) => value.slice(2));
+
+const documentPayload = z
+  .object({
+    id: z.string(),
+    camp_id: z.string(),
+    child_id: z.string(),
+    kind: z.string(),
+    status: z.string(),
+    content_type: z.string(),
+    byte_size: z.number(),
+    sha256: byteaHex,
+    uploaded_by_parent_link_id: z.string().nullable(),
+    source_submission_id: z.string().nullable(),
+    stored_at: nullableInstant,
+    deleted_at: nullableInstant,
+    created_at: instant,
+    version: z.number(),
+  })
+  .transform((r) =>
+    ChildDocumentRow.parse({
+      id: r.id,
+      campId: r.camp_id,
+      childId: r.child_id,
+      kind: r.kind,
+      status: r.status,
+      contentType: r.content_type,
+      byteSize: r.byte_size,
+      sha256: r.sha256,
+      fromParent: r.uploaded_by_parent_link_id !== null,
+      sourceSubmissionId: r.source_submission_id,
+      storedAt: r.stored_at,
+      deletedAt: r.deleted_at,
+      createdAt: r.created_at,
+      version: r.version,
+    }),
+  );
+
 const parentLinkPayload = z
   .object({
     id: z.string(),
@@ -330,5 +373,7 @@ export function toChange(row: ChangeRecord): Change {
       return { ...base, entity: 'parent_submission', data: submissionPayload.parse(row.payload) };
     case 'submission_review':
       return { ...base, entity: 'submission_review', data: reviewPayload.parse(row.payload) };
+    case 'child_document':
+      return { ...base, entity: 'child_document', data: documentPayload.parse(row.payload) };
   }
 }

@@ -17,3 +17,45 @@ html.zd-fonts {
     outline-offset: var(--zd-focus-offset);
   }
 }
+
+/* B3 body map: body tokens as SVG paint (no inline styles under the CSP). */
+.report-body-figure {
+  fill: var(--zd-body-fill);
+  stroke: var(--zd-body-stroke);
+}
+.report-body-pin {
+  fill: var(--zd-pin);
+  stroke: var(--zd-pin-ring);
+}
+.report-body-pin-label {
+  fill: var(--zd-pin-ring);
+}
+
+/* B3 print: A4, black on white whatever the theme, entries never split. */
+@media print {
+  @page {
+    size: A4;
+    margin: 16mm;
+  }
+  html,
+  body,
+  .bg-canvas,
+  .bg-raised {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  .report-entry {
+    break-inside: avoid;
+  }
+  .report-body-figure {
+    fill: #fff;
+    stroke: #000;
+  }
+  .report-body-pin {
+    fill: #000;
+    stroke: #fff;
+  }
+  .report-body-pin-label {
+    fill: #fff;
+  }
+}

@@ -1,0 +1,64 @@
+import type { ParentReportResponse, ReportEntry } from '@zdravka/contracts';
+import { addDays, FOLLOW_UP_DAYS, regionLabel, toLocal } from '@zdravka/domain';
+
+/** Three numbers at the top of B3: ticks, injuries, doses given. */
+export function reportCounts(report: ParentReportResponse) {
+  return {
+    ticks: report.entries.filter((entry) => entry.kind === 'tick').length,
+    injuries: report.entries.filter((entry) => entry.kind === 'injury').length,
+    dosesGiven: report.medications.reduce((sum, med) => sum + med.given, 0),
+  };
+}
+
+export type NumberedEntry = ReportEntry & { number: number };
+
+/** Ticks and injuries with a place: list order is the pin numbering (B3 edge: pins 1–5). */
+export function mappedEntries(entries: readonly ReportEntry[]): NumberedEntry[] {
+  return entries
+    .filter((entry) => (entry.kind === 'tick' || entry.kind === 'injury') && entry.bodyPoint !== null)
+    .map((entry, index) => ({ ...entry, number: index + 1 }));
+}
+
+export function otherEntries(entries: readonly ReportEntry[]): ReportEntry[] {
+  const mapped = new Set(mappedEntries(entries));
+  return entries.filter(
+    (entry) => ![...mapped].some((m) => m.occurredAt === entry.occurredAt && m.summary === entry.summary),
+  );
+}
+
+/**
+ * *Na co dávat pozor* (only when something applies): a tick place is
+ * watched for 14 days, so a tick whose watch ends after the camp is listed.
+ */
+export function watchItems(report: ParentReportResponse): string[] {
+  const zone = report.camp.timezone;
+  return report.entries
+    .filter((entry) => entry.kind === 'tick')
+    .map((entry) => {
+      const until = addDays(toLocal(new Date(entry.occurredAt), zone).date, FOLLOW_UP_DAYS.day14);
+      return { entry, until };
+    })
+    .filter(({ until }) => until > report.camp.endsOn)
+    .map(({ entry, until }) => {
+      const place = entry.bodyPoint ? regionLabel(entry.bodyPoint.region) : 'místo kousnutí';
+      return `Klíště (${place}): sledujte místo do ${czechDate(until)}. Zarudnutí, které se zvětšuje, ukažte lékaři.`;
+    });
+}
+
+export function czechDate(isoDate: string): string {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  return `${day}. ${month}. ${year}`;
+}
+
+/** Day · Month · Year fields → ISO date, or null when it is not a real date. */
+export function birthDateFrom(day: string, month: string, year: string): string | null {
+  if (!/^\d{1,2}$/.test(day) || !/^\d{1,2}$/.test(month) || !/^\d{4}$/.test(year)) return null;
+  const iso = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+  const date = new Date(`${iso}T00:00:00Z`);
+  return Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== iso ? null : iso;
+}
+
+export function dosesLine(med: { given: number; refused: number; asNeeded: boolean }): string {
+  const given = med.asNeeded ? `podáno ${med.given}×` : `podáno ${med.given}`;
+  return med.refused > 0 ? `${given} · ${med.refused} odmítnuto` : given;
+}
