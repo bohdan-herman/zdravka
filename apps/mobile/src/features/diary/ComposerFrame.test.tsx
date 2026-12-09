@@ -1,6 +1,8 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
-import { StyleSheet, Text } from 'react-native';
+import { act } from 'react';
+import { Keyboard, StyleSheet, Text } from 'react-native';
+import { theme } from '@zdravka/tokens/native';
 import { ComposerFrame, HeaderCancel, SAVE_FAILED } from './ComposerFrame';
 
 jest.mock('react-native-safe-area-context', () => ({
@@ -28,6 +30,34 @@ describe('ComposerFrame', () => {
     const footer = within(screen.getByTestId('composer-footer'));
     expect(footer.getByText('Záznam se nepodařilo uložit')).toBeOnTheScreen();
     expect(footer.getByText(/Uvolněte místo/)).toBeOnTheScreen();
+  });
+
+  it('drops the home-indicator inset from the footer while the keyboard is up (design N-4)', async () => {
+    const handlers = new Map<string, () => void>();
+    jest.spyOn(Keyboard, 'addListener').mockImplementation((event, handler) => {
+      handlers.set(event, handler as () => void);
+      const subscription = { remove: jest.fn() };
+      return subscription;
+    });
+    await render(
+      <ComposerFrame footer={<Text>Uložit</Text>}>
+        <Text>Co se stalo</Text>
+      </ComposerFrame>,
+    );
+    const padding = () =>
+      (StyleSheet.flatten(screen.getByTestId('composer-footer').props.style) as { paddingBottom: number })
+        .paddingBottom;
+    expect(padding()).toBe(theme.space[3] + 34 - theme.space[2]);
+    await act(async () => {
+      handlers.get('keyboardWillShow')?.();
+      await Promise.resolve();
+    });
+    expect(padding()).toBe(theme.space[3]);
+    await act(async () => {
+      handlers.get('keyboardWillHide')?.();
+      await Promise.resolve();
+    });
+    expect(padding()).toBe(theme.space[3] + 34 - theme.space[2]);
   });
 
   it('gives Zrušit the full 48 pt target (mi-M11)', async () => {
