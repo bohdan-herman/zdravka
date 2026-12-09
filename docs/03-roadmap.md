@@ -188,10 +188,11 @@ swipe rows, Maestro airplane-mode round on Android.
 
 **Goal:** incidents and ticks in seconds, with automatic follow-ups.
 
-- [ ] M4.1 Entry composer (injury, illness, observation, PRN, parent contact), offline, ≤ 3 taps + text
-- [ ] M4.2 Body map (front/back SVG, long-press pin with spring, region lookup from `packages/domain`), tick entry
-- [ ] M4.3 Derived day-3 / day-14 checks in *Today* + `follow_up` entries + 09:00 notifications
-- [ ] M4.4 Corrections (`supersedes_id`, "corrected" marker) and the child timeline (keyset pagination)
+- [x] M4.1 Entry composer (injury, illness, observation, PRN, parent contact), offline, ≤ 3 taps + text
+- [x] M4.2 Body map (front/back SVG, long-press pin with spring, region lookup from `packages/domain`), tick entry
+- [x] M4.3 Derived day-3 / day-14 checks in *Today* + `follow_up` entries + 09:00 notifications
+- [x] M4.4 Corrections (`supersedes_id`, "corrected" marker) and the child timeline (keyset pagination)
+  — *written 2026-12-09, not run (build-then-verify):* body regions and follow-up dates live in `packages/domain` (`body/`, `diary/`); the figure is the design prototype's path. *Kontakt s rodičem* stores *S kým* and *Jak* in `data` (`ParentContactData` replaces the empty object of the architecture draft). PRN doses are `prn_medication` diary entries (plan + dose), not dose events; *Jiný lék* (a medicine without a plan) is not offered. Not built: the tablet split, arrow-key pin moves (hardware keyboards) and the Android FAB collapse on scroll. Older timeline pages are read by keyset once; an old entry that arrives by sync while older pages are open shows after reopening the card.
 
 **Acceptance:** US-09 … US-12.
 **Tests:** domain (region lookup, follow-up dates incl. after camp end),
