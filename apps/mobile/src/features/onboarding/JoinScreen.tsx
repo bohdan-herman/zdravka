@@ -1,7 +1,6 @@
 import { parseInviteQr, UpdateProfileRequest } from '@zdravka/contracts';
 import { theme } from '@zdravka/tokens/native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -14,6 +13,7 @@ import { AppText } from '../../ui/AppText';
 import { Button } from '../../ui/Button';
 import { Callout } from '../../ui/Callout';
 import { describeError } from '../../ui/errors';
+import { haptic } from '../../ui/haptics';
 import { Screen } from '../../ui/Screen';
 import { TextField } from '../../ui/TextField';
 import { useColors } from '../../ui/theme';
@@ -65,7 +65,7 @@ export function JoinScreen() {
       const { camp } = await staffApi.redeemInvite(token, database.mode === 'demo-unencrypted');
       await saveCamp(database.db, camp);
       await setCurrentCamp(database.db, camp.id);
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      haptic('saved');
       router.replace('/today');
     } catch (error) {
       setMessage(joinErrorText(error));

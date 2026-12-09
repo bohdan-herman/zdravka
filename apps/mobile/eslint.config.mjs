@@ -11,6 +11,17 @@ export default defineConfig([
   // eslint-plugin-react cannot detect the React version under ESLint 10.
   { settings: { react: { version: '19.3' } } },
   {
+    // Every haptic goes through ui/haptics.ts, which honours *Vibrace* and maps Android (design N-9).
+    files: ['src/**/*.{ts,tsx}', 'app/**/*.{ts,tsx}'],
+    ignores: ['src/ui/haptics.ts', '**/*.test.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { paths: [{ name: 'expo-haptics', message: 'Use haptic() from src/ui/haptics.ts.' }] },
+      ],
+    },
+  },
+  {
     files: ['*.config.js'],
     languageOptions: {
       sourceType: 'commonjs',
