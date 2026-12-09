@@ -35,7 +35,11 @@ const SCREEN_READER_FACTOR = 3;
 const TAB_BAR_CLEARANCE = 64;
 const TIMER_BAR_HEIGHT = 3;
 
-export type ToastAction = { label: string; onPress: () => void };
+/**
+ * `onHold` hears when the toast is touched (true) and let go (false), so work
+ * waiting on the toast pauses with it (design N-2).
+ */
+export type ToastAction = { label: string; onPress: () => void; onHold?: (held: boolean) => void };
 type ToastContextValue = { show: (message: string, action?: ToastAction) => void };
 type Toast = { id: number; message: string; action: ToastAction | null; durationMs: number };
 
@@ -61,15 +65,24 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const deadline = useRef(0);
   const remaining = useRef(0);
   const progress = useSharedValue(1);
+  /** The action whose toast is touched right now; released if the toast goes away first. */
+  const held = useRef<ToastAction | null>(null);
+  const release = useCallback(() => {
+    held.current?.onHold?.(false);
+    held.current = null;
+  }, []);
 
   const startTimer = useCallback(
     (ms: number) => {
       if (timer.current) clearTimeout(timer.current);
       deadline.current = Date.now() + ms;
-      timer.current = setTimeout(() => setToast(null), ms);
+      timer.current = setTimeout(() => {
+        release();
+        setToast(null);
+      }, ms);
       progress.set(withTiming(0, { duration: ms, easing: Easing.linear }));
     },
-    [progress],
+    [progress, release],
   );
 
   const show = useCallback(
@@ -77,6 +90,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       void AccessibilityInfo.isScreenReaderEnabled().then((screenReader) => {
         const base = action ? UNDO_TOAST_MS : INFO_TOAST_MS;
         const durationMs = action && screenReader ? base * SCREEN_READER_FACTOR : base;
+        release();
         progress.set(1);
         setToast({ id: Date.now(), message, action: action ?? null, durationMs });
         startTimer(durationMs);
@@ -89,22 +103,30 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         }
       });
     },
-    [progress, startTimer],
+    [progress, release, startTimer],
   );
 
   useEffect(
     () => () => {
       if (timer.current) clearTimeout(timer.current);
+      release();
     },
-    [],
+    [release],
   );
 
   const pause = () => {
     if (timer.current) clearTimeout(timer.current);
     remaining.current = Math.max(deadline.current - Date.now(), 0);
     cancelAnimation(progress);
+    if (toast?.action && held.current !== toast.action) {
+      held.current = toast.action;
+      toast.action.onHold?.(true);
+    }
   };
-  const resume = () => startTimer(remaining.current);
+  const resume = () => {
+    release();
+    startTimer(remaining.current);
+  };
 
   const barStyle = useAnimatedStyle(() => ({ width: `${progress.value * 100}%` }));
   const entering = reducedMotion
@@ -156,6 +178,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   accessibilityRole="button"
                   accessibilityLabel={toast.action.label}
                   onPress={() => {
+                    release();
                     toast.action?.onPress();
                     if (timer.current) clearTimeout(timer.current);
                     setToast(null);

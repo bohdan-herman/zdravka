@@ -14,12 +14,10 @@ import { formatInstant, formatWeekdayDate } from '../../ui/format';
 import { InfoRow } from '../../ui/InfoRow';
 import { Screen } from '../../ui/Screen';
 import { haptic } from '../../ui/haptics';
-import { useToast } from '../../ui/Toast';
 import { declarationCheck, KIND_LABEL, parsePayload } from './inbox';
 import { signatureValue } from './inbox-format';
-import { acceptTarget } from './InboxScreen';
 import { REVIEW_HAPTIC } from './InboxRow';
-import { stageReview, triageToast } from './triage';
+import { useTriage } from './useTriage';
 
 const CHECK_TEXT = {
   valid: '✓ Platné',
@@ -30,7 +28,7 @@ const CHECK_TEXT = {
 /** A11 detail: the parent's answers, changes against the child card, and the three actions. */
 export function SubmissionDetailScreen({ camp, submissionId }: { camp: LocalCamp; submissionId: string }) {
   const { database } = useDatabase();
-  const toast = useToast();
+  const triage = useTriage(camp);
   const db = database.db;
   const submission = useLiveQuery(
     db.select().from(parentSubmissions).where(eq(parentSubmissions.id, submissionId)),
@@ -52,19 +50,9 @@ export function SubmissionDetailScreen({ camp, submissionId }: { camp: LocalCamp
   function review(outcome: ReviewOutcome) {
     if (!submission) return;
     haptic(REVIEW_HAPTIC[outcome]);
-    const undo = stageReview(db, camp.id, submission.id, outcome);
-    toast.show(
-      triageToast(outcome, child ? `${child.firstName} ${child.lastName}` : KIND_LABEL[submission.kind]),
-      {
-        label: 'Zpět',
-        onPress: () => {
-          haptic('undo');
-          undo();
-        },
-      },
-    );
-    const target = outcome === 'accepted' ? acceptTarget(submission) : null;
-    if (target) router.replace(target);
+    const name = child ? `${child.firstName} ${child.lastName}` : KIND_LABEL[submission.kind];
+    const { editor } = triage(submission, name, outcome);
+    if (editor) router.replace(editor);
     else router.back();
   }
 

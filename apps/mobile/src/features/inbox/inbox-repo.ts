@@ -3,19 +3,21 @@ import { newId } from '../../lib/ids';
 import { currentRecorder } from '../../local-db/me';
 import type { LocalDb } from '../../local-db/open-database';
 import { submissionReviews } from '../../local-db/schema';
-import { enqueue } from '../../sync/outbox';
+import { enqueue, type Tx } from '../../sync/outbox';
 
 /**
- * Reviews an inbox item (US-15/16): an append-only row plus its outbox item
- * in one transaction, so triage works offline.
+ * Prepares a review of an inbox item (US-15/16) and returns its write: the
+ * append-only row plus its outbox item, to run inside the caller's
+ * transaction (the child editor saves the child and the accept together,
+ * design N-3).
  */
-export function appendReview(
+export function reviewWrite(
   db: LocalDb,
   campId: string,
   submissionId: string,
   outcome: ReviewOutcome,
   note: string | null = null,
-): void {
+): (tx: Tx) => void {
   const review = SubmissionReviewInput.parse({
     id: newId(),
     campId,
@@ -26,7 +28,7 @@ export function appendReview(
   });
   const me = currentRecorder(db, campId);
   const mutation: Mutation = { type: 'review.append', mutationId: newId(), review };
-  db.transaction((tx) => {
+  return (tx) => {
     tx.insert(submissionReviews)
       .values({
         ...review,
@@ -37,5 +39,19 @@ export function appendReview(
       })
       .run();
     enqueue(tx, campId, mutation);
-  });
+  };
+}
+
+/**
+ * Reviews an inbox item: an append-only row plus its outbox item in one
+ * transaction, so triage works offline.
+ */
+export function appendReview(
+  db: LocalDb,
+  campId: string,
+  submissionId: string,
+  outcome: ReviewOutcome,
+  note: string | null = null,
+): void {
+  db.transaction(reviewWrite(db, campId, submissionId, outcome, note));
 }

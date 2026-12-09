@@ -3,7 +3,8 @@ import { mutationRow } from '@zdravka/domain';
 import type { LocalDb } from '../local-db/open-database';
 import { outbox } from '../local-db/schema';
 
-type Tx = Parameters<Parameters<LocalDb['transaction']>[0]>[0];
+/** A local SQLite transaction. */
+export type Tx = Parameters<Parameters<LocalDb['transaction']>[0]>[0];
 
 /** Queues a mutation; call inside the same transaction as the local row write (ADR-0008). */
 export function enqueue(tx: Tx, campId: string, mutation: Mutation): void {

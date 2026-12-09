@@ -15,6 +15,8 @@ import { TextField } from '../../ui/TextField';
 import { useToast } from '../../ui/Toast';
 import { ComposerFrame, HeaderCancel } from '../diary/ComposerFrame';
 import { useComposerExit } from '../diary/useComposerExit';
+import { reviewWrite } from '../inbox/inbox-repo';
+import { triageToast } from '../inbox/triage';
 import { saveChild } from './children-repo';
 import {
   childFromForm,
@@ -64,9 +66,12 @@ export function ChildEditorScreen({
   childId,
   prefill,
   prefillSource,
+  acceptSubmissionId,
 }: {
   camp: LocalCamp;
   childId: string | null;
+  /** The questionnaire behind *Převzít*: accepted together with the save, never without it (design N-3). */
+  acceptSubmissionId?: string | undefined;
   /** Merges a parent's answers into the form (A11 *Převzít*); saved only when the medic confirms. */
   prefill?: ((form: ChildForm) => ChildForm) | undefined;
   /** Who sent those answers and when (A9 callout). */
@@ -81,6 +86,7 @@ export function ChildEditorScreen({
       existing={childId !== null ? child : null}
       prefill={prefill}
       prefillSource={prefillSource}
+      acceptSubmissionId={acceptSubmissionId}
     />
   );
 }
@@ -90,11 +96,13 @@ function ChildEditor({
   existing,
   prefill,
   prefillSource,
+  acceptSubmissionId,
 }: {
   camp: LocalCamp;
   existing: ReturnType<typeof useChild>['child'];
   prefill: ((form: ChildForm) => ChildForm) | undefined;
   prefillSource: PrefillSource | undefined;
+  acceptSubmissionId: string | undefined;
 }) {
   const { database } = useDatabase();
   const toast = useToast();
@@ -160,9 +168,18 @@ function ChildEditor({
       if (first) inputs[first].current?.focus();
       return;
     }
-    saveChild(database.db, result.child, existing?.version ?? null);
+    saveChild(
+      database.db,
+      result.child,
+      existing?.version ?? null,
+      acceptSubmissionId ? reviewWrite(database.db, camp.id, acceptSubmissionId, 'accepted') : undefined,
+    );
     haptic('saved');
-    toast.show('Uloženo');
+    toast.show(
+      acceptSubmissionId
+        ? triageToast('accepted', `${result.child.firstName} ${result.child.lastName}`)
+        : 'Uloženo',
+    );
     exit.close(
       existing
         ? () => router.back()

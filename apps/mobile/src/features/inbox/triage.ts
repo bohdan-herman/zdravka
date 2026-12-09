@@ -14,11 +14,18 @@ const UNDO_TOAST_MS = theme.duration.undo;
 /** A screen reader needs longer to reach *Zpět*; the toast stays three times as long. */
 const SCREEN_READER_FACTOR = 3;
 
-export type StagedReview = { outcome: ReviewOutcome; settled: boolean };
+/** `failed`: the write threw; the review stays staged until a retry (design N-6). */
+export type StagedReview = { outcome: ReviewOutcome; settled: boolean; failed: boolean };
+
+/** The handle behind the undo toast. `undo` is false once the review is written (design N-2). */
+export type StagedHandle = { undo: () => boolean; hold: (held: boolean) => void };
 
 type Entry = StagedReview & {
   write: () => void;
   stagedAt: number;
+  windowMs: number;
+  /** Set while the undo toast is touched: the write waits with it (design N-2). */
+  heldAt: number | undefined;
   settleTimer: ReturnType<typeof setTimeout> | undefined;
   commitTimer: ReturnType<typeof setTimeout> | undefined;
 };
@@ -35,25 +42,44 @@ let appStateWatched = false;
 
 function emit() {
   snapshot = new Map(
-    [...entries].map(([id, entry]) => [id, { outcome: entry.outcome, settled: entry.settled }]),
+    [...entries].map(([id, entry]) => [
+      id,
+      { outcome: entry.outcome, settled: entry.settled, failed: entry.failed },
+    ]),
   );
   for (const listener of listeners) listener();
 }
 
-function commit(submissionId: string) {
+/**
+ * Writes one staged review. The entry is removed only after the write
+ * succeeds; a throwing write (database closed after a purge or sign-out)
+ * keeps it staged and marked failed instead of losing the triage inside a
+ * timer (design N-6). Returns whether the review is written.
+ */
+function commit(submissionId: string): boolean {
   const entry = entries.get(submissionId);
-  if (!entry) return;
+  if (!entry) return true;
   stop(entry);
-  entries.delete(submissionId);
-  entry.write();
+  try {
+    entry.write();
+  } catch {
+    entry.failed = true;
+    entry.settled = true;
+    entry.heldAt = undefined;
+    emit();
+    return false;
+  }
+  if (entries.get(submissionId) === entry) entries.delete(submissionId);
   emit();
+  return true;
 }
 
-function scheduleCommit(submissionId: string, entry: Entry, windowMs: number) {
+function scheduleCommit(submissionId: string, entry: Entry) {
   clearTimeout(entry.commitTimer);
+  if (entry.heldAt !== undefined || entry.failed) return;
   entry.commitTimer = setTimeout(
     () => commit(submissionId),
-    Math.max(0, entry.stagedAt + windowMs - Date.now()),
+    Math.max(0, entry.stagedAt + entry.windowMs - Date.now()),
   );
 }
 
@@ -72,22 +98,27 @@ function watchAppState() {
  * again. Reviews only ever append (`review_outcome` has no "unread"), so a
  * reversing review could not bring an unread item back. The write is the
  * usual append-only row + outbox item in one transaction (inbox-repo).
- * Returns the undo; it does nothing once the review is written.
+ * Returns the undo, which reports false once the review is written, and the
+ * hold the toast calls while it is touched, so the write pauses with the
+ * toast (design N-2).
  */
 export function stageReview(
   db: LocalDb,
   campId: string,
   submissionId: string,
   outcome: ReviewOutcome,
-): () => void {
+): StagedHandle {
   watchAppState();
   const previous = entries.get(submissionId);
   if (previous) stop(previous);
   const entry: Entry = {
     outcome,
     settled: false,
+    failed: false,
     write: () => appendReview(db, campId, submissionId, outcome),
     stagedAt: Date.now(),
+    windowMs: UNDO_TOAST_MS,
+    heldAt: undefined,
     settleTimer: undefined,
     commitTimer: undefined,
   };
@@ -97,24 +128,61 @@ export function stageReview(
     entry.settled = true;
     emit();
   }, TRIAGE_SETTLE_MS);
-  scheduleCommit(submissionId, entry, UNDO_TOAST_MS);
+  scheduleCommit(submissionId, entry);
   void AccessibilityInfo.isScreenReaderEnabled().then((screenReader) => {
     if (screenReader && entries.get(submissionId) === entry) {
-      scheduleCommit(submissionId, entry, UNDO_TOAST_MS * SCREEN_READER_FACTOR);
+      entry.windowMs = UNDO_TOAST_MS * SCREEN_READER_FACTOR;
+      scheduleCommit(submissionId, entry);
     }
   });
   emit();
-  return () => {
-    if (entries.get(submissionId) !== entry) return;
-    stop(entry);
-    entries.delete(submissionId);
-    emit();
+  // A failed review was never written, so it can still be undone.
+  const current = () => entries.get(submissionId) === entry;
+  return {
+    undo: () => {
+      if (!current()) return false;
+      stop(entry);
+      entries.delete(submissionId);
+      emit();
+      return true;
+    },
+    hold: (held) => {
+      if (!current()) return;
+      if (held && entry.heldAt === undefined) {
+        entry.heldAt = Date.now();
+        scheduleCommit(submissionId, entry);
+      } else if (!held && entry.heldAt !== undefined) {
+        entry.stagedAt += Date.now() - entry.heldAt;
+        entry.heldAt = undefined;
+        scheduleCommit(submissionId, entry);
+      }
+    },
   };
 }
 
-/** Writes every staged review now. */
-export function flushStagedReviews(): void {
-  for (const submissionId of [...entries.keys()]) commit(submissionId);
+/** Writes every staged review now, failed ones included. Returns whether all were written. */
+export function flushStagedReviews(): boolean {
+  let ok = true;
+  for (const submissionId of [...entries.keys()]) ok = commit(submissionId) && ok;
+  return ok;
+}
+
+/** A late *Zpět*, after the review is already written (design N-2). */
+export const ALREADY_WRITTEN = 'Už zapsáno';
+
+/** The undo toast's action: *Zpět* while staged, *Už zapsáno* once written (03 § Toast). */
+export function undoAction(
+  handle: StagedHandle,
+  feedback: { undone: () => void; late: () => void },
+): { label: string; onPress: () => void; onHold: (held: boolean) => void } {
+  return {
+    label: 'Zpět',
+    onHold: handle.hold,
+    onPress: () => {
+      if (handle.undo()) feedback.undone();
+      else feedback.late();
+    },
+  };
 }
 
 function subscribe(listener: () => void) {
@@ -150,5 +218,9 @@ export function visibleItems(
   staged: ReadonlyMap<string, StagedReview>,
 ): InboxItem[] {
   if (filter !== 'unread') return filterItems(items, filter);
-  return items.filter((item) => item.state === 'unread' || staged.get(item.id)?.settled === false);
+  return items.filter((item) => {
+    const review = staged.get(item.id);
+    // A failed write keeps its row in view until the retry (design N-6).
+    return item.state === 'unread' || review?.settled === false || review?.failed === true;
+  });
 }

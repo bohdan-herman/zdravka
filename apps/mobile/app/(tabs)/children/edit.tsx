@@ -5,7 +5,8 @@ import { useChildPrefill } from '../../../src/features/inbox/useSubmissionPrefil
 
 /**
  * `/children/edit` adds a child, `/children/edit?childId=…` edits one,
- * `&fromSubmission=…` merges a parent's questionnaire in. Medic only.
+ * `&fromSubmission=…` merges a parent's questionnaire in and accepts it with
+ * the save (*Převzít*, design N-3). Medic only.
  */
 export default function ChildEditRoute() {
   const { childId, fromSubmission } = useLocalSearchParams<{ childId?: string; fromSubmission?: string }>();
@@ -15,7 +16,13 @@ export default function ChildEditRoute() {
     <WithCamp
       render={(camp) =>
         camp.role === 'medic' ? (
-          <ChildEditorScreen camp={camp} childId={childId ?? null} prefill={prefill} prefillSource={source} />
+          <ChildEditorScreen
+            camp={camp}
+            childId={childId ?? null}
+            prefill={prefill}
+            prefillSource={source}
+            acceptSubmissionId={source ? fromSubmission : undefined}
+          />
         ) : (
           <Redirect href="/children" />
         )
