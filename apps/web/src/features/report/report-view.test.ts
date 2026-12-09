@@ -12,7 +12,7 @@ import {
 
 const report: ParentReportResponse = {
   child: { firstName: 'Tomáš' },
-  camp: { name: 'Bobří řeka 2026', startsOn: '2026-07-12', endsOn: '2026-07-25', timezone: 'Europe/Prague' },
+  camp: { name: 'Bobří řeka 2026', startsOn: '2026-07-12', endsOn: '2026-07-30', timezone: 'Europe/Prague' },
   medications: [{ drugName: 'Zyrtec', doseText: '1 tableta', asNeeded: false, given: 13, refused: 1 }],
   entries: [
     {
