@@ -7,14 +7,24 @@ import type {
   RefObject,
   TextareaHTMLAttributes,
 } from 'react';
+import { Icon, type IconName } from './icon.tsx';
+import { plural } from './plural.ts';
 
 /** Web form primitives per 03-components.md (buttons, text field, checkbox, callout, demo notice). */
 
 const BUTTON = {
   primary: 'bg-accent text-fg-on-accent hover:bg-accent-hover',
   secondary: 'bg-control text-fg hover:bg-control-hover active:bg-control-pressed',
-  outline: 'border-[1.5px] border-border-strong text-fg hover:bg-control-hover',
+  outline: 'border-(length:--zd-border-control) border-border-strong text-fg hover:bg-control-hover',
   ghost: 'text-accent-fg hover:bg-control-hover',
+} as const;
+
+/** A ghost button has no container, also when disabled (mi-W10). */
+const DISABLED = {
+  primary: 'disabled:bg-control disabled:text-fg-disabled',
+  secondary: 'disabled:bg-control disabled:text-fg-disabled',
+  outline: 'disabled:bg-control disabled:text-fg-disabled',
+  ghost: 'disabled:bg-transparent disabled:text-fg-disabled',
 } as const;
 
 export function Button({
@@ -34,7 +44,7 @@ export function Button({
     <button
       type="button"
       aria-busy={busy || undefined}
-      className={`${BUTTON[variant]} ${height} inline-flex items-center justify-center gap-2 rounded-md px-4 text-body font-semibold disabled:bg-control disabled:text-fg-disabled ${className}`}
+      className={`${BUTTON[variant]} ${height} inline-flex items-center justify-center gap-2 rounded-md px-4 text-body font-semibold ${DISABLED[variant]} ${className}`}
       {...props}
     >
       {busy ? (
@@ -72,10 +82,7 @@ function FieldShell({
       </label>
       {children}
       {error ? (
-        <p id={`${id}-error`} className="text-footnote font-semibold text-danger-fg">
-          <span aria-hidden>⚠ </span>
-          {error}
-        </p>
+        <FieldError id={`${id}-error`}>{error}</FieldError>
       ) : helper ? (
         <p id={`${id}-helper`} className="text-footnote text-fg-secondary">
           {helper}
@@ -85,8 +92,22 @@ function FieldShell({
   );
 }
 
+/** The one inline error line of every field and group (03 § Text field, mi-W11). */
+export function FieldError({ id, children }: { id?: string; children: ReactNode }) {
+  return (
+    <p id={id} className="flex items-start gap-1.5 text-footnote font-semibold text-danger-fg">
+      <Icon name="circle-alert" className="mt-0.5" />
+      <span>{children}</span>
+    </p>
+  );
+}
+
+/** Field boundary: 1.5 px control border; an invalid field gets 2 px danger (03 § Text field). */
+export const fieldBorder = (invalid: boolean) =>
+  invalid ? 'border-2 border-danger' : 'border-(length:--zd-border-control) border-border-strong';
+
 const FIELD =
-  'w-full rounded-md border-[1.5px] bg-raised px-3 text-body text-fg focus:outline-2 focus:-outline-offset-2 focus:outline-focus';
+  'w-full rounded-md bg-raised px-3 text-body text-fg focus:outline-2 focus:-outline-offset-2 focus:outline-focus';
 
 export function TextField({
   id,
@@ -106,7 +127,7 @@ export function TextField({
         id={id}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy(id, helper, error)}
-        className={`${FIELD} min-h-14 ${error ? 'border-danger outline-danger' : 'border-border-strong'}`}
+        className={`${FIELD} min-h-14 ${fieldBorder(Boolean(error))}`}
         {...props}
       />
     </FieldShell>
@@ -132,7 +153,7 @@ export function TextArea({
         rows={3}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy(id, helper, error)}
-        className={`${FIELD} field-sizing-content max-h-[calc(8lh+1.5rem)] min-h-[calc(3lh+1.5rem)] py-3 ${error ? 'border-danger' : 'border-border-strong'}`}
+        className={`${FIELD} field-sizing-content max-h-[calc(8lh+1.5rem)] min-h-[calc(3lh+1.5rem)] py-3 ${fieldBorder(Boolean(error))}`}
         {...props}
       />
     </FieldShell>
@@ -168,6 +189,12 @@ export function Checkbox({
 }
 
 type Tone = 'info' | 'warning' | 'danger' | 'success';
+const CALLOUT_ICON: Record<Tone, IconName> = {
+  info: 'info',
+  warning: 'circle-alert',
+  danger: 'circle-alert',
+  success: 'check',
+};
 const CALLOUT: Record<Tone, string> = {
   info: 'bg-info-subtle text-info-fg border-info-border',
   warning: 'bg-warning-subtle text-warning-fg border-warning-border',
@@ -185,8 +212,9 @@ export function Callout({
   role?: 'alert' | 'status';
 }) {
   return (
-    <div role={role} className={`rounded-md border px-4 py-3 text-body ${CALLOUT[tone]}`}>
-      {children}
+    <div role={role} className={`flex gap-2 rounded-md border px-4 py-3 text-body ${CALLOUT[tone]}`}>
+      <Icon name={CALLOUT_ICON[tone]} size={20} className="mt-0.5" />
+      <div className="min-w-0 flex-1">{children}</div>
     </div>
   );
 }
@@ -197,7 +225,7 @@ export const DEMO_NOTICE = 'Ukázková data · nejde o právní ani zdravotní r
 export function DemoNotice() {
   return (
     <p className="flex items-start gap-2 rounded-sm bg-info-subtle px-3 py-2 text-footnote text-info-fg">
-      <span aria-hidden>ⓘ</span>
+      <Icon name="info" className="mt-0.5" />
       {DEMO_NOTICE}
     </p>
   );
@@ -213,7 +241,10 @@ export function ErrorSummary({
 }) {
   const entries = Object.entries(errors);
   if (entries.length === 0) return null;
-  const title = entries.length === 1 ? 'Zkontrolujte jeden údaj' : `Zkontrolujte ${entries.length} údaje`;
+  const title =
+    entries.length === 1
+      ? 'Zkontrolujte jeden údaj'
+      : `Zkontrolujte ${entries.length} ${plural(entries.length, { one: 'údaj', few: 'údaje', other: 'údajů' })}`;
   return (
     <div
       ref={ref}
@@ -232,6 +263,35 @@ export function ErrorSummary({
         ))}
       </ul>
     </div>
+  );
+}
+
+/**
+ * A page that cannot go on (03 § Error states: the empty-state layout): icon,
+ * the sentence as the H1, the next step, and *Zkusit znovu* where it helps.
+ */
+export function ErrorState({
+  icon = 'circle-alert',
+  title,
+  children,
+  onRetry,
+}: {
+  icon?: IconName;
+  title: string;
+  children: ReactNode;
+  onRetry?: (() => void) | undefined;
+}) {
+  return (
+    <section className="flex flex-col items-start gap-3 pt-4">
+      <Icon name={icon} size={32} className="text-accent-fg" />
+      <h1 className="text-title-1 text-fg">{title}</h1>
+      <p className="text-body text-fg-secondary">{children}</p>
+      {onRetry ? (
+        <Button variant="secondary" onClick={onRetry}>
+          Zkusit znovu
+        </Button>
+      ) : null}
+    </section>
   );
 }
 
