@@ -44,8 +44,23 @@ function asParent(
   });
 }
 
-async function setup() {
-  const team = await campWithTeam();
+/**
+ * A Europe/Prague calendar date `days` from today. The server dates
+ * declarations by its own clock in the camp's zone (H-1), so camps in these
+ * tests are placed around the real today.
+ */
+function pragueDay(days: number): string {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Prague' }).format(new Date());
+  const date = new Date(`${today}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+/** By default the camp leaves tomorrow: today is the first day a declaration may be signed. */
+async function setup(
+  dates: { startsOn: string; endsOn: string } = { startsOn: pragueDay(1), endsOn: pragueDay(14) },
+) {
+  const team = await campWithTeam(dates);
   const child = childInput(team.camp.id, { firstName: 'Eliška', lastName: 'Černá' });
   await push(team.medic, team.camp.id, [childUpsert(child)]);
   const link = await linkFor(team.medic, team.camp.id, child.id);
@@ -142,18 +157,53 @@ describe('parent links and the parent API (M5.1, M5.4)', () => {
     expect(fake.put.status).toBe(415);
   });
 
+  it('dates a declaration by the server clock, whatever date the client claims (H-1)', async () => {
+    // Ten days before departure the client claims the departure day: still too early.
+    const early = await setup({ startsOn: pragueDay(10), endsOn: pragueDay(20) });
+    const earlySignature = await upload(early.link.token);
+    const tooEarly = await asParent(
+      early.link.token,
+      'POST',
+      '/parent/submissions',
+      declaration(earlySignature.id, early.camp.startsOn),
+    );
+    expect(tooEarly.status).toBe(400);
+    expect(await tooEarly.json()).toMatchObject({ error: { code: 'too_early' } });
+
+    // Two days after departure a back-dated claim is refused as well.
+    const late = await setup({ startsOn: pragueDay(-2), endsOn: pragueDay(5) });
+    const lateSignature = await upload(late.link.token);
+    const tooLate = await asParent(
+      late.link.token,
+      'POST',
+      '/parent/submissions',
+      declaration(lateSignature.id, pragueDay(-3)),
+    );
+    expect(tooLate.status).toBe(400);
+    expect(await tooLate.json()).toMatchObject({ error: { code: 'bad_request' } });
+
+    // In the window the stored date is the server's today, not the client's departure day.
+    const open = await setup();
+    const signature = await upload(open.link.token);
+    const signed = await asParent(
+      open.link.token,
+      'POST',
+      '/parent/submissions',
+      declaration(signature.id, open.camp.startsOn),
+    );
+    expect(signed.status).toBe(201);
+    const stored = (await pull(open.medic, open.camp.id)).changes.find(
+      (change) => change.entity === 'parent_submission',
+    );
+    expect(stored).toMatchObject({
+      op: 'upsert',
+      data: { declarationDate: pragueDay(0), payload: { declarationDate: pragueDay(0) } },
+    });
+  });
+
   it('applies the declaration date rule and is idempotent per clientSubmissionId', async () => {
     const { link, camp, medic, leader } = await setup();
     const signature = await upload(link.token);
-    const early = await asParent(
-      link.token,
-      'POST',
-      '/parent/submissions',
-      declaration(signature.id, '2026-07-01'),
-    );
-    expect(early.status).toBe(400);
-    expect(await early.json()).toMatchObject({ error: { code: 'too_early' } });
-
     const request = declaration(signature.id, camp.startsOn);
     const first = await asParent(link.token, 'POST', '/parent/submissions', request);
     expect(first.status).toBe(201);
