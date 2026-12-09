@@ -3,14 +3,15 @@ import type { Tx } from '../db/request-context.ts';
 
 /**
  * Rows of this camp that mutations in a push refer to, loaded in ONE query
- * (spike A: every round trip costs ≈ 25 ms on the preview). Plans map to
- * their child, so a dose for plan P must name P's child.
+ * (spike A: every round trip costs ≈ 25 ms on the preview). Plans, doses
+ * and diary entries map to their child, so a record that refers to one of
+ * them must name the same child (QA-API-1/2/3).
  */
 export type References = {
   children: Set<string>;
   plans: Map<string, string>;
-  doses: Set<string>;
-  diary: Set<string>;
+  doses: Map<string, string>;
+  diary: Map<string, string>;
   submissions: Set<string>;
 };
 
@@ -62,8 +63,8 @@ export async function loadReferences(
   const refs: References = {
     children: new Set(),
     plans: new Map(),
-    doses: new Set(),
-    diary: new Set(),
+    doses: new Map(),
+    diary: new Map(),
     submissions: new Set(),
   };
   const total =
@@ -91,9 +92,9 @@ export async function loadReferences(
   for (const row of rows) {
     if (row.kind === 'child') refs.children.add(row.id);
     else if (row.kind === 'plan') refs.plans.set(row.id, row.child_id);
-    else if (row.kind === 'dose') refs.doses.add(row.id);
+    else if (row.kind === 'dose') refs.doses.set(row.id, row.child_id);
     else if (row.kind === 'submission') refs.submissions.add(row.id);
-    else refs.diary.add(row.id);
+    else refs.diary.set(row.id, row.child_id);
   }
   return refs;
 }

@@ -90,16 +90,21 @@ async function applyGroup(tx: Tx, scope: PushScope, mutations: readonly Mutation
   const validDoses = doses.filter((m) => refs.plans.get(m.dose.planId) === m.dose.childId);
   for (const m of doses) if (!validDoses.includes(m)) results.set(m.mutationId, rejected(m, 'not_found'));
   await insertDoses(tx, scope, validDoses, results);
-  for (const m of validDoses) if (results.get(m.mutationId)?.status === 'applied') refs.doses.add(m.dose.id);
+  for (const m of validDoses) {
+    if (results.get(m.mutationId)?.status === 'applied') refs.doses.set(m.dose.id, m.dose.childId);
+  }
 
   const entries = mutations.filter((m) => m.type === 'diary.append');
   // Entries of this push may refer to each other (a correction of an entry made offline).
-  for (const m of entries) refs.diary.add(m.entry.id);
+  for (const m of entries) refs.diary.set(m.entry.id, m.entry.childId);
+  // A reference must name a record of the same child, not just of the same camp (QA-API-1/2/3).
   const validEntries = entries.filter(({ entry }) => {
     if (!refs.children.has(entry.childId)) return false;
-    if (entry.supersedesId && !refs.diary.has(entry.supersedesId)) return false;
-    if (entry.kind === 'follow_up' && !refs.diary.has(entry.followUpOfId)) return false;
-    if (entry.kind === 'dose_review' && !refs.doses.has(entry.resolvesDoseEventId)) return false;
+    if (entry.supersedesId && refs.diary.get(entry.supersedesId) !== entry.childId) return false;
+    if (entry.kind === 'follow_up' && refs.diary.get(entry.followUpOfId) !== entry.childId) return false;
+    if (entry.kind === 'dose_review' && refs.doses.get(entry.resolvesDoseEventId) !== entry.childId) {
+      return false;
+    }
     if (entry.kind === 'prn_medication' && refs.plans.get(entry.data.planId) !== entry.childId) return false;
     return true;
   });

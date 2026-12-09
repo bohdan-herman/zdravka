@@ -281,8 +281,8 @@ describe('QA: diary entries, corrections, ticks and follow-ups — append-only',
     ]);
   });
 
-  // QA-API-1: a correction may supersede another child's entry of the same camp.
-  it.fails('refuses a correction that supersedes an entry of another child', async () => {
+  // QA-API-1 (fixed): a correction may not supersede another child's entry of the same camp.
+  it('refuses a correction that supersedes an entry of another child', async () => {
     const { camp, medic, tomas, anna } = await campWithTwoChildren();
     const annasEntry = injuryInput(camp.id, anna.id, { summary: 'Odřené koleno' });
     await push(medic, camp.id, [diaryAppend(annasEntry)]);
@@ -292,8 +292,8 @@ describe('QA: diary entries, corrections, ticks and follow-ups — append-only',
     expect(results.map((r) => r.status)).toEqual(['rejected']);
   });
 
-  // QA-API-2: a follow-up may point at another child's tick of the same camp.
-  it.fails("refuses a follow-up of another child's tick", async () => {
+  // QA-API-2 (fixed): a follow-up may not point at another child's tick of the same camp.
+  it("refuses a follow-up of another child's tick", async () => {
     const { camp, medic, tomas, anna } = await campWithTwoChildren();
     const annasTick = tickInput(camp.id, anna.id);
     await push(medic, camp.id, [diaryAppend(annasTick)]);
@@ -301,8 +301,8 @@ describe('QA: diary entries, corrections, ticks and follow-ups — append-only',
     expect(results.map((r) => r.status)).toEqual(['rejected']);
   });
 
-  // QA-API-3: a dose review may resolve another child's dose event of the same camp.
-  it.fails("refuses a dose review that resolves another child's dose", async () => {
+  // QA-API-3 (fixed): a dose review may not resolve another child's dose event of the same camp.
+  it("refuses a dose review that resolves another child's dose", async () => {
     const { camp, medic, tomas, planA } = await campWithTwoChildren();
     const annasDose = doseInput(planA);
     await push(medic, camp.id, [doseRecord(annasDose)]);
@@ -331,6 +331,43 @@ describe('QA: append-only in SQL as zdravka_app (no app in front)', () => {
             tx.$executeRaw(statement),
           ),
         ).rejects.toThrow(/permission denied/);
+      }
+    } finally {
+      await prisma.$disconnect();
+    }
+  });
+});
+
+describe('QA: same-child references in SQL as zdravka_app (no app in front)', () => {
+  it("refuses a correction, a follow-up and a dose review that point at another child's record", async () => {
+    const { camp, medic, tomas, anna, planA } = await campWithTwoChildren();
+    const annasEntry = injuryInput(camp.id, anna.id);
+    const annasTick = tickInput(camp.id, anna.id);
+    const annasDose = doseInput(planA);
+    await push(medic, camp.id, [doseRecord(annasDose), diaryAppend(annasEntry), diaryAppend(annasTick)]);
+    const prisma = testPrisma();
+    type Reference = { supersedes?: string; followUpOf?: string; resolvesDose?: string };
+    const append = (childId: string, kind: string, ref: Reference) =>
+      withRequestContext(
+        prisma,
+        { kind: 'member', userId: medic.userId },
+        (tx) => tx.$executeRaw`
+          insert into public.diary_entries (id, camp_id, child_id, kind, occurred_at, summary,
+                                            supersedes_id, follow_up_of_id, resolves_dose_event_id,
+                                            recorded_by_id, recorded_by_name, device_id, recorded_at)
+          values (gen_random_uuid(), ${camp.id}::uuid, ${childId}::uuid, ${kind}::diary_entry_kind, now(), 'x',
+                  ${ref.supersedes ?? null}::uuid, ${ref.followUpOf ?? null}::uuid, ${ref.resolvesDose ?? null}::uuid,
+                  ${medic.userId}::uuid, 'X', gen_random_uuid(), now())`,
+      );
+    try {
+      const references: [string, Reference][] = [
+        ['injury', { supersedes: annasEntry.id }],
+        ['follow_up', { followUpOf: annasTick.id }],
+        ['dose_review', { resolvesDose: annasDose.id }],
+      ];
+      for (const [kind, reference] of references) {
+        await expect(append(tomas.id, kind, reference)).rejects.toThrow(/of the same child/);
+        await expect(append(anna.id, kind, reference)).resolves.toBe(1);
       }
     } finally {
       await prisma.$disconnect();
