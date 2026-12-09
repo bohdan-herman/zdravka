@@ -111,9 +111,19 @@ export function regionsOf(view: BodyView): Region[] {
   return REGIONS.filter((region) => region.view === view).sort((a, b) => a.y - b.y || a.x - b.x);
 }
 
-/** Search the list without diacritics (*Vybrat ze seznamu*). */
+const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+/**
+ * Czech labels are inflected ("záda" is listed as "část zad"), so a query word
+ * longer than three letters is matched without its final vowel.
+ */
+const stem = (word: string) => (word.length > 3 ? word.replace(/[aeiouy]$/, '') : word);
+
+/** Search the list without diacritics, every query word must match (*Vybrat ze seznamu*). */
 export function searchRegions(view: BodyView, query: string): Region[] {
-  const key = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-  const needle = key(query.trim());
-  return regionsOf(view).filter((region) => key(region.label).includes(needle));
+  const words = fold(query).split(/\s+/).filter(Boolean).map(stem);
+  return regionsOf(view).filter((region) => {
+    const label = fold(region.label);
+    return words.every((word) => label.includes(word));
+  });
 }
