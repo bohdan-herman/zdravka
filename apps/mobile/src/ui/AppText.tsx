@@ -19,7 +19,9 @@ export type TextTone =
   | 'inverse'
   | 'toastAction';
 
-type Props = Omit<TextProps, 'style' | 'maxFontSizeMultiplier'> & {
+type Props = Omit<TextProps, 'style'> & {
+  /** Defaults to the role's Dynamic Type cap; lower it only for text inside a fixed graphic. */
+  maxFontSizeMultiplier?: number | undefined;
   variant?: TypeRole;
   tone?: TextTone;
   weight?: FontWeight;
@@ -38,6 +40,7 @@ export function AppText({
   weight,
   tabular = false,
   strikethrough = false,
+  maxFontSizeMultiplier: maxScale,
   ...props
 }: Props) {
   const { colors, fontsLoaded } = useUiTheme();
@@ -61,7 +64,7 @@ export function AppText({
   return (
     <Text
       {...props}
-      maxFontSizeMultiplier={maxFontSizeMultiplier}
+      maxFontSizeMultiplier={maxScale ?? maxFontSizeMultiplier}
       style={{
         fontSize,
         lineHeight,

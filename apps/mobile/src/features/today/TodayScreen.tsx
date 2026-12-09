@@ -3,8 +3,9 @@ import { theme } from '@zdravka/tokens/native';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { ChevronRight, SearchCheck, Sun } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import Animated, { LinearTransition, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { LocalCamp } from '../../local-db/camps-repo';
 import { useDatabase } from '../../local-db/database-context';
@@ -27,7 +28,10 @@ import { formatClock, formatInstant } from '../../ui/format';
 import { ProgressRing } from '../../ui/ProgressRing';
 import { SkeletonRows } from '../../ui/Skeleton';
 import { useColors } from '../../ui/theme';
+import { haptic } from '../../ui/haptics';
 import { useToast } from '../../ui/Toast';
+import { DemoNotice } from '../camp/DemoNotice';
+import { advanceHold, COMPLETED_HOLD_MS, EMPTY_HOLD, releaseHold, shownPhase } from './completed-hold';
 import { recordDose } from './dose-repo';
 import { DoseRow } from './DoseRow';
 import type { SwipeOutcome } from './swipe';
@@ -44,32 +48,35 @@ const HINT_MAX_FONT_SCALE = 1.5;
 const HIGHLIGHT_MS = 1_000;
 /** At most two callouts stack; more collapse (03 § Callout). */
 const MAX_CALLOUTS = 2;
+const NO_LAYOUT = {};
 /** iOS native tabs draw over the content; the FAB and the last row clear the bar. */
 const IOS_TAB_BAR = 64;
 
-function RoundHeader({ progress, highlighted }: { progress: RoundProgress; highlighted: boolean }) {
+/**
+ * The round header (03 § Round header). The heading role sits on the element
+ * that takes the press, so VoiceOver keeps the heading (mi-M8); the text
+ * column takes the remaining width and wraps at large text (MJ-7).
+ */
+function RoundHeader({
+  progress,
+  highlighted,
+  onCollapse,
+}: {
+  progress: RoundProgress;
+  highlighted: boolean;
+  onCollapse?: (() => void) | undefined;
+}) {
   const colors = useColors();
   const { round, phase, done, total } = progress;
   const finished = phase === 'done';
   const tag = phase === 'current' ? 'PRÁVĚ TEĎ' : phase === 'overdue' ? 'PO ČASE' : null;
-  return (
-    <View
-      accessible
-      accessibilityRole="header"
-      accessibilityLabel={[tag?.toLowerCase(), `${round.time} ${round.name}`, `podáno ${done} ze ${total}`]
-        .filter(Boolean)
-        .join(', ')}
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: theme.space[3],
-        paddingHorizontal: theme.screenMargin,
-        paddingVertical: theme.space[3],
-        backgroundColor: highlighted ? colors.accentSubtle : 'transparent',
-      }}
-    >
+  const label = [tag?.toLowerCase(), `${round.time} ${round.name}`, `podáno ${done} ze ${total}`]
+    .filter(Boolean)
+    .join(', ');
+  const content = (
+    <>
       <ProgressRing done={done} total={total} />
-      <View>
+      <View style={{ flex: 1 }}>
         {tag ? (
           <AppText variant="caption" weight="bold" tone={phase === 'overdue' ? 'warning' : 'accent'}>
             {tag}
@@ -79,7 +86,34 @@ function RoundHeader({ progress, highlighted }: { progress: RoundProgress; highl
           {`${round.time} ${round.name}`}
         </AppText>
       </View>
-    </View>
+    </>
+  );
+  const style = {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: theme.space[3],
+    paddingHorizontal: theme.screenMargin,
+    paddingVertical: theme.space[3],
+    backgroundColor: highlighted ? colors.accentSubtle : 'transparent',
+  };
+  if (!onCollapse) {
+    return (
+      <View accessible accessibilityRole="header" accessibilityLabel={label} style={style}>
+        {content}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      accessibilityRole="header"
+      accessibilityLabel={label}
+      accessibilityState={{ expanded: true }}
+      accessibilityHint="Sbalí kolo"
+      onPress={onCollapse}
+      style={style}
+    >
+      {content}
+    </Pressable>
   );
 }
 
@@ -206,6 +240,29 @@ export function TodayScreen({ camp }: { camp: LocalCamp }) {
     if (askFirst) router.push('/reminders-primer');
   }, [askFirst]);
   const isMedic = camp.role === 'medic';
+  const reducedMotion = useReducedMotion();
+  // A round finished under the finger stays where it is for 2 s (MJ-6). The hold
+  // is derived during render, so the round never collapses for a frame.
+  const [storedHold, setHold] = useState(EMPTY_HOLD);
+  const hold = advanceHold(storedHold, data.rounds);
+  if (hold !== storedHold) setHold(hold);
+  const heldKey = [...hold.held.keys()].join('|');
+  const holdStarted = useRef(new Map<string, number>());
+  useEffect(() => {
+    const now = Date.now();
+    const started = holdStarted.current;
+    const keys = heldKey === '' ? [] : heldKey.split('|');
+    for (const key of started.keys()) if (!keys.includes(key)) started.delete(key);
+    const timers = keys.map((key) => {
+      const at = started.get(key) ?? now;
+      started.set(key, at);
+      return setTimeout(
+        () => setHold((current) => releaseHold(current, key)),
+        Math.max(0, at + COMPLETED_HOLD_MS - now),
+      );
+    });
+    return () => timers.forEach(clearTimeout);
+  }, [heldKey]);
 
   function record({ slot, outcome }: RecordArgs) {
     const child = data.children.get(slot.childId);
@@ -228,7 +285,10 @@ export function TodayScreen({ camp }: { camp: LocalCamp }) {
     // Undo appends a correction: back to what the slot said before, or open (latest record wins).
     toast.show(recordedToast(outcome, `${child.firstName} ${child.lastName}`), {
       label: 'Zpět',
-      onPress: () => recordDose(database.db, { ...base, status: previous === 'open' ? 'undone' : previous }),
+      onPress: () => {
+        haptic('undo');
+        recordDose(database.db, { ...base, status: previous === 'open' ? 'undone' : previous });
+      },
     });
   }
 
@@ -283,9 +343,14 @@ export function TodayScreen({ camp }: { camp: LocalCamp }) {
       : []),
   ];
 
-  const active = data.rounds.filter((r) => r.phase === 'overdue' || r.phase === 'current');
-  const later = data.rounds.filter((r) => r.phase === 'upcoming');
-  const finished = data.rounds.filter((r) => r.phase === 'done');
+  // Held rounds keep their place; in time order, which is also the overdue → current order.
+  const bySlot = (a: RoundProgress, b: RoundProgress) => a.round.slotAt.localeCompare(b.round.slotAt);
+  const shown = (p: RoundProgress) => shownPhase(hold, p);
+  const active = data.rounds.filter((r) => shown(r) === 'overdue' || shown(r) === 'current').sort(bySlot);
+  const later = data.rounds.filter((r) => shown(r) === 'upcoming').sort(bySlot);
+  const finished = data.rounds.filter((r) => shown(r) === 'done');
+  // The 200 ms height change when a held round collapses; none with reduced motion (03 § Round header).
+  const layout = reducedMotion ? NO_LAYOUT : { layout: LinearTransition.duration(theme.duration.base) };
   const firstExpanded = active[0]?.round.slotAt ?? null;
   const showHint = swipes < HINT_SWIPES && fontScale <= HINT_MAX_FONT_SCALE && firstExpanded !== null;
   const toggle = (slotAt: string) =>
@@ -337,13 +402,11 @@ export function TodayScreen({ camp }: { camp: LocalCamp }) {
     }
     return (
       <View key={progress.round.slotAt}>
-        <Pressable
-          disabled={alwaysOpen}
-          accessibilityState={alwaysOpen ? undefined : { expanded: true }}
-          onPress={() => toggle(progress.round.slotAt)}
-        >
-          <RoundHeader progress={progress} highlighted={highlighted === progress.round.slotAt} />
-        </Pressable>
+        <RoundHeader
+          progress={progress}
+          highlighted={highlighted === progress.round.slotAt}
+          onCollapse={alwaysOpen ? undefined : () => toggle(progress.round.slotAt)}
+        />
         <RoundRows
           progress={progress}
           data={data}
@@ -388,22 +451,26 @@ export function TodayScreen({ camp }: { camp: LocalCamp }) {
   } else {
     body = (
       <View style={{ gap: theme.space[4] }}>
-        {active.map((progress) => renderRound(progress, true))}
+        <Animated.View {...layout}>{active.map((progress) => renderRound(progress, true))}</Animated.View>
         {checks.length > 0 ? (
-          <View>
+          <Animated.View {...layout}>
             <SectionTitle title="Kontroly" />
             {checks.map((item) => (
               <CheckRow key={`${item.tickId}:${item.check}`} item={item} data={data} />
             ))}
-          </View>
+          </Animated.View>
         ) : null}
         {later.length > 0 ? (
-          <View>
+          <Animated.View {...layout}>
             <SectionTitle title="Další kola" />
             {later.map((progress) => renderRound(progress, false))}
-          </View>
+          </Animated.View>
         ) : null}
-        {finished.length > 0 ? <View>{finished.map((progress) => renderRound(progress, false))}</View> : null}
+        {finished.length > 0 ? (
+          <Animated.View {...layout}>
+            {finished.map((progress) => renderRound(progress, false))}
+          </Animated.View>
+        ) : null}
         {active.length === 0 && later.length === 0 && data.nextRound ? (
           <View style={{ paddingHorizontal: theme.screenMargin }}>
             <AppText tone="secondary">
@@ -444,6 +511,7 @@ export function TodayScreen({ camp }: { camp: LocalCamp }) {
           </View>
         ) : null}
         {body}
+        <DemoNotice camp={camp} />
       </ScrollView>
       <Fab bottom={tabBar} onPress={() => router.push('/compose')} />
     </View>

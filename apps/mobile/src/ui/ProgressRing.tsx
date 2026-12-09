@@ -9,6 +9,8 @@ const SIZE = theme.size.ring;
 const STROKE = theme.size.ringStroke;
 const RADIUS = (SIZE - STROKE) / 2;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
+/** *1/3* must fit inside the fixed 44 ring at any text size (mi-M9). */
+export const RING_LABEL_MAX_SCALE = 1.2;
 
 /** 03 § Round header: ring 44, round caps, *1/3* inside; a check when complete. An image to screen readers. */
 export function ProgressRing({ done, total }: { done: number; total: number }) {
@@ -48,7 +50,7 @@ export function ProgressRing({ done, total }: { done: number; total: number }) {
       {complete ? (
         <Check size={theme.size.iconMd} color={colors.ringFill} strokeWidth={theme.iconStroke} />
       ) : (
-        <AppText variant="caption" weight="bold" tabular>
+        <AppText variant="caption" weight="bold" tabular maxFontSizeMultiplier={RING_LABEL_MAX_SCALE}>
           {`${done}/${total}`}
         </AppText>
       )}
