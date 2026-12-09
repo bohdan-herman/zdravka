@@ -21,6 +21,9 @@ export const ApiErrorCode = z.enum([
   'too_early',
   'demo_cap_reached',
   'birth_date_mismatch',
+  'report_locked',
+  'too_many_documents',
+  'quota_exceeded',
   'camp_running',
   'turnstile_failed',
   'unavailable',
@@ -34,6 +37,8 @@ export const ApiErrorBody = z
       .object({
         code: ApiErrorCode,
         message: z.string().max(200),
+        /** `birth_date_mismatch` only: wrong dates left before the report locks (H-2). */
+        attemptsLeft: z.number().int().min(0).optional(),
       })
       .strict(),
   })
