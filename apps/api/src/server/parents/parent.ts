@@ -62,6 +62,11 @@ export async function parentCamp(tx: Tx): Promise<ParentCamp> {
   };
 }
 
+/** The parent form is open until the camp's last day, unless the medic closed the camp earlier. */
+function campRunning(camp: { closedAt: Date | null; endsOn: Date }, today: string): boolean {
+  return camp.closedAt === null && today <= isoDate(camp.endsOn);
+}
+
 /** `GET /parent/context` (US-13): a first name and the camp — nothing else about the child (T-23). */
 export async function parentContext(
   tx: Tx,
@@ -87,7 +92,7 @@ export async function parentContext(
   const today = todayIn(camp.timezone, now);
   const startsOn = isoDate(camp.startsOn);
   const endsOn = isoDate(camp.endsOn);
-  const running = camp.closedAt === null && today <= endsOn;
+  const running = campRunning(camp, today);
   return {
     child: { firstName: child.firstName },
     camp: { name: camp.name, startsOn, endsOn, timezone: camp.timezone, isDemo: camp.isDemo },
@@ -194,7 +199,9 @@ export async function createSubmission(
     };
   }
   const camp = await parentCamp(tx);
-  if (camp.closedAt !== null) throw new ApiError(409, 'camp_closed', 'The camp is closed');
+  const today = todayIn(camp.timezone, now);
+  // The same rule as the context's `open` flags (QA-API-4): nothing new once the camp is over.
+  if (!campRunning(camp, today)) throw new ApiError(409, 'camp_closed', 'The camp is closed');
   // L-16: every submission pushes to the camp's medics; one link cannot flood them.
   const recent = await tx.parentSubmission.count({
     where: { parentLinkId: scope.linkId, submittedAt: { gt: new Date(now.getTime() - DAY_MS) } },
@@ -206,7 +213,6 @@ export async function createSubmission(
   let declarationDate: Date | null = null;
   let payload: ParentSubmissionRequest['payload'] = input.payload;
   if (input.kind === 'declaration') {
-    const today = todayIn(camp.timezone, now);
     const error = declarationDateError(today, isoDate(camp.startsOn));
     if (error === 'too_early')
       throw new ApiError(400, 'too_early', 'Sign on the day of departure or the day before');

@@ -178,8 +178,8 @@ describe('QA: parent submissions and reviews — create / read / append-only rev
     expect((await pull(leader, camp.id)).changes.some((c) => c.entity === 'submission_review')).toBe(false);
   });
 
-  // QA-API-4: the server still accepts a questionnaire after the camp ended, while /parent/context says it is closed.
-  it.fails('refuses a questionnaire once the camp is over, as the parent context announces', async () => {
+  // QA-API-4 (fixed): once the camp is over, the server refuses a questionnaire, as /parent/context announces.
+  it('refuses a questionnaire once the camp is over, as the parent context announces', async () => {
     const team = await campWithTeam({ startsOn: utcDay(-20), endsOn: utcDay(-2) });
     const child = childInput(team.camp.id);
     await push(team.medic, team.camp.id, [childUpsert(child)]);
@@ -189,7 +189,8 @@ describe('QA: parent submissions and reviews — create / read / append-only rev
     );
     expect(context.open.questionnaire).toBe(false);
     const sent = await asParent(link.token, 'POST', '/parent/submissions', questionnaire());
-    expect(sent.status).toBeGreaterThanOrEqual(400);
+    expect(sent.status).toBe(409);
+    expect(await sent.json()).toMatchObject({ error: { code: 'camp_closed' } });
   });
 });
 
