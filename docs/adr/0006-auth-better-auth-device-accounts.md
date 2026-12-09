@@ -142,6 +142,26 @@ Decisions and facts from the spike:
 **Devices: pending** — sign-in from the Android dev build (EAS) and from Expo
 Go on the iPhone (roadmap M0.7).
 
+## M1 outcome (2026-12-09, code phase)
+
+- Sessions: 60 days, sliding (`updateAge` 1 day), cookie cache off, so a
+  revoked session fails on the next request (T-19). `freshAge: 0`: a device
+  account has no password to re-enter, so "fresh session" checks would only
+  lock users out of account deletion.
+- **Account deletion (US-22)** goes through Better Auth's `delete-user` with a
+  `beforeDelete` hook that runs inside `withRequestContext` and refuses with
+  `409 LAST_MEDIC` while the caller is the only active medic of an open,
+  non-demo camp. The anonymous plugin's own deletion endpoint has no such
+  guard and is disabled (`disableDeleteAnonymousUser`). Records the user wrote
+  stay with the camp (`created_by_id SET NULL`, append-only medical records);
+  the profile name is replaced by the membership snapshot.
+- The app signs in during onboarding (create camp / join), not from a button;
+  the token lives only in SecureStore and is deleted with the database on
+  sign-out and account deletion.
+- Rate limits are Cloudflare bindings (M1.6): `RL_AUTH` 5/min per IP on
+  `/api/auth/*`, `RL_API` 300/min per IP and per user on every staff route,
+  `RL_INVITE` 10/min per IP and per user on invite redemption.
+
 ## Links
 
 - [Better Auth Expo integration](https://www.better-auth.com/docs/integrations/expo)

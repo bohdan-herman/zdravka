@@ -6,6 +6,15 @@
 > its acceptance criteria, tests and performance checks pass (definition of done
 > in [`../CLAUDE.md`](../CLAUDE.md)).
 
+> **Build-then-verify mode (author's decision, 2026-12-09).** M1–M7 are written
+> in one go on branch `feat/build`: per milestone only `pnpm typecheck` and
+> `pnpm lint` run, tests are written with the code but not run, migrations are
+> applied only to local Docker Postgres. A checked box below means **the code is
+> written**; tests, CI, design review, security pass, migrations on Neon,
+> deploy and load tests all happen in **M8**, which verifies every milestone's
+> acceptance criteria. On-device checks run after M9 (author's decision,
+> 2026-12-08).
+
 ## Estimate and scope
 
 | Milestone | Days | Risk |
@@ -103,18 +112,27 @@ the measured CPU sets the budget in the architecture NFRs.
 **Goal:** a medic creates a camp without e-mail, invites a leader by QR, and
 every table is protected in the app layer and in Postgres.
 
-- [ ] M1.1 Better Auth config: anonymous + bearer, `generateId: "uuid"`, 60-day sliding sessions, cookie cache off, IP tracking off, DB rate-limit storage with `cf-connecting-ip`; profile trigger; `PUT /me/profile`; verify how session tokens are stored and document it
-- [ ] M1.2 `withRequestContext` + `server/auth/policies.ts` (deny by default) + all RLS policies and helper functions from `db/rls.sql` §3–8 as migrations; Prisma global `omit` for token hashes
-- [ ] M1.3 Camps (`app.create_camp`), invites (create, QR display, in-app scan, `app.redeem_invite`), members (list, role change, revoke → 403 path)
-- [ ] M1.4 **Tenant-isolation suite (mandatory):** for every endpoint and every table, A cannot list/read/write B's data — through the API and directly in Postgres as `zdravka_app` with each actor setting; leader vs medic; no-actor transactions see nothing
-- [ ] M1.5 App security shell: biometric gate (start + 5 min background), blurred privacy cover, passcode-required check, sign-out and *Delete account* (destroys DB + key), last-medic guard; in Expo Go: check Face ID / passcode behaviour on the iPhone (skip the lock with a visible banner if unavailable) and enforce the demo-only guard of the unencrypted mode
-- [ ] M1.6 Rate-limit bindings on sign-in, invite redeem and all API routes
+- [x] M1.1 Better Auth config: anonymous + bearer, `generateId: "uuid"`, 60-day sliding sessions, cookie cache off, IP tracking off, DB rate-limit storage with `cf-connecting-ip`; profile trigger; `PUT /me/profile`; verify how session tokens are stored and document it
+  — *written:* rate limiting is the `RL_AUTH` binding instead of the DB limiter (ADR-0006 § M0 outcome); account deletion with the last-medic guard (ADR-0006 § M1 outcome); CPU per session request investigated, Better Auth stays per request ([`perf/m1-cpu.md`](perf/m1-cpu.md))
+- [x] M1.2 `withRequestContext` + `server/auth/policies.ts` (deny by default) + all RLS policies and helper functions from `db/rls.sql` §3–8 as migrations; Prisma global `omit` for token hashes
+  — *written:* migration `20261209090000_m1_rls_baseline` (§3–5, §7a, §8; §6 → M2.2, §7b → M5.4, §7c–e → M6.5, §7f → M7.1), applied to local Docker only
+- [x] M1.3 Camps (`app.create_camp`), invites (create, QR display, in-app scan, `app.redeem_invite`), members (list, role change, revoke → 403 path)
+- [x] M1.4 **Tenant-isolation suite (mandatory):** for every endpoint and every table, A cannot list/read/write B's data — through the API and directly in Postgres as `zdravka_app` with each actor setting; leader vs medic; no-actor transactions see nothing
+  — *written, runs in M8:* `apps/api/src/server/tenant-isolation.integration.test.ts`
+- [x] M1.5 App security shell: biometric gate (start + 5 min background), blurred privacy cover, passcode-required check, sign-out and *Delete account* (destroys DB + key), last-medic guard; in Expo Go: check Face ID / passcode behaviour on the iPhone (skip the lock with a visible banner if unavailable) and enforce the demo-only guard of the unencrypted mode
+  — *written:* the iPhone check is deferred to after M9; the Expo Go fallback (lock off, said in *Tábor → Zabezpečení*) is coded; the demo-only guard is enforced by the server
+- [x] M1.6 Rate-limit bindings on sign-in, invite redeem and all API routes
 
 **Acceptance:** US-01, US-02, US-20 (gate part), US-22 pass on Android (APK)
 and on the iPhone in Expo Go (lock as far as Expo Go allows); isolation suite
 green.
 **Tests:** integration (policies, RLS, functions), component (invite QR, gate),
 Maestro flow "create camp → invite → join" on Android.
+*Written:* `camps.integration.test.ts`, `tenant-isolation.integration.test.ts`,
+`policies.test.ts`, component tests in `apps/mobile/src/**`, Maestro flow
+`apps/mobile/.maestro/m1-create-camp-invite.yaml` (joining needs a second
+phone's camera; redemption is covered by the API tests). Running them: M8;
+the Maestro run and both phones: after M9.
 **Closes:** T-02, T-03 (cover), T-07, T-11, T-12, T-13, T-18 (auth part), T-19.
 **Performance:** sign-in and camp creation ≤ 300 ms p95 server time on preview.
 
@@ -125,7 +143,8 @@ medication plans.
 
 - [ ] M2.1 `packages/contracts`: entity DTOs, `Mutation`, `MutationResult`, `Change`, pull/push schemas (zod 4, `.strict()`)
 - [ ] M2.2 Change capture: counters, `app.capture_change` triggers, audience; `GET /sync/pull` (keyset, limit 500, audience filter, 403/409/410)
-- [ ] M2.3 `POST /sync/push`: one transaction, savepoint per mutation, `applied_mutations`, append-only inserts, versioned updates, `id_taken`, server-derived actor fields, body limits
+- [ ] M2.3 `POST /sync/push`: one transaction, savepoint per mutation, `applied_mutations`, append-only inserts, versioned updates, `id_taken`, server-derived actor fields, body limits.
+  **Batched writes (binding, from spike A):** one database round trip costs ≈ 25 ms on the preview (50 sequential inserts = 1.05–1.47 s), so inserts are grouped per table and written with one multi-row statement per table; savepoints only around versioned updates that can conflict; ≤ 5 round trips for a push of 50 inserts (ADR-0004 § M1 outcome)
 - [ ] M2.4 Device sync: outbox in the same SQLite transaction as the write, push loop with backoff, pull/apply per page, cursor, rebase rule, triggers (start, foreground, connectivity, after write, 15 s foreground, pull-to-refresh), wipe on 403/410
 - [ ] M2.5 Children list (FlashList), child card with critical strip, child and plan editors (medic), sync pill (offline / pending n / syncing / synced)
 - [ ] M2.6 *Sync problems* list (conflicts, rejections) and *Diagnostika* screen

@@ -2,10 +2,12 @@
 
 > Owner: engineer. Each control points to the code or test that satisfies it.
 > Grouped by ASVS 5.0 chapter; threat ids (T-xx) refer to
-> [`threat-model.md`](threat-model.md). Status after **M0** (2026-12-08).
+> [`threat-model.md`](threat-model.md). Status after **M1** (2026-12-09, code phase).
 > M8.1 completes the list and checks every item.
 
-Legend: **done** — implemented and tested · **planned (Mx)** — roadmap task.
+Legend: **done** — implemented and tested · **written** — implemented with tests
+written; the tests run in M8 (build-then-verify mode, roadmap note) ·
+**planned (Mx)** — roadmap task.
 
 ## V1 Encoding and sanitization
 
@@ -39,7 +41,8 @@ Legend: **done** — implemented and tested · **planned (Mx)** — roadmap task
 |---|---|---|
 | One error envelope with stable codes; no stack traces or internal messages to clients | done | `apps/api/src/http/errors.ts`, `errors.test.ts` |
 | `Cache-Control: no-store` on every API response | done | `apps/api/src/http/security-headers.ts` |
-| `Origin` check on mutating browser endpoints | planned (M5.4) | |
+| `Origin` check on mutating requests: a browser `Origin` must equal the site's own origin (T-18) | written | `apps/api/src/http/origin.ts`; `camps.integration.test.ts` (cross-origin 403) |
+| JSON bodies only (`415` otherwise), zod-parsed with `.strict()` | written | `apps/api/src/http/parse.ts`; `camps.integration.test.ts` |
 
 ## V6 Authentication
 
@@ -47,6 +50,9 @@ Legend: **done** — implemented and tested · **planned (Mx)** — roadmap task
 |---|---|---|
 | No passwords: anonymous device accounts (ADR-0006) | done | `apps/api/src/server/auth/auth.ts`; `auth.integration.test.ts` (no password stored) |
 | Rate limit on sign-in: 5 per minute per IP (T-18) | done | `apps/api/src/http/rate-limit.ts`, `RL_AUTH` in `wrangler.jsonc`; `auth.integration.test.ts` |
+| Rate limits on every staff route (300/min per IP and per user) and invite redemption (10/min per IP and per user) (T-07, T-18) | written | `apps/api/src/http/authenticate.ts`, `routes/invites.ts`, `RL_API` / `RL_INVITE` in `wrangler.jsonc`; `camps.integration.test.ts` (11th redemption → 429) |
+| Invite tokens: 256 random bits, stored as SHA-256 only, one use, 24 h, revocable; one answer for unknown / used / revoked / expired (T-07) | written | `apps/api/src/server/security/tokens.ts`, `server/camps/invites.ts`, `app.redeem_invite` in `20261209090000_m1_rls_baseline`; `camps.integration.test.ts` |
+| Invite QR read only in the app, never through a URL scheme (T-07) | written | `packages/contracts/src/camps.ts` (`parseInviteQr`), `apps/mobile/src/features/onboarding/JoinScreen.tsx` |
 | Turnstile on the public demo endpoint | planned (M7.2b) | |
 
 ## V7 Session management
@@ -57,7 +63,10 @@ Legend: **done** — implemented and tested · **planned (Mx)** — roadmap task
 | Only HMAC-signed bearer tokens accepted; the raw token stored in `auth.sessions` is rejected (T-11) | done | `bearer({ requireSignature: true })`; `auth.integration.test.ts` |
 | Server-side sign-out invalidates the session | done | `auth.integration.test.ts` |
 | 60-day sliding expiry, cookie cache off (revocation is immediate) | done | `apps/api/src/server/auth/auth.ts` |
-| Session listing and revocation per device | planned (M1.1) | |
+| Account deletion with the last-medic guard; the anonymous plugin's unguarded deletion endpoint is off (US-22) | written | `apps/api/src/server/auth/auth.ts` (`beforeDelete`), `server/accounts/deletion-guard.ts`; `camps.integration.test.ts` |
+| Sign-out and account deletion wipe the device: database file, SQLCipher key, session token | written | `apps/mobile/src/account/session.ts`, `local-db/open-database.ts` (`destroyLocalDatabase`) |
+| App lock on start and after 5 min in the background; privacy cover in the app switcher; no health data on a phone without a screen lock (T-02, T-03) | written | `apps/mobile/src/app-shell/*`, `security/app-lock.ts` + tests |
+| Per-device session list in the app | not in M1: membership revocation (T-19) removes access; decide in M8.1 | |
 
 ## V8 Authorization
 
@@ -65,14 +74,19 @@ Legend: **done** — implemented and tested · **planned (Mx)** — roadmap task
 |---|---|---|
 | Runtime role `zdravka_app`: no superuser, no BYPASSRLS, owns nothing, no DDL, no access to token hashes or the sync counter (T-29) | done | `prisma/migrations/20261208144919_init`; `runtime-role.integration.test.ts` |
 | Actor is transaction-local; never leaks to the next request on a pooled connection (T-32) | done | `request-context.ts`; `request-context.integration.test.ts` |
-| Deny-by-default policies in the app layer + RLS ENABLE/FORCE on every table, tenant-isolation suite (T-12, T-13) | planned (M1.2, M1.4) | |
+| Deny-by-default policies in the app layer: one action matrix per role, `authorize()` in every camp route, 403 alike for non-member / revoked / unknown camp (T-12) | written | `apps/api/src/server/auth/policies.ts` + `policies.test.ts` |
+| RLS ENABLE + FORCE with policies on all 17 `public` tables; `SECURITY DEFINER` helpers with `search_path = ''` (T-13) | written | `prisma/migrations/20261209090000_m1_rls_baseline` |
+| Tenant-isolation suite: every table directly in Postgres as `zdravka_app` per actor (medic, leader, parent link, none) and every endpoint through the API (T-12, T-13) | written | `apps/api/src/server/tenant-isolation.integration.test.ts`, `routes/camps.integration.test.ts` |
+| Revoked member gets 403 on the next request (T-19) | written | `server/camps/members.ts` (`sync_epoch` bump); `camps.integration.test.ts` |
+| Token hashes never leave the data layer (Prisma global `omit`) | written | `apps/api/src/server/db/client.ts` |
 
 ## V11 Cryptography
 
 | Control | Status | Where |
 |---|---|---|
 | Device database encrypted with SQLCipher; 256-bit random key; refusal instead of plaintext in builds (T-01) | done (code), device check pending (M0.6) | `apps/mobile/src/local-db/open-database.ts`, `open-database.test.ts` |
-| Unencrypted mode only in Expo Go, visibly flagged (T-45) | done (banner); demo-only guard planned (M1.5) | `DemoModeBanner.tsx`, `DiagnosticsScreen.test.tsx` |
+| Unencrypted mode only in Expo Go, visibly flagged (T-45) | done | `apps/mobile/src/ui/Notice.tsx`, `DiagnosticsScreen.test.tsx` |
+| Demo-only guard of the unencrypted mode, enforced by the server (`demo` camps, `demoOnly` redemption → `409 not_demo_camp`) (T-45) | written | `CreateCampScreen.tsx`, `JoinScreen.tsx`, `app.redeem_invite`; `camps.integration.test.ts` |
 
 ## V13 Configuration
 
@@ -101,4 +115,4 @@ Legend: **done** — implemented and tested · **planned (Mx)** — roadmap task
 | Structured JSON logs with an allow-list of fields: no names, tokens, IPs, bodies | done | `apps/api/src/http/logger.ts`, `logger.test.ts` |
 | Unexpected errors logged by class and code only (DB messages can carry row data) | done | `apps/api/src/http/errors.ts`, `errors.test.ts` |
 | Server-generated request id on every response; client ids ignored | done | `apps/api/src/http/request-id.ts`, `app.test.ts` |
-| Audit log of security events | planned (M1.3, M6.1) | |
+| Audit log of security events: member invited, joined, role changed, revoked | written (team events); documents and purge planned (M6.1, M6.5) | `server/camps/invites.ts`, `members.ts`, `app.redeem_invite` |

@@ -11,13 +11,17 @@ offline-first mobile app.
 
 ## Status
 
-Stage: **M0 (foundation and spikes) built locally** on branch
-`feat/m0-foundation` (2026-12-08): workspace, CI, local Postgres 18 + first
-migration, Worker skeleton, Better Auth anonymous + bearer, static web export
-with CSP hashes, Expo app with runtime storage-mode detection. Waiting for the
-author: push, preview deploy (Worker secret, Hyperdrive), migrations on the
-Neon `preview` branch, EAS Android dev build, checks on both phones (roadmap
-M0.5–M0.8). Then M1.
+Stage: **M0 done** (merged to `main`, 2026-12-08): CI green, preview live at
+`zdravka-preview` with `/api/v1/health`, Neon `preview` migrated. The checks on
+both phones (EAS Android build, Expo Go on the iPhone, Maestro) are deferred to
+**after M9** by the author's decision.
+**Build-then-verify mode** (author's decision, 2026-12-09): M1–M7 are written
+in one go on branch `feat/build` — per milestone only `pnpm typecheck` and
+`pnpm lint`; tests are written but run in **M8**, together with CI, design
+review, security pass, migrations on Neon, deploy and load tests. Migrations
+reach only local Docker until then. Roadmap boxes mean "code written".
+Current: **M1 written** (accounts, camps, invites, RLS baseline, app security
+shell).
 Release target: **store-ready, not published** — Android APK (GitHub Release)
 + an iPhone screen recording of the app in Expo Go. No TestFlight / Google Play (author's decision,
 2026-12-08). Optional M9 ships to TestFlight if the Apple account is bought.

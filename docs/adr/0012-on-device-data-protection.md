@@ -108,6 +108,25 @@ Still to see on real hardware (roadmap M0.6): the Android dev build reports
 SQLCipher and opens the encrypted database; Expo Go on the iPhone shows the
 demo banner without crashing.
 
+## M1 outcome (2026-12-09, code phase)
+
+- **Gates in the root layout**, before any navigator: the storage gate (A17)
+  when a build lacks SQLCipher, the lock screen (A16) drawn over the navigator
+  on cold start and after 5 minutes in the background, and a privacy cover
+  (blur on iOS, opaque canvas on Android) whenever the app leaves the
+  foreground (T-03).
+- **No screen lock on the phone:** a build refuses to run and explains how to
+  set one; Expo Go runs without the lock (demo data only) and *Tábor →
+  Zabezpečení* says so. If Face ID / passcode authentication itself is not
+  available inside Expo Go, the same fallback applies.
+- **Demo-only guard of the unencrypted mode:** in Expo Go the app creates only
+  demo camps (`demo: true`, 7-day expiry) and redeems invites with
+  `demoOnly: true`; the server answers `409 not_demo_camp` for a real camp, so
+  the guard holds even against a modified client.
+- **Wipe:** sign-out and account deletion close the database, delete the file,
+  delete the key from SecureStore and delete the session token.
+- Device checks of all of this run after M9 (author's decision, 2026-12-08).
+
 ## Links
 
 - [Apple Data Protection capability (available to free accounts)](https://developer.apple.com/help/account/reference/supported-capabilities-ios)
