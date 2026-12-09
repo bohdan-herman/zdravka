@@ -129,3 +129,30 @@ reduced motion, haptics stay — they carry the commit, not the animation.
 | Background extension of the 48 h reminder window | ✓ | ✗ | Safety-net notification *Otevřete Zdravku, ať naplánuje další připomínky* (no names; formal *vy* — ADR-0009's draft uses the informal *Otevři*) two hours before the window ends; *Dnes* shows *Připomínky naplánované do so 18. 7. 7:30* in Nastavení. |
 | Local reminders, haptics, gestures, camera, Face ID, blur | ✓ | ✓ | Same design |
 | App icon, splash, name | Own | Expo Go's | The APK and its video show the real icon; the iPhone video runs inside Expo Go |
+
+## 6. App icon, splash and notification icon
+
+Added in the M1–M7 review (2026-12-09): the APK had no icon, splash image or
+notification icon, and nothing in this folder specified them. Source files and
+rendered PNGs: [`assets/app-icon/`](assets/app-icon/) (preview:
+`assets/app-icon/preview.png`). The engineer copies the PNGs to
+`apps/mobile/assets/` and wires them in `app.config.ts`.
+
+**Mark.** A white first-aid cross on first-aid green — the ISO 7010 E003
+"first aid" sign the medic already knows from every camp kit, and the same `✚`
+as the web wordmark. Equal arms, arm thickness 0.34 of the cross, corners
+0.16 of the arm; no gradient, no gloss, no letter, no red (the red cross is a
+protected emblem). Colours are tokens: `accent-solid` light `#12773d`, dark
+`#4ac777`; canvas `#fcfdfc` / `#0f1310`.
+
+| File | Size | Content | `app.config.ts` |
+|---|---|---|---|
+| `icon.png` | 1024², opaque RGB | cross 500 on `#12773d`, full bleed (the OS masks the corners) | `icon: './assets/icon.png'` |
+| `adaptive-icon-foreground.png` | 1024², transparent | white cross 400 (39 % — inside the 66 % safe zone) | `android.adaptiveIcon.foregroundImage`, `backgroundColor: '#12773d'` |
+| `adaptive-icon-monochrome.png` | 1024², transparent | black cross 400 (alpha only; Android 13 themed icons) | `android.adaptiveIcon.monochromeImage` |
+| `splash-icon.png` / `splash-icon-dark.png` | 288², transparent | cross 200 in `accent-solid` light / dark | `expo-splash-screen` plugin: `image`, `dark.image`, keep `imageWidth: 160` and the canvas colours already set |
+| `notification-icon.png` | 96², transparent | white cross 64 (Android status bar uses alpha only) | `expo-notifications` plugin: `icon`, keep `color: accentSolid` |
+
+The splash shows only the cross (no wordmark, no text): it is up for the
+font load only, and text there would be in the system font. In Expo Go
+(iPhone) the icon and splash are Expo Go's own (§ 5).

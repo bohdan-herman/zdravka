@@ -322,7 +322,7 @@ Phone
 | Success | New entry slides into *Dnes* group (200 ms) with a highlight. |
 Edge: 8 allergies (strip shows the first two + *a další 6*, tap expands);
 no guardian phone (*Telefon chybí — doplňte v úpravách*); child left early
-(*Odjel 18. 7. 10:00* grey banner, rounds exclude them).
+(*Odjezd 18. 7. 10:00* grey banner — a noun, not the gendered *Odjel*; rounds exclude them).
 
 ### A9. Child editor and plan editor (US-03, US-04, medic)
 
@@ -579,7 +579,7 @@ health certificate) · 5 *Kontrola* (review with *Změnit* links [S43]) → *Ode
 
 | State | Design |
 |---|---|
-| First-run empty | Step 1 opens with the context: *Dobrý den, tento formulář je pro Tomáše na tábor Bobří řeka 2026 (12.–25. 7.). Zabere asi 5 minut. Odpovědi se průběžně ukládají v tomto telefonu.* |
+| First-run empty | Step 1 opens with the context: *Dobrý den, tento formulář je pro dítě Tomáš na tábor Bobří řeka 2026 (12.–25. 7.). Zabere asi 5 minut. Odpovědi se průběžně ukládají v tomto telefonu.* (Name in the nominative as an apposition to *dítě* — decision 7; *pro Tomáš* alone is ungrammatical. Corrected in the M1–M7 review.) |
 | No results | — |
 | Loading | Context fetch (`/parent/context`): static header renders at once, body shows a 3-line skeleton; slow 3G budget LCP ≤ 2 s. |
 | Partial | Draft restored; photo upload in progress while moving to step 5 (*Dokument se ještě nahrává — odeslat můžete, až doběhne.*). |
@@ -721,7 +721,7 @@ The links use the same targets as the Czech buttons (APK, `#rodice`, video).
 · verifying (*Ověřuji…*) · creating (*Připravuji smyšlený tábor…*, ≤ 5 s) →
 opens `/f#t=…` in the same tab · Turnstile failed (*Ověření se nepovedlo.
 Zkuste to znovu.*) · daily cap (*Ukázek je dnes moc. Zkuste to zítra, nebo si
-pusťte video.*) · offline (*Jste offline.*). **Video:** poster frame from the
+pusťte video.*) · offline (*Jste offline.* — the widget reloads on the `online` event) · switched off (server 503 `unavailable`, e.g. no Turnstile secret: *Ukázka formuláře je teď vypnutá. Pusťte si video, nebo si stáhněte aplikaci pro Android.* with the video link; no retry button, because retrying cannot help — added in the M1–M7 review). **Video:** poster frame from the
 real app, captions in Czech and English, no autoplay.
 
 Copy (no "revolutionize", no fake metrics): H1 *Zdravotnický deník, který

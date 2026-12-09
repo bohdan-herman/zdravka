@@ -139,9 +139,9 @@ up to a per-role cap. Fluid `clamp()` only on the landing page [S31].
 | `body` | 17 / 24 | 0 | 400 / 600 / 700 | 200 % | Rows, inputs, buttons, paragraphs |
 | `title-3` | 20 / 26 | −0.005em | 700 | 180 % | Sheet titles, section heads |
 | `title-2` | 24 / 30 | −0.01em | 700 | 160 % | Round time, summary numbers |
-| `title-1` | 28 / 34 | −0.012em | 700 | 150 % | Child name, Android screen title, web H1 on phones |
-| `display` | 34 / 40 | −0.015em | 700 | 135 % | iOS large title, web H1 ≥ 768 px |
-| `hero` (web) | clamp(36 → 56 px) / 1.08 | −0.02em | 700 | — | Landing H1 only |
+| `title-1` | 28 / 34 | −0.012em | 700 | 150 % | Child name, Android screen title, web H1 on `/f`, `/r`, `/privacy` at every width (560/720 columns) |
+| `display` | 34 / 40 | −0.015em | 700 | 135 % | iOS large title; web H2-level display only where a page has no hero |
+| `hero` (web) | clamp(36 → 56 px) / 1.08 | −0.02em | 700 | — | Landing H1 only (revised in the M1–M7 review: the landing H1 is `text-hero`, not `text-display`) |
 | `lead` (web) | clamp(18 → 22 px) / 1.45 | 0 | 400 | — | Landing intro |
 
 Rules:
@@ -310,7 +310,7 @@ it rather than through raw `Text`.
 Contents: `colors.{light,dark,lightMoreContrast,darkMoreContrast}` (hex/rgba
 per role), `palette`, `fontFamily`, `type` (fontSize, lineHeight, letterSpacing
 in px, plus the `maxFontSizeMultiplier` prop value), `space`, `screenMargin`,
-`size`, `radius`, `borderWidth`, `shadow.{light,dark}` (RN `boxShadow` strings),
+`size`, `radius`, `borderWidth` (`control` 1.5, `focus` 2, `focusOffset` 2; `container` 1 from `--zd-border-container` once the generator maps it), `shadow.{light,dark}` (RN `boxShadow` strings),
 `duration`, `easing` (bezier tuples), `spring`, `swipe`. Row dividers use
 `StyleSheet.hairlineWidth` (`--zd-border-hairline` is 1 px only on the web).
 `--check` exits 1 if the output is stale (for CI). `dist/` is git-ignored, so
@@ -353,7 +353,8 @@ in-out|emphasized`, spacing on the 4 px unit (`p-4` = 16 px). Title sizes
 a `font-*` utility overrides it.
 
 Allowed arbitrary values (documented exceptions only): `max-w-[68ch]` → use
-`max-w-(--zd-measure)`; safe-area padding `pb-[env(safe-area-inset-bottom)]`;
+`max-w-(--zd-measure)`; border widths are not arbitrary — `border-(length:--zd-border-control)`
+for inputs and outline buttons, `border-(length:--zd-border-container)` for containers; safe-area padding `pb-[env(safe-area-inset-bottom)]`;
 the signature pad's `touch-action: none`. Everything else uses tokens.
 
 **Base layer** (`globals.css`, engineer): the focus ring from § 6 on every

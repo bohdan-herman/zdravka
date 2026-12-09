@@ -285,6 +285,7 @@
 
   /* Borders */
   --zd-border-hairline: 1px;    /* RN: StyleSheet.hairlineWidth */
+  --zd-border-container: 1px;   /* callouts, board summary, document tiles (RN: theme.borderWidth.container — generator mapping pending, M1–M7 review) */
   --zd-border-control: 1.5px;
   --zd-focus-width: 2px;
   --zd-focus-offset: 2px;
