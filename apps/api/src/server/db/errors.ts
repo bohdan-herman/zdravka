@@ -32,3 +32,11 @@ export function isQuotaExceeded(error: unknown): boolean {
     rawQuerySqlState(error) === 'ZQ001'
   );
 }
+
+/**
+ * The interactive transaction could not start in time or ran past its
+ * timeout (P2028): the database is busy, so the caller may retry (N-1).
+ */
+export function isTransactionUnavailable(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2028';
+}
