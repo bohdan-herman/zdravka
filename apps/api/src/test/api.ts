@@ -36,12 +36,23 @@ export function api(
   });
 }
 
+/** A UTC calendar date `days` from today. */
+export function utcDay(days: number): string {
+  const date = new Date();
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+/**
+ * A camp that ended about four months ago: within the creation window
+ * (a year back, L-6) whenever the tests run, and its reports can be published.
+ */
 export function campInput(overrides: Partial<CreateCampRequest> = {}): CreateCampRequest {
   return {
     id: crypto.randomUUID(),
     name: 'Bobří řeka 2026',
-    startsOn: '2026-07-11',
-    endsOn: '2026-07-25',
+    startsOn: utcDay(-130),
+    endsOn: utcDay(-116),
     timezone: 'Europe/Prague',
     ...overrides,
   };

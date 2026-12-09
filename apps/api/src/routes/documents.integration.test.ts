@@ -15,7 +15,7 @@ const hex = async (bytes: Uint8Array<ArrayBuffer>) =>
     .join('');
 
 async function setup(birthDate = '2015-04-03') {
-  const team = await campWithTeam({ startsOn: '2026-07-11', endsOn: '2026-07-25' });
+  const team = await campWithTeam();
   const child = childInput(team.camp.id, { firstName: 'Eliška', lastName: 'Černá', birthDate });
   await push(team.medic, team.camp.id, [childUpsert(child)]);
   return { ...team, child };
