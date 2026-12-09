@@ -164,6 +164,7 @@ enum DoseStatus {
   refused
   absent // "not here": non-final, the slot stays open
   skipped // medic decided not to give it
+  undone // undo of a mistaken record: the slot is open again (latest record wins)
 
   @@map("dose_status")
   @@schema("public")

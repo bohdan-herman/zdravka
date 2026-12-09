@@ -1,7 +1,11 @@
 import { z } from 'zod';
 import { Instant, multilineText, personText, Uuid } from './common.ts';
 
-export const DoseStatus = z.enum(['given', 'refused', 'absent', 'skipped']);
+/**
+ * `absent` ("not here") keeps the slot open for a re-reminder; `undone` is the
+ * undo of a mistaken record — the slot is open again (latest record wins).
+ */
+export const DoseStatus = z.enum(['given', 'refused', 'absent', 'skipped', 'undone']);
 export type DoseStatus = z.infer<typeof DoseStatus>;
 
 /**
