@@ -32,7 +32,7 @@ function childMutation(childId: string, baseVersion: number | null, firstName?: 
 }
 
 function page(changes: Change[], nextCursor: number, hasMore = false): PullResponse {
-  return { changes, nextCursor, hasMore, epoch: 0, role: 'medic', serverTime: NOW };
+  return { changes, nextCursor, hasMore, epoch: 0, role: 'medic', userId: id(), serverTime: NOW };
 }
 
 type FakeServer = SyncTransport & { pushes: PushRequest[] };

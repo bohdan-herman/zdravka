@@ -195,6 +195,8 @@ export const PullResponse = z
     hasMore: z.boolean(),
     epoch: z.number().int().min(0),
     role: MemberRole,
+    /** The caller, so the device knows which member it is offline (name on its own records). */
+    userId: Uuid,
     serverTime: Instant,
   })
   .strict();

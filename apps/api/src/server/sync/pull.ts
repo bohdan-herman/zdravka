@@ -36,6 +36,7 @@ export async function pullChanges(
     hasMore: rows.length > query.limit,
     epoch: member.syncEpoch,
     role: member.role,
+    userId: ctx.userId,
     serverTime: new Date().toISOString(),
   };
 }
