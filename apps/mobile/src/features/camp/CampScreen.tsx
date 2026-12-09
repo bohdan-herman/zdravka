@@ -18,13 +18,11 @@ import { ListRow } from '../../ui/ListRow';
 import { DocumentStorageRow } from '../documents/DocumentStorageRow';
 import { Notice } from '../../ui/Notice';
 import { Screen } from '../../ui/Screen';
+import { SwitchRow } from '../../ui/SwitchRow';
 import { deleteAccount } from './account-actions';
 import { useCurrentCamp } from './useCurrentCamp';
+import { useVibrationSetting, VIBRATION_ENABLED } from './vibration-setting';
 
-const REMINDER_OPTIONS = [
-  { value: 'on' as const, label: 'Zapnuté' },
-  { value: 'off' as const, label: 'Vypnuté' },
-];
 const INTERVAL_OPTIONS = REMINDER_INTERVALS_MIN.map((minutes) => ({
   value: String(minutes),
   label: `za ${minutes} min`,
@@ -47,6 +45,7 @@ export function CampScreen() {
   const { camp } = useCurrentCamp();
   const { problems } = useSync();
   const reminderPrefs = useReminderSettings(camp?.role ?? 'leader');
+  const vibration = useVibrationSetting();
   const [accountError, setAccountError] = useState<string | null>(null);
   const [busy, setBusy] = useState<'sign-out' | 'delete' | null>(null);
 
@@ -123,17 +122,21 @@ export function CampScreen() {
       ) : null}
       <Section title="Nastavení">
         <View style={{ gap: theme.space[3], paddingTop: theme.space[2] }}>
-          <ChoiceGroup
+          <SwitchRow
             label="Připomínky na tomto telefonu"
-            options={REMINDER_OPTIONS}
-            value={reminderPrefs.enabled ? 'on' : 'off'}
-            onChange={(value) => writeSetting(database.db, REMINDERS_ENABLED, value === 'on' ? '1' : '0')}
+            value={reminderPrefs.enabled}
+            onChange={(value) => writeSetting(database.db, REMINDERS_ENABLED, value ? '1' : '0')}
           />
           <ChoiceGroup
             label="Připomenout znovu, když dítě není na místě"
             options={INTERVAL_OPTIONS}
             value={String(reminderPrefs.intervalMin)}
             onChange={(value) => writeSetting(database.db, REMINDER_INTERVAL, value)}
+          />
+          <SwitchRow
+            label="Vibrace"
+            value={vibration}
+            onChange={(value) => writeSetting(database.db, VIBRATION_ENABLED, value ? '1' : '0')}
           />
         </View>
       </Section>

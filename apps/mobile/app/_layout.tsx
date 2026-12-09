@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { AppShell } from '../src/app-shell/AppShell';
+import { VibrationSettingSync } from '../src/features/camp/vibration-setting';
 import { registerBackgroundRefresh } from '../src/notifications/background';
 import { ReminderProvider } from '../src/notifications/ReminderProvider';
 import { SyncProvider } from '../src/sync/SyncProvider';
@@ -28,6 +29,7 @@ function Navigator() {
         <SyncProvider>
           <ReminderProvider>
             <ToastProvider>
+              <VibrationSettingSync />
               <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal' }}>
                 <Stack.Screen name="index" options={{ headerShown: false }} />
                 <Stack.Screen name="welcome" options={{ headerShown: false }} />
