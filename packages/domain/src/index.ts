@@ -17,3 +17,42 @@ export {
 } from './sync/engine.ts';
 export { MemorySyncStore, type Problem } from './sync/memory-store.ts';
 export { uuidv7 } from './uuidv7.ts';
+export {
+  childCount,
+  DEFAULT_REMINDER_INTERVAL_MIN,
+  MAX_AGAIN_REMINDERS,
+  MAX_ROUND_REMINDERS,
+  plannedReminders,
+  REMINDER_INTERVALS_MIN,
+  REMINDER_WINDOW_MS,
+  SAFETY_NET_LEAD_MS,
+  type Reminder,
+  type ReminderInterval,
+  type ReminderKind,
+} from './rounds/reminders.ts';
+export {
+  isOutstanding,
+  slotState,
+  slotStates,
+  type SlotEvent,
+  type SlotState,
+  type SlotStatus,
+} from './rounds/slot-state.ts';
+export {
+  expandSlots,
+  groupIntoRounds,
+  roundName,
+  slotKey,
+  type Round,
+  type SchedulePlan,
+  type Slot,
+} from './rounds/slots.ts';
+export {
+  OVERDUE_AFTER_MS,
+  ROUND_LEAD_MS,
+  stateOf,
+  todayRounds,
+  type RoundPhase,
+  type RoundProgress,
+} from './rounds/today.ts';
+export { addDays, toLocal, zonedInstant, type LocalDateTime } from './rounds/zoned.ts';
