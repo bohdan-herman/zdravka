@@ -22,7 +22,7 @@ export function useStartDemo() {
       await setCurrentCamp(database.db, camp.id);
       router.replace('/today');
     } catch (error) {
-      setFailure(describeError(error));
+      setFailure(describeError(error, 'demo'));
     } finally {
       setBusy(false);
     }
