@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { campPrefix, deletePrefix } from './purge.ts';
+import type { AppPrismaClient } from '../db/client.ts';
+import { campPrefix, deletePrefix, runRetention } from './purge.ts';
 
 function fakeBucket(keys: string[]) {
   const stored = new Set(keys);
@@ -34,5 +35,28 @@ describe('retention R2 prefix delete (M6.5)', () => {
     expect(await deletePrefix(asR2, campPrefix('a'))).toBe(2500);
     expect([...bucket.stored]).toEqual(['camps/b/children/c/1']);
     expect(await deletePrefix(asR2, campPrefix('a'))).toBe(0);
+  });
+});
+
+describe('retention job (M6.5, L-3)', () => {
+  it('deletes files that arrived while the rows were being purged', async () => {
+    const campId = '0190f5a4-0000-7000-8000-000000000001';
+    const bucket = fakeBucket([`${campPrefix(campId)}children/a/1`]);
+    const calls: string[] = [];
+    const prisma = {
+      $queryRaw: (strings: TemplateStringsArray) => {
+        const sql = strings.join('?');
+        calls.push(sql);
+        if (sql.includes('camps_due_for_purge')) return Promise.resolve([{ id: campId }]);
+        // An upload commits between the first prefix delete and the row purge.
+        if (sql.includes('purge_camp')) bucket.stored.add(`${campPrefix(campId)}children/a/2`);
+        return Promise.resolve([{ result: null }]);
+      },
+    } as unknown as Pick<AppPrismaClient, '$queryRaw'>;
+
+    const report = await runRetention(prisma, bucket as unknown as Pick<R2Bucket, 'list' | 'delete'>);
+    expect(report).toMatchObject({ purged: 1, failed: 0 });
+    expect([...bucket.stored]).toEqual([]);
+    expect(calls.some((sql) => sql.includes('housekeeping'))).toBe(true);
   });
 });

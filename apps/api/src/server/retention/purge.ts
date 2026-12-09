@@ -33,10 +33,15 @@ export type PurgeReport = { purged: number; failed: number; housekeeping: unknow
 /**
  * The daily retention job (M6.5, US-21, T-35): camps 6 months after their
  * end and expired demos. Files first, then the rows (`app.purge_camp`
- * refuses a camp that is not due), then housekeeping. One camp failing does
- * not stop the others; nothing about a camp's content is logged.
+ * refuses a camp that is not due), then the files again: an upload that
+ * committed between the two would otherwise stay under a prefix no row
+ * names (L-3). Then housekeeping. One camp failing does not stop the
+ * others; nothing about a camp's content is logged.
  */
-export async function runRetention(prisma: AppPrismaClient, bucket: R2Bucket): Promise<PurgeReport> {
+export async function runRetention(
+  prisma: Pick<AppPrismaClient, '$queryRaw'>,
+  bucket: Pick<R2Bucket, 'list' | 'delete'>,
+): Promise<PurgeReport> {
   const due = await prisma.$queryRaw<{ id: string }[]>`
     select id::text from app.camps_due_for_purge(${PURGE_BATCH}::int) as id`;
   let purged = 0;
@@ -45,6 +50,8 @@ export async function runRetention(prisma: AppPrismaClient, bucket: R2Bucket): P
     try {
       const objects = await deletePrefix(bucket, campPrefix(id));
       await prisma.$queryRaw`select app.purge_camp(${id}::uuid, ${objects}::int)`;
+      const late = await deletePrefix(bucket, campPrefix(id));
+      if (late > 0) log('warn', { event: 'retention.late_objects', count: late });
       purged += 1;
     } catch (error) {
       failed += 1;
