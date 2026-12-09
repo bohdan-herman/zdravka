@@ -177,7 +177,8 @@ returns `{"ok":true,…}`.
   `app.purge_camp`) and runs `app.housekeeping`. On preview run it by hand
   with `wrangler dev --test-scheduled` (§ above).
 - **M7 (written 2026-12-09, not deployed):** `RL_DEMO` (namespace 3005 /
-  3015, 3 per 60 s, per IP and per user) and `DEMO_DAILY_CAP` (300 / 100).
+  3015, 3 per 60 s, per network — IPv4 address or IPv6 /64 — and per user)
+  and `DEMO_DAILY_CAP` (300 / 100).
   The web demo needs a Turnstile widget (dashboard → Turnstile → add widget,
   hostnames `zdravka.bohdan-herman.workers.dev` and
   `zdravka-preview.bohdan-herman.workers.dev`, mode *Managed*): its secret goes

@@ -25,7 +25,8 @@ diary and body map; parent links, `/f` form, *Došlé*, departure board, Android
 push; documents, `/r` report, retention purge and device wipe; demo camps,
 landing with the Turnstile web demo, `/privacy`, store material).
 **M8 verification: tests green, review fixes applied** (design and security
-reviews of 2026-12-09, each with a *Resolution* section: fixed and deferred).
+reviews of 2026-12-09, each with *Resolution* sections for parts 2 and 3:
+fixed and deferred, including the independent re-checks' findings).
 Still open in M8, each only with the author's yes: CI on GitHub, migrations on
 Neon `preview`, deploy, load tests.
 Release target: **store-ready, not published** — Android APK (GitHub Release)

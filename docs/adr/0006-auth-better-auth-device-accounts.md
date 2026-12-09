@@ -161,6 +161,9 @@ Go on the iPhone (roadmap M0.7).
 - Rate limits are Cloudflare bindings (M1.6): `RL_AUTH` 5/min per IP on
   `/api/auth/*`, `RL_API` 300/min per IP and per user on every staff route,
   `RL_INVITE` 10/min per IP and per user on invite redemption.
+  *Update M8 (security review N-2, N-4):* "per IP" means per network: the
+  IPv4 address or the IPv6 /64. A network also opens at most 30 anonymous
+  accounts in 24 h (`app.claim_network_quota`, 429 `quota_exceeded`).
 
 ## Links
 
