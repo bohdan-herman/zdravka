@@ -74,8 +74,8 @@ describe('search on Děti and the departure board (A7, A12)', () => {
     expect(matchesSearch(fields, 'stastny')).toBe(false);
   });
 
-  // QA-MOB-1: a full name ("Tomáš Novák", the text the row shows) finds nobody.
-  it.fails('finds a child by the full name the row shows, "First Last"', () => {
+  // QA-MOB-1 (fixed): a full name ("Tomáš Novák", the text the row shows) finds the child.
+  it('finds a child by the full name the row shows, "First Last"', () => {
     fc.assert(
       fc.property(childNames, (child) =>
         matchesSearch(

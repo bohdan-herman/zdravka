@@ -16,6 +16,9 @@ describe('child list helpers', () => {
     expect(matchesSearch(['Šimon', 'Novák', 'Vydry'], 'simo')).toBe(true);
     expect(matchesSearch(['Šimon', 'Novák', null], 'vydry')).toBe(false);
     expect(matchesSearch(['Šimon'], '  ')).toBe(true);
+    expect(matchesSearch(['Tomáš', 'Novák', 'Vydry'], 'tomas  novak')).toBe(true);
+    expect(matchesSearch(['Tomáš', 'Novák', 'Vydry'], 'Novák Tomáš')).toBe(true);
+    expect(matchesSearch(['Tomáš', 'Novák', 'Vydry'], 'Tomáš Dvořák')).toBe(false);
   });
 
   it('counts full years', () => {

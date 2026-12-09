@@ -204,13 +204,13 @@ describe('QA Děti — search with Czech diacritics (A7 No results copy: diacrit
     expect(await found('   ')).toHaveLength(4);
   });
 
-  // QA-MOB-1: a full-name query ("Tomáš Novák") finds nobody — each field is matched alone.
-  it.failing('a full-name query “Tomáš Novák” (as the row shows it) finds the child', async () => {
+  // QA-MOB-1 (fixed): a full-name query ("Tomáš Novák") finds the child — every word must match a field.
+  it('a full-name query “Tomáš Novák” (as the row shows it) finds the child', async () => {
     expect(await found('Tomáš Novák')).toEqual(['Tomáš Novák']);
   });
 
-  // QA-MOB-1 (same cause): "tomas novak" without diacritics.
-  it.failing('a full-name query without diacritics “tomas novak” finds the child', async () => {
+  // QA-MOB-1 (fixed, same cause): "tomas novak" without diacritics.
+  it('a full-name query without diacritics “tomas novak” finds the child', async () => {
     expect(await found('tomas novak')).toEqual(['Tomáš Novák']);
   });
 });

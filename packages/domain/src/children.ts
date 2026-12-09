@@ -12,10 +12,17 @@ export function searchKey(text: string): string {
   return text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('cs');
 }
 
+/**
+ * Every word of the query is part of some field, so the full name the row
+ * shows ("Tomáš Novák", "tomas novak") finds the child (QA-MOB-1), as does
+ * a single part of a name or the group.
+ */
 export function matchesSearch(fields: readonly (string | null)[], query: string): boolean {
-  const needle = searchKey(query.trim());
-  if (needle === '') return true;
-  return fields.some((field) => field !== null && searchKey(field).includes(needle));
+  const words = searchKey(query)
+    .split(/\s+/u)
+    .filter((word) => word !== '');
+  const keys = fields.flatMap((field) => (field === null ? [] : [searchKey(field)]));
+  return words.every((word) => keys.some((key) => key.includes(word)));
 }
 
 /** Full years on a calendar date (both `YYYY-MM-DD`). */
