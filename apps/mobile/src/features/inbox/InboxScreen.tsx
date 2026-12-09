@@ -1,12 +1,10 @@
 import type { ReviewOutcome } from '@zdravka/contracts';
 import { declarationOpen } from '@zdravka/domain';
 import { FlashList } from '@shopify/flash-list';
-import { isRunningInExpoGo } from 'expo';
 import { router, Stack } from 'expo-router';
-import { Inbox } from '../../ui/icons';
 import { useState } from 'react';
 import { theme } from '@zdravka/tokens/native';
-import { Platform, View } from 'react-native';
+import { View } from 'react-native';
 import type { LocalCamp } from '../../local-db/camps-repo';
 import { SyncPill } from '../../sync/SyncPill';
 import { useSync } from '../../sync/SyncProvider';
@@ -14,11 +12,10 @@ import { AppText } from '../../ui/AppText';
 import { Button } from '../../ui/Button';
 import { Callout } from '../../ui/Callout';
 import { ChoiceGroup } from '../../ui/ChoiceGroup';
-import { EmptyState } from '../../ui/EmptyState';
-import { formatInstant } from '../../ui/format';
 import { SkeletonRows } from '../../ui/Skeleton';
 import { DemoNotice } from '../camp/DemoNotice';
 import { BoardSummary, boardCounts } from './BoardSummary';
+import { InboxEmpty } from './InboxEmpty';
 import type { InboxFilter, InboxItem } from './inbox';
 import { InboxRow } from './InboxRow';
 import { flushStagedReviews, useStagedReviews, visibleItems, withStaged } from './triage';
@@ -67,30 +64,6 @@ export function InboxScreen({ camp }: { camp: LocalCamp }) {
     </View>
   );
 
-  const empty =
-    items.length === 0 ? (
-      <EmptyState
-        icon={Inbox}
-        title="Zatím nic nedošlo."
-        text={`Pošlete rodičům odkaz z karty dítěte — dotazníky a prohlášení se objeví tady.${
-          Platform.OS === 'ios' && isRunningInExpoGo()
-            ? ' Na iPhonu se nové položky ukážou po otevření aplikace.'
-            : ''
-        }`}
-      />
-    ) : filter === 'flagged' ? (
-      <View style={{ padding: theme.screenMargin }}>
-        <AppText tone="secondary">Nic označeného.</AppText>
-      </View>
-    ) : filter === 'unread' ? (
-      <View style={{ padding: theme.screenMargin, gap: theme.space[1] }}>
-        <AppText weight="semibold">Všechno vyřízeno.</AppText>
-        {items[0] ? (
-          <AppText tone="secondary">{`Poslední položka ${formatInstant(items[0].submittedAt, camp.timezone)}`}</AppText>
-        ) : null}
-      </View>
-    ) : null;
-
   return (
     <>
       <Stack.Screen options={{ title: 'Došlé', headerLargeTitle: true, headerRight: () => <SyncPill /> }} />
@@ -100,7 +73,7 @@ export function InboxScreen({ camp }: { camp: LocalCamp }) {
           keyExtractor={(item) => item.id}
           contentInsetAdjustmentBehavior="automatic"
           ListHeaderComponent={header}
-          ListEmptyComponent={empty}
+          ListEmptyComponent={<InboxEmpty items={items} filter={filter} timeZone={camp.timezone} />}
           ListFooterComponent={<DemoNotice camp={camp} />}
           refreshing={false}
           onRefresh={() => requestSync()}
@@ -116,7 +89,9 @@ export function InboxScreen({ camp }: { camp: LocalCamp }) {
           )}
         />
       ) : (
-        <SkeletonRows count={4} />
+        <View style={{ paddingHorizontal: theme.screenMargin }}>
+          <SkeletonRows count={4} />
+        </View>
       )}
     </>
   );
