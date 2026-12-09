@@ -14,15 +14,17 @@ export async function deletePrefix(
   bucket: Pick<R2Bucket, 'list' | 'delete'>,
   prefix: string,
 ): Promise<number> {
+  // Each page is deleted before the next list, so every list starts from the
+  // beginning of the prefix: a cursor taken before a delete may skip keys.
   let deleted = 0;
-  let cursor: string | undefined;
+  let truncated: boolean;
   do {
-    const page = await bucket.list({ prefix, limit: DELETE_BATCH, ...(cursor ? { cursor } : {}) });
+    const page = await bucket.list({ prefix, limit: DELETE_BATCH });
     const keys = page.objects.map((object) => object.key);
     if (keys.length > 0) await bucket.delete(keys);
     deleted += keys.length;
-    cursor = page.truncated ? page.cursor : undefined;
-  } while (cursor);
+    truncated = page.truncated && keys.length > 0;
+  } while (truncated);
   return deleted;
 }
 
