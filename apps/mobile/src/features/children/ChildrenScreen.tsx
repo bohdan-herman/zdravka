@@ -12,6 +12,7 @@ import { Button } from '../../ui/Button';
 import { ChoiceGroup } from '../../ui/ChoiceGroup';
 import { EmptyState } from '../../ui/EmptyState';
 import { formatInstant, todayIn } from '../../ui/format';
+import { searchBarColors } from '../../ui/navigation-theme';
 import { SkeletonRows } from '../../ui/Skeleton';
 import { useColors } from '../../ui/theme';
 import type { LocalCamp } from '../../local-db/camps-repo';
@@ -211,6 +212,7 @@ export function ChildrenScreen({ camp }: { camp: LocalCamp }) {
           </View>
         ),
         headerSearchBarOptions: {
+          ...searchBarColors(colors),
           placeholder: 'Hledat jméno nebo oddíl',
           hideWhenScrolling: false,
           onChangeText: (event) => setQuery(event.nativeEvent.text),

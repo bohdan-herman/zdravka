@@ -27,3 +27,17 @@ export function navigationTheme(scheme: 'light' | 'dark', colors: ThemeColors, f
     },
   };
 }
+
+/**
+ * Colours of a native header search bar. React Navigation does not theme it:
+ * on Android the search and close icons stay black, invisible on the dark
+ * header, so every search bar takes these from the tokens.
+ */
+export function searchBarColors(colors: ThemeColors) {
+  return {
+    headerIconColor: colors.textPrimary,
+    textColor: colors.textPrimary,
+    hintTextColor: colors.textSecondary,
+    tintColor: colors.accentText,
+  } as const;
+}

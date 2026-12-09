@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 import { colorsFor, theme } from '@zdravka/tokens/native';
 import { DefaultTheme } from 'expo-router';
-import { navigationTheme } from './navigation-theme';
+import { navigationTheme, searchBarColors } from './navigation-theme';
 
 describe('navigationTheme', () => {
   it.each(['light', 'dark'] as const)('maps the %s colour roles onto the navigation theme', (scheme) => {
@@ -35,5 +35,26 @@ describe('navigationTheme', () => {
       fontFamily: theme.fontFamily.bold,
       fontWeight: 'normal',
     });
+  });
+});
+
+describe('searchBarColors', () => {
+  it.each(['light', 'dark'] as const)(
+    'colours the %s search bar icons and text from the tokens',
+    (scheme) => {
+      const colors = colorsFor(scheme);
+      expect(searchBarColors(colors)).toEqual({
+        headerIconColor: colors.textPrimary,
+        textColor: colors.textPrimary,
+        hintTextColor: colors.textSecondary,
+        tintColor: colors.accentText,
+      });
+    },
+  );
+
+  it('keeps the search icon light on the dark header', () => {
+    const dark = colorsFor('dark');
+    expect(searchBarColors(dark).headerIconColor).toBe(dark.textPrimary);
+    expect(searchBarColors(dark).headerIconColor).not.toBe(navigationTheme('dark', dark, false).colors.card);
   });
 });
