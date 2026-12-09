@@ -539,10 +539,11 @@ model ParentLink {
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  // Report gate (H-2): written only by app.check_report_birth_date(); 5 wrong
-  // birth dates within 24 h lock the report for this link for good.
+  // Report gate (H-2, N-3): written only by app.check_report_birth_date(); 5
+  // wrong birth dates within 24 h, or 10 in total, lock the report for good.
   reportFailures      Int       @default(0) @map("report_failures")
   reportFailuresSince DateTime? @map("report_failures_since") @db.Timestamptz(6)
+  reportFailuresTotal Int       @default(0) @map("report_failures_total")
   reportLockedAt      DateTime? @map("report_locked_at") @db.Timestamptz(6)
 
   submissions ParentSubmission[]

@@ -195,6 +195,45 @@ describe('reports (M6.4)', () => {
       await prisma.$disconnect();
     }
   });
+
+  it('locks after 10 wrong dates in total, even at 4 a day (N-3, SQL)', async () => {
+    type Step = { failures: number; since: Date; total: number; locked: boolean; attempts_left: number };
+    const prisma = testPrisma();
+    try {
+      let state: Step = { failures: 0, since: new Date(0), total: 0, locked: false, attempts_left: 5 };
+      let since: Date | null = null;
+      const start = Date.parse('2026-07-10T08:00:00Z');
+      const outcomes: boolean[] = [];
+      // Four wrong dates a day, each day 25 hours after the previous one: the 24 h window never fills.
+      for (let day = 0; day < 3 && !state.locked; day += 1) {
+        for (let i = 0; i < 4 && !state.locked; i += 1) {
+          const now = new Date(start + day * 25 * 3_600_000 + i * 60_000);
+          const rows = await prisma.$queryRaw<Step[]>`
+            select * from app.report_gate_step(${state.failures}::int, ${since}::timestamptz,
+                                               ${state.total}::int, ${now}::timestamptz)`;
+          if (!rows[0]) throw new Error('no step');
+          state = rows[0];
+          since = state.since;
+          outcomes.push(state.locked);
+        }
+      }
+      expect(outcomes).toHaveLength(10);
+      expect(outcomes.slice(0, 9).every((locked) => !locked)).toBe(true);
+      expect(state).toMatchObject({ failures: 2, total: 10, locked: true, attempts_left: 0 });
+
+      // Within one window the fifth wrong date still locks (H-2).
+      const now = new Date(start);
+      const fifth = await prisma.$queryRaw<Step[]>`
+        select * from app.report_gate_step(4, ${now}::timestamptz, 4, ${now}::timestamptz)`;
+      expect(fifth[0]).toMatchObject({ failures: 5, locked: true });
+      // attemptsLeft is the smaller of what the window and the lifetime allow.
+      const late = await prisma.$queryRaw<Step[]>`
+        select * from app.report_gate_step(0, null, 7, ${now}::timestamptz)`;
+      expect(late[0]).toMatchObject({ failures: 1, total: 8, locked: false, attempts_left: 2 });
+    } finally {
+      await prisma.$disconnect();
+    }
+  });
 });
 
 describe('retention (M6.5)', () => {
