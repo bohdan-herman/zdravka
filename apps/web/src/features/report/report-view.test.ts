@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { failureOf } from './report-api.ts';
 import {
   birthDateFrom,
+  countLabels,
+  wrongDateText,
   dosesLine,
   mappedEntries,
   otherEntries,
@@ -50,7 +52,7 @@ describe('parent report (B3)', () => {
   it('lists only ticks whose 14-day watch ends after the camp', () => {
     const items = watchItems(report);
     expect(items).toHaveLength(1);
-    expect(items[0]).toContain('5. 8. 2026');
+    expect(items[0]).toContain('5.\u00a08.\u00a02026');
   });
 
   it('accepts only real birth dates', () => {
@@ -64,6 +66,27 @@ describe('parent report (B3)', () => {
     expect(failureOf(403, 'forbidden')).toBe('not_published');
     expect(failureOf(429, null)).toBe('rate_limited');
     expect(failureOf(410, null)).toBe('gone');
+    expect(failureOf(403, 'report_locked')).toBe('locked');
+    expect(failureOf(503, 'birth_date_mismatch')).toBe('server');
     expect(dosesLine({ given: 13, refused: 1, asNeeded: false })).toBe('podáno 13 · 1 odmítnuto');
+  });
+
+  it('tells how many tries are left before the lock (H-2, mi-W6)', () => {
+    expect(wrongDateText(4)).toBe('Datum nesouhlasí. Zkontrolujte ho, máte ještě 4\u00a0pokusy.');
+    expect(wrongDateText(1)).toBe('Datum nesouhlasí. Zkontrolujte ho, máte ještě 1\u00a0pokus.');
+    expect(wrongDateText(null)).toBe('Datum nesouhlasí. Zkontrolujte ho a zkuste to znovu.');
+  });
+
+  it('labels the counts in the right plural (mi-W5)', () => {
+    expect(countLabels({ ticks: 1, injuries: 2, dosesGiven: 13 })).toEqual({
+      ticks: 'klíště',
+      injuries: 'úrazy',
+      dosesGiven: 'podaných dávek',
+    });
+    expect(countLabels({ ticks: 5, injuries: 0, dosesGiven: 1 })).toEqual({
+      ticks: 'klíšťat',
+      injuries: 'úrazů',
+      dosesGiven: 'podaná dávka',
+    });
   });
 });

@@ -1,5 +1,6 @@
 import type { ParentReportResponse, ReportEntry } from '@zdravka/contracts';
 import { addDays, FOLLOW_UP_DAYS, regionLabel, toLocal } from '@zdravka/domain';
+import { countOf, plural } from '../../ui/plural.ts';
 
 /** Three numbers at the top of B3: ticks, injuries, doses given. */
 export function reportCounts(report: ParentReportResponse) {
@@ -45,9 +46,34 @@ export function watchItems(report: ParentReportResponse): string[] {
     });
 }
 
+/** *5. 8. 2026* with no-break spaces (03 § Date). */
 export function czechDate(isoDate: string): string {
   const [year, month, day] = isoDate.split('-').map(Number);
-  return `${day}. ${month}. ${year}`;
+  return `${day}.\u00a0${month}.\u00a0${year}`;
+}
+
+/** Labels of the three counts, in the right plural (mi-W5). */
+export const countLabels = (counts: ReturnType<typeof reportCounts>) => ({
+  ticks: plural(counts.ticks, { one: 'klíště', few: 'klíšťata', other: 'klíšťat' }),
+  injuries: plural(counts.injuries, { one: 'úraz', few: 'úrazy', other: 'úrazů' }),
+  dosesGiven: plural(counts.dosesGiven, {
+    one: 'podaná dávka',
+    few: 'podané dávky',
+    other: 'podaných dávek',
+  }),
+});
+
+/**
+ * The wrong-date message of the gate (B3, H-2): how many tries are left,
+ * when the server says so.
+ */
+export function wrongDateText(attemptsLeft: number | null): string {
+  if (attemptsLeft === null) return 'Datum nesouhlasí. Zkontrolujte ho a zkuste to znovu.';
+  return `Datum nesouhlasí. Zkontrolujte ho, máte ještě ${countOf(attemptsLeft, {
+    one: 'pokus',
+    few: 'pokusy',
+    other: 'pokusů',
+  })}.`;
 }
 
 /** Day · Month · Year fields → ISO date, or null when it is not a real date. */

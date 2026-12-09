@@ -2,16 +2,15 @@
 
 import type { ParentReportResponse } from '@zdravka/contracts';
 import { useRef, useState, type FormEvent } from 'react';
-import { Button, Callout, ErrorSummary, Skeleton, TextField } from '../../ui/form.tsx';
-import { FAILURE_COPY, shortDate } from '../parent-form/copy.ts';
+import { Button, Callout, ErrorState, ErrorSummary, Skeleton, TextField } from '../../ui/form.tsx';
+import { linkFailureCopy, shortDate } from '../parent-form/copy.ts';
 import { ParentShell } from '../parent-form/ParentShell.tsx';
 import { useParentLink } from '../parent-form/useParentLink.ts';
 import { ReportError, fetchReport, type ReportFailure } from './report-api.ts';
 import { ReportView } from './ReportView.tsx';
-import { birthDateFrom } from './report-view.ts';
+import { birthDateFrom, wrongDateText } from './report-view.ts';
 
 const GATE_COPY: Partial<Record<ReportFailure, string>> = {
-  wrong_date: 'Datum nesouhlasí. Zkontrolujte ho a zkuste to znovu.',
   rate_limited: 'Příliš mnoho pokusů. Zkuste to za 15 minut.',
   offline: 'Zprávu se nepodařilo načíst. Zkontrolujte připojení a zkuste to znovu.',
   server: 'Zprávu se nepodařilo načíst. Zkontrolujte připojení a zkuste to znovu.',
@@ -22,13 +21,14 @@ export function ReportApp() {
   const link = useParentLink();
   const [report, setReport] = useState<ParentReportResponse | null>(null);
   const [failure, setFailure] = useState<ReportFailure | null>(null);
+  const [attemptsLeft, setAttemptsLeft] = useState<number | null>(null);
   const [fieldError, setFieldError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const summary = useRef<HTMLDivElement>(null);
 
   if (link.status === 'loading') {
     return (
-      <ParentShell context={null}>
+      <ParentShell context={null} width="report">
         <p className="sr-only" role="status">
           Načítám zprávu
         </p>
@@ -37,25 +37,16 @@ export function ReportApp() {
     );
   }
   if (link.status === 'failed') {
-    const text =
-      link.failure === 'gone'
-        ? 'Zpráva už není k dispozici. Data tábora se po 6 měsících podle zákona smazala.'
-        : link.failure === 'offline' || link.failure === 'server'
-          ? GATE_COPY.offline
-          : FAILURE_COPY[link.failure];
+    const copy = linkFailureCopy(link.failure, 'report');
     return (
-      <ParentShell context={null}>
-        <Callout
-          tone={link.failure === 'invalid_link' || link.failure === 'gone' ? 'warning' : 'danger'}
-          role="alert"
+      <ParentShell context={null} width="report">
+        <ErrorState
+          icon={link.failure === 'offline' ? 'wifi-off' : 'circle-alert'}
+          title={copy.title}
+          onRetry={copy.retry ? link.reload : undefined}
         >
-          {text}
-        </Callout>
-        {link.failure === 'offline' || link.failure === 'server' ? (
-          <Button variant="secondary" onClick={link.reload}>
-            Zkusit znovu
-          </Button>
-        ) : null}
+          {copy.body}
+        </ErrorState>
       </ParentShell>
     );
   }
@@ -63,14 +54,24 @@ export function ReportApp() {
   const { token, context } = link;
   if (report) {
     return (
-      <ParentShell context={context}>
+      <ParentShell context={context} width="report">
         <ReportView report={report} />
+      </ParentShell>
+    );
+  }
+  if (failure === 'locked') {
+    // H-2: five wrong dates in 24 h lock the report (not the form) until the medic reissues the link.
+    return (
+      <ParentShell context={context} width="report">
+        <ErrorState icon="lock" title="Zpráva je zamčená">
+          Po několika chybných datech narození jsme zprávu zamkli. Požádejte zdravotníka tábora o nový odkaz.
+        </ErrorState>
       </ParentShell>
     );
   }
   if (!context.open.report || failure === 'not_published') {
     return (
-      <ParentShell context={context}>
+      <ParentShell context={context} width="report">
         <Callout tone="info">
           Zpráva bude k dispozici po skončení tábora (od {shortDate(context.camp.endsOn)}).
         </Callout>
@@ -98,15 +99,21 @@ export function ReportApp() {
       setReport(await fetchReport(token, birthDate));
     } catch (error) {
       setFailure(error instanceof ReportError ? error.failure : 'server');
+      setAttemptsLeft(error instanceof ReportError ? error.attemptsLeft : null);
     } finally {
       setBusy(false);
     }
   }
 
-  const message = failure ? (GATE_COPY[failure] ?? GATE_COPY.server) : null;
+  const message =
+    failure === 'wrong_date'
+      ? wrongDateText(attemptsLeft)
+      : failure
+        ? (GATE_COPY[failure] ?? GATE_COPY.server)
+        : null;
   return (
-    <ParentShell context={context}>
-      <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
+    <ParentShell context={context} width="report">
+      <form noValidate onSubmit={(event) => void submit(event)} className="flex max-w-form flex-col gap-4">
         <h1 className="text-title-1 text-fg">Zpráva z tábora</h1>
         <p className="text-body text-fg">Pro zobrazení zprávy zadejte datum narození dítěte.</p>
         <ErrorSummary errors={fieldError ? { day: fieldError } : {}} ref={summary} />

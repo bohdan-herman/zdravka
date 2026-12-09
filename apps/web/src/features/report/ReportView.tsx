@@ -4,6 +4,7 @@ import { Button } from '../../ui/form.tsx';
 import { campRange, dateTimeOf } from '../parent-form/copy.ts';
 import { BodyFigure } from './BodyFigure.tsx';
 import {
+  countLabels,
   czechDate,
   dosesLine,
   mappedEntries,
@@ -22,9 +23,10 @@ const KIND_LABEL: Record<string, string> = {
   parent_contact: 'Hovor s rodiči',
 };
 
+/** One of three numbers in a row with dividers, as on the departure board (mi-W5). */
 function Count({ value, label }: { value: number; label: string }) {
   return (
-    <div className="flex flex-col rounded-md border border-border-subtle bg-raised px-4 py-3">
+    <div className="flex flex-col px-4 first:pl-0">
       <span className="text-title-1 text-fg tabular-nums">{value}</span>
       <span className="text-footnote text-fg-secondary">{label}</span>
     </div>
@@ -37,6 +39,7 @@ export function ReportView({ report }: { report: ParentReportResponse }) {
   const mapped = mappedEntries(report.entries);
   const other = otherEntries(report.entries);
   const watch = watchItems(report);
+  const labels = countLabels(counts);
   const quiet = counts.ticks === 0 && counts.injuries === 0;
   return (
     <article className="flex flex-col gap-6">
@@ -52,10 +55,10 @@ export function ReportView({ report }: { report: ParentReportResponse }) {
         </div>
       </header>
 
-      <section aria-label="Souhrn" className="grid grid-cols-3 gap-3">
-        <Count value={counts.ticks} label="klíšťata" />
-        <Count value={counts.injuries} label="úrazy" />
-        <Count value={counts.dosesGiven} label="podané dávky" />
+      <section aria-label="Souhrn" className="grid grid-cols-3 divide-x divide-border-subtle">
+        <Count value={counts.ticks} label={labels.ticks} />
+        <Count value={counts.injuries} label={labels.injuries} />
+        <Count value={counts.dosesGiven} label={labels.dosesGiven} />
       </section>
 
       {watch.length > 0 ? (
@@ -74,8 +77,9 @@ export function ReportView({ report }: { report: ParentReportResponse }) {
       ) : (
         <section className="flex flex-col gap-3">
           <h2 className="text-title-2 text-fg">Klíšťata a úrazy</h2>
-          <div className="flex flex-col gap-4 sm:flex-row">
-            <div className="grid shrink-0 grid-cols-2 gap-2 sm:w-[220px] sm:grid-cols-1">
+          {/* MJ-2: maps side by side above the list < 640; from 640 a 220 column (two 104 figures) left of the list. */}
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
+            <div className="grid shrink-0 grid-cols-2 gap-3 sm:w-55">
               <BodyFigure view="front" entries={mapped} />
               <BodyFigure view="back" entries={mapped} />
             </div>

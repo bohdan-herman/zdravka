@@ -15,11 +15,20 @@ export function BodyFigure({ view, entries }: { view: BodyView; entries: readonl
     <figure className="flex flex-col items-center gap-1">
       <svg
         viewBox={`0 0 ${BODY_VIEWBOX.width} ${BODY_VIEWBOX.height}`}
-        className="report-body h-auto w-full max-w-[220px]"
+        className="report-body h-auto w-full max-w-55"
         role="img"
         aria-label={`Postava ${VIEW_LABEL[view]}, ${pins.length === 0 ? 'bez značek' : `značky ${pins.map((p) => p.number).join(', ')}`}`}
       >
         <path d={BODY_PATH} className="report-body-figure" strokeWidth={1.5} />
+        {/* P / L at waist height (03 § Body map): front shows the child's right on the viewer's left. */}
+        <g aria-hidden fontSize={20} fontWeight="bold" className="fill-fg-secondary">
+          <text x={4} y={176} textAnchor="start">
+            {view === 'front' ? 'P' : 'L'}
+          </text>
+          <text x={BODY_VIEWBOX.width - 4} y={176} textAnchor="end">
+            {view === 'front' ? 'L' : 'P'}
+          </text>
+        </g>
         {pins.map((pin) =>
           pin.bodyPoint ? (
             <g key={pin.number}>
