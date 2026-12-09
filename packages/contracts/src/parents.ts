@@ -73,7 +73,8 @@ export type ParentDocumentRequest = z.infer<typeof ParentDocumentRequest>;
 export const ParentDocumentResponse = z.object({ documentId: Uuid, uploadPath: z.string() }).strict();
 export type ParentDocumentResponse = z.infer<typeof ParentDocumentResponse>;
 
-const Phone = z
+/** A guardian's phone: digits and single spaces, an optional leading `+`. */
+export const GuardianPhone = z
   .string()
   .trim()
   .regex(/^\+?[0-9 ]{9,16}$/);
@@ -92,7 +93,7 @@ export type ParentMedicine = z.infer<typeof ParentMedicine>;
 export const QuestionnairePayload = z
   .object({
     schemaVersion: z.literal(1),
-    guardian: z.object({ name: personText(2, 100), phone: Phone }).strict(),
+    guardian: z.object({ name: personText(2, 100), phone: GuardianPhone }).strict(),
     insurerCode: InsurerCode,
     allergies: multilineText(1000),
     conditions: multilineText(1000),

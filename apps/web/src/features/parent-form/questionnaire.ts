@@ -1,4 +1,5 @@
 import {
+  GuardianPhone,
   INSURERS,
   QuestionnairePayload,
   TimeOfDay,
@@ -64,6 +65,17 @@ export type FieldErrors = Record<string, string>;
 
 const digits = (phone: string) => phone.replace(/\D/g, '');
 
+/**
+ * The phone as typed, with runs of spaces collapsed; digits only when even
+ * that is longer than the contract allows (*7 7 7 1 2 3 4 5 6*). The form
+ * checks the digits, so every number it accepts reaches the API (QA-WEB-2).
+ */
+export function phoneForPayload(phone: string): string {
+  const typed = phone.trim().replace(/\s+/g, ' ');
+  if (GuardianPhone.safeParse(typed).success) return typed;
+  return `${typed.startsWith('+') ? '+' : ''}${digits(typed)}`;
+}
+
 export function validateStep(step: number, draft: QuestionnaireDraft): FieldErrors {
   const errors: FieldErrors = {};
   if (step === 0) {
@@ -123,7 +135,7 @@ function toMedicine(medicine: MedicineDraft): ParentMedicine {
 export function toPayload(draft: QuestionnaireDraft): QuestionnairePayload {
   return QuestionnairePayload.parse({
     schemaVersion: 1,
-    guardian: { name: draft.guardianName.trim(), phone: draft.phone.trim() },
+    guardian: { name: draft.guardianName.trim(), phone: phoneForPayload(draft.phone) },
     insurerCode: draft.insurerCode,
     allergies: draft.allergies.trim(),
     conditions: draft.conditions.trim(),

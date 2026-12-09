@@ -74,8 +74,8 @@ describe('parent form /f lists (B1, US-14)', () => {
     expect(payload.allergies).toBe('');
   });
 
-  // QA-WEB-2: the phone check of the form is looser than the contract, so the send fails as "rejected".
-  it.fails('every phone the form accepts is accepted by the contract', () => {
+  // QA-WEB-2 (fixed): every phone the form's check accepts is normalised into the contract.
+  it('every phone the form accepts is accepted by the contract', () => {
     const phones = [
       '777123456',
       '777 123 456',

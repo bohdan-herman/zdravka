@@ -4,6 +4,7 @@ import {
   emptyQuestionnaire,
   firstInvalidStep,
   isQuestionnaireDraft,
+  phoneForPayload,
   toPayload,
   validateStep,
   type QuestionnaireDraft,
@@ -28,6 +29,13 @@ describe('parent questionnaire (B1, US-14)', () => {
     });
     expect(validateStep(2, draft)).toHaveProperty('medicines');
     expect(validateStep(2, { ...draft, noMedicines: true })).toEqual({});
+  });
+
+  it('sends the phone as typed, spaces collapsed, or digits only when the spacing is too long', () => {
+    expect(phoneForPayload(' +420 777 123 456 ')).toBe('+420 777 123 456');
+    expect(phoneForPayload('+420  777  123  456')).toBe('+420 777 123 456');
+    expect(phoneForPayload('7 7 7 1 2 3 4 5 6')).toBe('777123456');
+    expect(phoneForPayload('+4 2 0 7 7 7 1 2 3 4 5 6')).toBe('+420777123456');
   });
 
   it('needs a time unless the medicine is as needed', () => {
