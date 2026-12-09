@@ -1,0 +1,191 @@
+import {
+  DeclarationPayload,
+  type ParentContextResponse,
+  type ParentDocumentRequest,
+  type ParentDocumentResponse,
+  type ParentSubmissionRequest,
+  type ParentSubmissionResponse,
+} from '@zdravka/contracts';
+import { declarationDateError, declarationOpen } from '@zdravka/domain';
+import { ApiError } from '../../http/errors.ts';
+import { isUniqueViolation } from '../db/errors.ts';
+import type { ParentScope, Tx } from '../db/request-context.ts';
+
+const isoDate = (date: Date) => date.toISOString().slice(0, 10);
+const todayIn = (timeZone: string, now: Date) => new Intl.DateTimeFormat('en-CA', { timeZone }).format(now);
+
+/** R2 key of a child's document (ADR-0007): random id, camp prefix for the purge. */
+export function objectKey(campId: string, childId: string, documentId: string): string {
+  return `camps/${campId}/children/${childId}/${documentId}`;
+}
+
+async function campOf(tx: Tx, scope: ParentScope) {
+  const camp = await tx.camp.findUnique({
+    where: { id: scope.campId },
+    select: {
+      name: true,
+      startsOn: true,
+      endsOn: true,
+      timezone: true,
+      isDemo: true,
+      closedAt: true,
+      reportsPublishedAt: true,
+    },
+  });
+  if (!camp) throw new ApiError(410, 'gone', 'This camp no longer exists');
+  return camp;
+}
+
+/** `GET /parent/context` (US-13): a first name and the camp — nothing else about the child (T-23). */
+export async function parentContext(
+  tx: Tx,
+  scope: ParentScope,
+  now = new Date(),
+): Promise<ParentContextResponse> {
+  const camp = await campOf(tx, scope);
+  const child = await tx.child.findUnique({ where: { id: scope.childId }, select: { firstName: true } });
+  if (!child) throw new ApiError(410, 'gone', 'This child is no longer in the camp');
+  const latest = await tx.parentSubmission.groupBy({
+    by: ['kind'],
+    where: { parentLinkId: scope.linkId },
+    _max: { submittedAt: true },
+  });
+  const submitted = (kind: 'questionnaire' | 'declaration') =>
+    latest.find((row) => row.kind === kind)?._max.submittedAt?.toISOString() ?? null;
+  const lastDeclaration = await tx.parentSubmission.findFirst({
+    where: { parentLinkId: scope.linkId, kind: 'declaration' },
+    orderBy: { submittedAt: 'desc' },
+    select: { payload: true },
+  });
+  const signed = DeclarationPayload.safeParse(lastDeclaration?.payload);
+  const today = todayIn(camp.timezone, now);
+  const startsOn = isoDate(camp.startsOn);
+  const endsOn = isoDate(camp.endsOn);
+  const running = camp.closedAt === null && today <= endsOn;
+  return {
+    child: { firstName: child.firstName },
+    camp: { name: camp.name, startsOn, endsOn, timezone: camp.timezone, isDemo: camp.isDemo },
+    today,
+    submitted: {
+      questionnaire: submitted('questionnaire'),
+      declaration: submitted('declaration'),
+      declarationSigner: signed.success ? signed.data.signerName : null,
+    },
+    open: {
+      questionnaire: running,
+      declaration: running && declarationOpen(today, startsOn),
+      report: camp.reportsPublishedAt !== null,
+    },
+  };
+}
+
+/**
+ * `POST /parent/documents`: announces an upload of this link's child. The
+ * client's id makes a retry return the same document (T-24).
+ */
+export async function announceDocument(
+  tx: Tx,
+  scope: ParentScope,
+  input: ParentDocumentRequest,
+): Promise<ParentDocumentResponse> {
+  const existing = await tx.childDocument.findUnique({
+    where: { id: input.clientDocumentId },
+    select: { uploadedByParentLinkId: true, sha256: true },
+  });
+  if (existing) {
+    const same =
+      existing.uploadedByParentLinkId === scope.linkId &&
+      Buffer.from(existing.sha256).toString('hex') === input.sha256;
+    if (!same) throw new ApiError(409, 'conflict', 'Document id already used');
+  } else {
+    // Another link's document is invisible under RLS: its id collides on insert instead.
+    await tx.childDocument
+      .create({
+        data: {
+          id: input.clientDocumentId,
+          campId: scope.campId,
+          childId: scope.childId,
+          kind: input.kind,
+          objectKey: objectKey(scope.campId, scope.childId, input.clientDocumentId),
+          contentType: input.contentType,
+          byteSize: input.byteSize,
+          sha256: new Uint8Array(Buffer.from(input.sha256, 'hex')),
+          uploadedByParentLinkId: scope.linkId,
+        },
+        select: { id: true },
+      })
+      .catch((error: unknown) => {
+        if (isUniqueViolation(error)) throw new ApiError(409, 'conflict', 'Document id already used');
+        throw error;
+      });
+  }
+  return { documentId: input.clientDocumentId, uploadPath: `/api/v1/files/${input.clientDocumentId}` };
+}
+
+/** Documents a submission refers to must be this link's own, already stored uploads. */
+async function requireStoredUploads(tx: Tx, scope: ParentScope, ids: readonly string[]) {
+  if (ids.length === 0) return;
+  const found = await tx.childDocument.count({
+    where: { id: { in: [...ids] }, uploadedByParentLinkId: scope.linkId, status: 'stored', deletedAt: null },
+  });
+  if (found !== new Set(ids).size)
+    throw new ApiError(400, 'bad_request', 'A document is missing or not uploaded');
+}
+
+/**
+ * `POST /parent/submissions` (US-14, US-16): idempotent per link and
+ * `clientSubmissionId`; a declaration is dated on the departure day or the
+ * day before (the same rule the form uses, `packages/domain`).
+ */
+export async function createSubmission(
+  tx: Tx,
+  scope: ParentScope,
+  input: ParentSubmissionRequest,
+): Promise<{ submission: ParentSubmissionResponse; created: boolean }> {
+  const previous = await tx.parentSubmission.findUnique({
+    where: {
+      parentLinkId_clientSubmissionId: {
+        parentLinkId: scope.linkId,
+        clientSubmissionId: input.clientSubmissionId,
+      },
+    },
+    select: { id: true, submittedAt: true },
+  });
+  if (previous) {
+    return {
+      submission: { id: previous.id, submittedAt: previous.submittedAt.toISOString() },
+      created: false,
+    };
+  }
+  const camp = await campOf(tx, scope);
+  if (camp.closedAt !== null) throw new ApiError(409, 'camp_closed', 'The camp is closed');
+
+  let declarationDate: Date | null = null;
+  if (input.kind === 'declaration') {
+    const error = declarationDateError(input.payload.declarationDate, isoDate(camp.startsOn));
+    if (error === 'too_early')
+      throw new ApiError(400, 'too_early', 'Sign on the day of departure or the day before');
+    if (error === 'too_late')
+      throw new ApiError(400, 'bad_request', 'The declaration date is after departure');
+    declarationDate = new Date(`${input.payload.declarationDate}T00:00:00Z`);
+    const { signature } = input.payload;
+    await requireStoredUploads(tx, scope, signature.method === 'drawn' ? [signature.documentId] : []);
+  } else {
+    await requireStoredUploads(tx, scope, input.payload.documentIds);
+  }
+
+  const row = await tx.parentSubmission.create({
+    data: {
+      campId: scope.campId,
+      childId: scope.childId,
+      parentLinkId: scope.linkId,
+      kind: input.kind,
+      schemaVersion: input.payload.schemaVersion,
+      payload: input.payload,
+      declarationDate,
+      clientSubmissionId: input.clientSubmissionId,
+    },
+    select: { id: true, submittedAt: true },
+  });
+  return { submission: { id: row.id, submittedAt: row.submittedAt.toISOString() }, created: true };
+}

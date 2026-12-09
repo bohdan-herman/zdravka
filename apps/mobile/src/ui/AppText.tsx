@@ -10,6 +10,7 @@ export type TextTone =
   | 'danger'
   | 'info'
   | 'warning'
+  | 'success'
   | 'onAccent'
   | 'onDanger'
   | 'onWarning'
@@ -48,6 +49,7 @@ export function AppText({
     danger: colors.dangerText,
     info: colors.infoText,
     warning: colors.warningText,
+    success: colors.successText,
     onAccent: colors.textOnAccent,
     onDanger: colors.textOnDanger,
     onWarning: colors.textOnWarning,

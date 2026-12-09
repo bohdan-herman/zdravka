@@ -1,15 +1,21 @@
 import { Redirect, useLocalSearchParams } from 'expo-router';
 import { WithCamp } from '../../../src/features/camp/WithCamp';
 import { ChildEditorScreen } from '../../../src/features/children/ChildEditorScreen';
+import { useChildPrefill } from '../../../src/features/inbox/useSubmissionPrefill';
 
-/** `/children/edit` adds a child, `/children/edit?childId=…` edits one. Medic only. */
+/**
+ * `/children/edit` adds a child, `/children/edit?childId=…` edits one,
+ * `&fromSubmission=…` merges a parent's questionnaire in. Medic only.
+ */
 export default function ChildEditRoute() {
-  const { childId } = useLocalSearchParams<{ childId?: string }>();
+  const { childId, fromSubmission } = useLocalSearchParams<{ childId?: string; fromSubmission?: string }>();
+  const { loaded, prefill } = useChildPrefill(fromSubmission);
+  if (!loaded) return null;
   return (
     <WithCamp
       render={(camp) =>
         camp.role === 'medic' ? (
-          <ChildEditorScreen camp={camp} childId={childId ?? null} />
+          <ChildEditorScreen camp={camp} childId={childId ?? null} prefill={prefill} />
         ) : (
           <Redirect href="/children" />
         )

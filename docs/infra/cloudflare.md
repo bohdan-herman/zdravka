@@ -148,6 +148,12 @@ returns `{"ok":true,…}`.
   `RL_PARENT` in M5.4, `RL_DEMO` and `DEMO_DAILY_CAP` in M7.1, the Cron
   Trigger in M6.5, `LOG_HASH_SALT` with its first use. So the first preview
   deploy needs no R2 bucket.
+- **M5 (written 2026-12-09, not deployed):** `RL_PARENT` (namespace 3004 /
+  3014, 30 per 60 s, keyed by IP and by a prefix of the link hash) and `FILES`
+  (R2 `zdravka-files` / `zdravka-files-preview`, jurisdiction `eu`) moved
+  forward from M6.1 because parent uploads need `PUT /files/{id}`. **The next
+  deploy fails until the author creates both buckets** (§ 4 step 3).
+  `EXPO_ACCESS_TOKEN` is an optional secret: without it no remote push is sent.
 - The Hyperdrive ids in `wrangler.jsonc` are zero placeholders until the author
   creates the configs; a deploy with them fails at upload.
 - Before every deploy CI runs `pnpm check:bundle-secrets` (`wrangler deploy

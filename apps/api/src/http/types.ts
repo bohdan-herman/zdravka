@@ -9,5 +9,7 @@ export type AppEnv = {
     config: RuntimeConfig;
     prisma: AppPrismaClient;
     auth: AuthContext;
+    /** Set by `requireParentLink`: the SHA-256 of the parent link token. */
+    parentTokenHash: Uint8Array<ArrayBuffer>;
   };
 };

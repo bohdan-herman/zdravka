@@ -35,22 +35,43 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 /** 04 § A9 — child editor (medic). Saves locally and queues the change; works offline. */
-export function ChildEditorScreen({ camp, childId }: { camp: LocalCamp; childId: string | null }) {
+export function ChildEditorScreen({
+  camp,
+  childId,
+  prefill,
+}: {
+  camp: LocalCamp;
+  childId: string | null;
+  /** Merges a parent's answers into the form (A11 *Převzít*); saved only when the medic confirms. */
+  prefill?: ((form: ChildForm) => ChildForm) | undefined;
+}) {
   const { child, loaded } = useChild(childId ?? '');
   if (childId !== null && !loaded) return null;
-  return <ChildEditor key={child?.id ?? 'new'} camp={camp} existing={childId !== null ? child : null} />;
+  return (
+    <ChildEditor
+      key={child?.id ?? 'new'}
+      camp={camp}
+      existing={childId !== null ? child : null}
+      prefill={prefill}
+    />
+  );
 }
 
 function ChildEditor({
   camp,
   existing,
+  prefill,
 }: {
   camp: LocalCamp;
   existing: ReturnType<typeof useChild>['child'];
+  prefill: ((form: ChildForm) => ChildForm) | undefined;
 }) {
   const { database } = useDatabase();
   const toast = useToast();
-  const [form, setForm] = useState<ChildForm>(existing ? childToForm(existing) : EMPTY_CHILD_FORM);
+  const [form, setForm] = useState<ChildForm>(() => {
+    const base = existing ? childToForm(existing) : EMPTY_CHILD_FORM;
+    return prefill ? prefill(base) : base;
+  });
   const [errors, setErrors] = useState<ChildFormErrors>({});
   const set =
     <K extends keyof ChildForm>(key: K) =>

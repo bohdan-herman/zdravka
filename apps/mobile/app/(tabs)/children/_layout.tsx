@@ -7,6 +7,15 @@ export default function ChildrenStack() {
       <Stack.Screen name="[childId]" options={{ title: '' }} />
       <Stack.Screen name="edit" options={{ title: 'Dítě' }} />
       <Stack.Screen name="plan" options={{ title: 'Lék' }} />
+      <Stack.Screen
+        name="link"
+        options={{
+          title: 'Odkaz pro rodiče',
+          presentation: 'formSheet',
+          sheetGrabberVisible: true,
+          sheetAllowedDetents: [0.6, 1],
+        }}
+      />
     </Stack>
   );
 }

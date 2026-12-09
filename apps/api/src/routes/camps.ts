@@ -1,6 +1,7 @@
 import {
   CreateCampRequest,
   CreateInviteRequest,
+  CreateParentLinkRequest,
   UpdateMemberRequest,
   Uuid,
   type CampListResponse,
@@ -12,10 +13,12 @@ import { parseJson, parseValue } from '../http/parse.ts';
 import { createCamp, getCamp, listCamps } from '../server/camps/camps.ts';
 import { createInvite, revokeInvite } from '../server/camps/invites.ts';
 import { listMembers, updateMember } from '../server/camps/members.ts';
+import { createParentLink, revokeParentLink } from '../server/parents/links.ts';
 
 const CampParams = z.object({ campId: Uuid });
 const MemberParams = CampParams.extend({ memberId: Uuid });
 const InviteParams = CampParams.extend({ inviteId: Uuid });
+const LinkParams = CampParams.extend({ linkId: Uuid });
 
 export const campsRoutes = staffRouter()
   .get('/', async (c) => {
@@ -51,5 +54,20 @@ export const campsRoutes = staffRouter()
   .post('/:campId/invites/:inviteId/revoke', async (c) => {
     const { campId, inviteId } = parseValue(InviteParams, c.req.param());
     await asMember(c, (tx) => revokeInvite(tx, c.get('auth'), campId, inviteId));
+    return c.body(null, 204);
+  })
+  // M5.1 — parent links, medic only (`parentLinks.manage`).
+  .post('/:campId/parent-links', async (c) => {
+    const { campId } = parseValue(CampParams, c.req.param());
+    const input = await parseJson(c, CreateParentLinkRequest);
+    const baseUrl = c.get('config').PUBLIC_BASE_URL;
+    return c.json(
+      await asMember(c, (tx) => createParentLink(tx, c.get('auth'), campId, input, baseUrl)),
+      201,
+    );
+  })
+  .post('/:campId/parent-links/:linkId/revoke', async (c) => {
+    const { campId, linkId } = parseValue(LinkParams, c.req.param());
+    await asMember(c, (tx) => revokeParentLink(tx, c.get('auth'), campId, linkId));
     return c.body(null, 204);
   });

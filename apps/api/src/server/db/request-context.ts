@@ -38,3 +38,33 @@ export async function withRequestContext<T>(
     return fn(tx);
   }, REQUEST_TX_OPTIONS);
 }
+
+/** What a valid parent link may reach: one child of one camp (db/rls.sql `app.parent_scope`). */
+export type ParentScope = { linkId: string; campId: string; childId: string };
+
+/**
+ * The parent-link variant of `withRequestContext`: the token's hash is
+ * resolved by `app.resolve_parent_link` (unknown, revoked and expired links
+ * look the same: 401, no oracle), then the link becomes the transaction's
+ * actor and RLS scopes every query to its child.
+ */
+export async function withParentLink<T>(
+  prisma: AppPrismaClient,
+  tokenHash: Uint8Array<ArrayBuffer>,
+  fn: (tx: Tx, scope: ParentScope) => Promise<T>,
+  onInvalid: () => Error,
+): Promise<T> {
+  return prisma.$transaction(async (tx) => {
+    const rows = await tx.$queryRaw<{ link_id: string; camp_id: string; child_id: string }[]>`
+      select link_id::text, camp_id::text, child_id::text from app.resolve_parent_link(${tokenHash})`;
+    const row = rows[0];
+    if (!row) throw onInvalid();
+    const scope = {
+      linkId: Uuid.parse(row.link_id),
+      campId: Uuid.parse(row.camp_id),
+      childId: Uuid.parse(row.child_id),
+    };
+    await tx.$executeRaw`select set_config('app.parent_link_id', ${scope.linkId}, true)`;
+    return fn(tx, scope);
+  }, REQUEST_TX_OPTIONS);
+}

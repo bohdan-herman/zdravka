@@ -18,6 +18,19 @@ export async function ensureDoseChannel(): Promise<void> {
   });
 }
 
+/** The channel the Worker's *Došlé* pushes use (`channelId: 'inbox'`); the text never names a child. */
+export const INBOX_CHANNEL = 'inbox';
+
+export async function ensureInboxChannel(): Promise<void> {
+  if (Platform.OS !== 'android') return;
+  await Notifications.setNotificationChannelAsync(INBOX_CHANNEL, {
+    name: 'Došlé',
+    description: 'Nové formuláře od rodičů.',
+    importance: AndroidImportance.DEFAULT,
+    lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
+  });
+}
+
 function triggerTime(trigger: unknown): number | null {
   if (typeof trigger !== 'object' || trigger === null) return null;
   const value =

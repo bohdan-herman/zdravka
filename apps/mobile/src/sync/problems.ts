@@ -11,6 +11,7 @@ const SUBJECT: Record<Mutation['type'], string> = {
   'plan.upsert': 'Úprava léku',
   'dose.record': 'Záznam podání',
   'diary.append': 'Záznam v deníku',
+  'review.append': 'Kontrola formuláře od rodičů',
 };
 
 const REJECTED: Record<RejectCode, string> = {

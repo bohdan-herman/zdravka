@@ -1,0 +1,99 @@
+import { describe, expect, it } from '@jest/globals';
+import { EMPTY_CHILD_FORM } from '../children/child-form';
+import {
+  filterItems,
+  inboxBadge,
+  inboxItems,
+  questionnairePrefill,
+  type ReviewInput,
+  type SubmissionInput,
+} from './inbox';
+
+const CHILD = { id: 'c1', firstName: 'Tomáš', lastName: 'Novák', groupName: 'Vydry' };
+const declaration = (id: string, date: string, submittedAt: string): SubmissionInput => ({
+  id,
+  childId: 'c1',
+  kind: 'declaration',
+  declarationDate: date,
+  submittedAt,
+  payload: JSON.stringify({
+    schemaVersion: 1,
+    declarationDate: date,
+    signerName: 'Petra Nováková',
+    statements: { noSymptoms: true, noQuarantine: true, noKnownContact: true },
+    signature: { method: 'typed' },
+  }),
+});
+
+describe('Došlé (A11, US-16)', () => {
+  it('orders newest first, checks the date rule and marks replacements', () => {
+    const items = inboxItems(
+      [
+        declaration('a', '2026-07-09', '2026-07-09T08:00:00Z'),
+        declaration('b', '2026-07-11', '2026-07-11T18:00:00Z'),
+      ],
+      [],
+      [CHILD],
+      '2026-07-12',
+    );
+    expect(items.map((i) => i.id)).toEqual(['b', 'a']);
+    expect(items[0]?.declaration).toEqual({ check: 'valid', date: '2026-07-11', signer: 'Petra Nováková' });
+    expect(items[0]?.replacesAt).toBe('2026-07-09T08:00:00Z');
+    expect(items[1]?.declaration?.check).toBe('too_early');
+  });
+
+  it('takes the state from the latest review and filters by it', () => {
+    const reviews: ReviewInput[] = [
+      { submissionId: 'a', outcome: 'flagged', recordedAt: '2026-07-10T08:00:00Z' },
+      { submissionId: 'a', outcome: 'accepted', recordedAt: '2026-07-10T09:00:00Z' },
+    ];
+    const items = inboxItems(
+      [
+        declaration('a', '2026-07-11', '2026-07-09T08:00:00Z'),
+        declaration('b', '2026-07-11', '2026-07-11T08:00:00Z'),
+      ],
+      reviews,
+      [CHILD],
+      '2026-07-12',
+    );
+    expect(items.find((i) => i.id === 'a')?.state).toBe('accepted');
+    expect(filterItems(items, 'unread').map((i) => i.id)).toEqual(['b']);
+    expect(filterItems(items, 'flagged')).toEqual([]);
+  });
+
+  it('badges missing declarations in the window, unread otherwise', () => {
+    const items = inboxItems(
+      [declaration('a', '2026-07-11', '2026-07-11T08:00:00Z')],
+      [],
+      [CHILD],
+      '2026-07-12',
+    );
+    const board = [{ status: 'valid' }, { status: 'missing' }, { status: 'too_early' }];
+    expect(inboxBadge(items, board, '2026-07-11', '2026-07-12').count).toBe(2);
+    expect(inboxBadge(items, board, '2026-07-01', '2026-07-12')).toEqual({
+      count: 1,
+      label: 'Došlé, 1 nepřečtených',
+    });
+  });
+
+  it('merges a questionnaire into the child form without duplicating text', () => {
+    const form = questionnairePrefill(
+      { ...EMPTY_CHILD_FORM, allergies: 'pyl' },
+      {
+        schemaVersion: 1,
+        guardian: { name: 'Petra Nováková', phone: '777 123 456' },
+        insurerCode: '111',
+        allergies: 'pyl',
+        conditions: 'astma',
+        medicines: [],
+        documentIds: [],
+      },
+    );
+    expect(form).toMatchObject({
+      allergies: 'pyl',
+      chronicConditions: 'astma',
+      guardianPhone: '777 123 456',
+      insurerCode: '111',
+    });
+  });
+});

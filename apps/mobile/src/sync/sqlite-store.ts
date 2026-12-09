@@ -10,10 +10,22 @@ import {
   medicationPlans,
   members,
   outbox,
+  parentLinks,
+  parentSubmissions,
   settings,
+  submissionReviews,
   syncProblems,
 } from '../local-db/schema';
-import { childValues, diaryValues, doseValues, memberValues, planValues } from './rows';
+import {
+  childValues,
+  diaryValues,
+  doseValues,
+  memberValues,
+  parentLinkValues,
+  planValues,
+  reviewValues,
+  submissionValues,
+} from './rows';
 
 type Tx = Parameters<Parameters<LocalDb['transaction']>[0]>[0];
 
@@ -23,6 +35,9 @@ const ROW_TABLES = {
   dose_event: doseEvents,
   diary_entry: diaryEntries,
   camp_member: members,
+  parent_link: parentLinks,
+  parent_submission: parentSubmissions,
+  submission_review: submissionReviews,
 } as const;
 
 function upsertChange(tx: Tx, change: Extract<Change, { op: 'upsert' }>) {
@@ -60,6 +75,27 @@ function upsertChange(tx: Tx, change: Extract<Change, { op: 'upsert' }>) {
       tx.insert(diaryEntries)
         .values(values)
         .onConflictDoUpdate({ target: diaryEntries.id, set: values })
+        .run();
+      return;
+    }
+    case 'parent_link': {
+      const values = parentLinkValues(change.data);
+      tx.insert(parentLinks).values(values).onConflictDoUpdate({ target: parentLinks.id, set: values }).run();
+      return;
+    }
+    case 'parent_submission': {
+      const values = submissionValues(change.data);
+      tx.insert(parentSubmissions)
+        .values(values)
+        .onConflictDoUpdate({ target: parentSubmissions.id, set: values })
+        .run();
+      return;
+    }
+    case 'submission_review': {
+      const values = reviewValues(change.data);
+      tx.insert(submissionReviews)
+        .values(values)
+        .onConflictDoUpdate({ target: submissionReviews.id, set: values })
         .run();
       return;
     }

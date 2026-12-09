@@ -4,10 +4,12 @@ import {
   InviteDto,
   MemberDto,
   MemberListResponse,
+  ParentLinkDto,
   ProfileDto,
   RedeemInviteResponse,
   type CreateCampRequest,
   type MemberRole,
+  type RegisterDeviceRequest,
   type UpdateMemberRequest,
 } from '@zdravka/contracts';
 import { request, requestJson } from './client';
@@ -32,6 +34,14 @@ export const staffApi = {
     requestJson(`/api/v1/camps/${campId}/invites`, InviteDto, { method: 'POST', body: { role } }),
   revokeInvite: async (campId: string, inviteId: string) => {
     await request(`/api/v1/camps/${campId}/invites/${inviteId}/revoke`, { method: 'POST', body: {} });
+  },
+  createParentLink: (campId: string, childId: string) =>
+    requestJson(`/api/v1/camps/${campId}/parent-links`, ParentLinkDto, { method: 'POST', body: { childId } }),
+  revokeParentLink: async (campId: string, linkId: string) => {
+    await request(`/api/v1/camps/${campId}/parent-links/${linkId}/revoke`, { method: 'POST', body: {} });
+  },
+  registerDevice: async (deviceId: string, input: RegisterDeviceRequest) => {
+    await request(`/api/v1/me/devices/${deviceId}`, { method: 'PUT', body: input });
   },
   redeemInvite: (token: string, demoOnly: boolean) =>
     requestJson('/api/v1/invites/redeem', RedeemInviteResponse, {

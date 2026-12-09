@@ -2,7 +2,7 @@ import { INSURERS, type ChildDto, type PlanDto } from '@zdravka/contracts';
 import { ageOn, isPlanActiveOn } from '@zdravka/domain';
 import { theme } from '@zdravka/tokens/native';
 import { router, Stack } from 'expo-router';
-import { Clock, NotebookPen, Pencil, Phone, Plus } from 'lucide-react-native';
+import { Clock, Link2, NotebookPen, Pencil, Phone, Plus } from 'lucide-react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useState } from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
@@ -216,6 +216,17 @@ export function ChildCardScreen({ camp, childId }: { camp: LocalCamp; childId: s
         </StripRow>
         <StripRow label="Zástupce">
           <Guardian child={child} isMedic={isMedic} />
+          {isMedic ? (
+            <Button
+              label="Odkaz pro rodiče"
+              variant="ghost"
+              size="md"
+              icon={
+                <Link2 size={theme.size.iconMd} color={colors.accentText} strokeWidth={theme.iconStroke} />
+              }
+              onPress={() => router.push({ pathname: '/children/link', params: { childId } })}
+            />
+          ) : null}
         </StripRow>
         {child.chronicConditions ? (
           <StripRow label="Onemocnění">

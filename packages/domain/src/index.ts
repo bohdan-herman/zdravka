@@ -78,3 +78,11 @@ export {
   type DueCheck,
   type FollowUpCheck,
 } from './diary/follow-ups.ts';
+export {
+  declarationDateError,
+  declarationOpen,
+  departureBoard,
+  suggestedDeclarationDate,
+  type DeclarationDateError,
+  type DeclarationStatus,
+} from './declaration.ts';

@@ -40,10 +40,13 @@ export function PlanEditorScreen({
   camp,
   childId,
   planId,
+  prefill,
 }: {
   camp: LocalCamp;
   childId: string;
   planId: string | null;
+  /** A medicine taken over from a parent's questionnaire (A11 *Převzít*). */
+  prefill?: Partial<PlanForm> | undefined;
 }) {
   const { child, plans, loaded } = useChild(childId);
   if (!loaded) return null;
@@ -55,17 +58,38 @@ export function PlanEditorScreen({
       </Screen>
     );
   }
-  return <PlanEditor key={existing?.id ?? 'new'} camp={camp} childId={childId} existing={existing} />;
+  return (
+    <PlanEditor
+      key={existing?.id ?? 'new'}
+      camp={camp}
+      childId={childId}
+      existing={existing}
+      prefill={prefill}
+    />
+  );
 }
 
 type Existing = ReturnType<typeof useChild>['plans'][number] | null;
 
-function PlanEditor({ camp, childId, existing }: { camp: LocalCamp; childId: string; existing: Existing }) {
+function PlanEditor({
+  camp,
+  childId,
+  existing,
+  prefill,
+}: {
+  camp: LocalCamp;
+  childId: string;
+  existing: Existing;
+  prefill: Partial<PlanForm> | undefined;
+}) {
   const { database } = useDatabase();
   const toast = useToast();
   const today = todayIn(camp.timezone);
   const defaultStart = today < camp.startsOn || today > camp.endsOn ? camp.startsOn : today;
-  const [form, setForm] = useState<PlanForm>(existing ? planToForm(existing) : emptyPlanForm(defaultStart));
+  const [form, setForm] = useState<PlanForm>(() => ({
+    ...(existing ? planToForm(existing) : emptyPlanForm(defaultStart)),
+    ...prefill,
+  }));
   const [errors, setErrors] = useState<PlanFormErrors>({});
   const set =
     <K extends keyof PlanForm>(key: K) =>

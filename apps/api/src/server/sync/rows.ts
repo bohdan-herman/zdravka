@@ -4,7 +4,10 @@ import {
   DiaryEntryRow,
   DoseEventRow,
   MemberRow,
+  ParentLinkRow,
+  ParentSubmissionRow,
   PlanDto,
+  SubmissionReviewRow,
   type Change,
   type SyncEntity,
 } from '@zdravka/contracts';
@@ -219,6 +222,82 @@ const diaryPayload = z
     }),
   );
 
+const parentLinkPayload = z
+  .object({
+    id: z.string(),
+    camp_id: z.string(),
+    child_id: z.string(),
+    expires_at: instant,
+    last_used_at: nullableInstant,
+    revoked_at: nullableInstant,
+    created_at: instant,
+  })
+  .transform((r) =>
+    ParentLinkRow.parse({
+      id: r.id,
+      campId: r.camp_id,
+      childId: r.child_id,
+      expiresAt: r.expires_at,
+      lastUsedAt: r.last_used_at,
+      revokedAt: r.revoked_at,
+      createdAt: r.created_at,
+    }),
+  );
+
+const submissionPayload = z
+  .object({
+    id: z.string(),
+    camp_id: z.string(),
+    child_id: z.string(),
+    parent_link_id: z.string(),
+    kind: z.string(),
+    schema_version: z.number(),
+    payload: z.record(z.string(), z.unknown()),
+    declaration_date: z.string().nullable(),
+    submitted_at: instant,
+  })
+  .transform((r) =>
+    ParentSubmissionRow.parse({
+      id: r.id,
+      campId: r.camp_id,
+      childId: r.child_id,
+      parentLinkId: r.parent_link_id,
+      kind: r.kind,
+      schemaVersion: r.schema_version,
+      payload: r.payload,
+      declarationDate: r.declaration_date,
+      submittedAt: r.submitted_at,
+    }),
+  );
+
+const reviewPayload = z
+  .object({
+    id: z.string(),
+    camp_id: z.string(),
+    submission_id: z.string(),
+    outcome: z.string(),
+    note: z.string().nullable(),
+    reviewed_by_id: z.string().nullable(),
+    reviewed_by_name: z.string(),
+    device_id: z.string(),
+    recorded_at: instant,
+    received_at: instant,
+  })
+  .transform((r) =>
+    SubmissionReviewRow.parse({
+      id: r.id,
+      campId: r.camp_id,
+      submissionId: r.submission_id,
+      outcome: r.outcome,
+      note: r.note,
+      reviewedById: r.reviewed_by_id,
+      reviewedByName: r.reviewed_by_name,
+      deviceId: r.device_id,
+      recordedAt: r.recorded_at,
+      receivedAt: r.received_at,
+    }),
+  );
+
 export type ChangeRecord = {
   seq: bigint;
   entity: SyncEntity;
@@ -245,5 +324,11 @@ export function toChange(row: ChangeRecord): Change {
       return { ...base, entity: 'dose_event', data: dosePayload.parse(row.payload) };
     case 'diary_entry':
       return { ...base, entity: 'diary_entry', data: diaryPayload.parse(row.payload) };
+    case 'parent_link':
+      return { ...base, entity: 'parent_link', data: parentLinkPayload.parse(row.payload) };
+    case 'parent_submission':
+      return { ...base, entity: 'parent_submission', data: submissionPayload.parse(row.payload) };
+    case 'submission_review':
+      return { ...base, entity: 'submission_review', data: reviewPayload.parse(row.payload) };
   }
 }

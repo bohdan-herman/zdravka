@@ -1,0 +1,58 @@
+import type { DeclarationStatus } from '@zdravka/domain';
+import { theme } from '@zdravka/tokens/native';
+import { ChevronRight } from 'lucide-react-native';
+import { Pressable, View } from 'react-native';
+import { AppText } from '../../ui/AppText';
+import { useColors } from '../../ui/theme';
+
+export type BoardCounts = Record<DeclarationStatus, number>;
+
+export function boardCounts(board: readonly { status: DeclarationStatus }[]): BoardCounts {
+  const counts: BoardCounts = { missing: 0, too_early: 0, valid: 0 };
+  for (const row of board) counts[row.status] += 1;
+  return counts;
+}
+
+/** A11 § 1: the departure board in one card — a stacked bar, missing first. */
+export function BoardSummary({ counts, onPress }: { counts: BoardCounts; onPress: () => void }) {
+  const colors = useColors();
+  const total = counts.missing + counts.too_early + counts.valid;
+  const line = `${counts.missing} chybí · ${counts.too_early} příliš brzy · ${counts.valid} platných z ${total}`;
+  const segments = [
+    { key: 'missing', value: counts.missing, color: colors.dangerSolid },
+    { key: 'too_early', value: counts.too_early, color: colors.warningSolid },
+    { key: 'valid', value: counts.valid, color: colors.successSolid },
+  ].filter((segment) => segment.value > 0);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Tabule odjezdu, ${line}`}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        margin: theme.screenMargin,
+        padding: theme.space[4],
+        gap: theme.space[2],
+        borderRadius: theme.radius.md,
+        borderWidth: 1,
+        borderColor: colors.borderSubtle,
+        backgroundColor: pressed ? colors.bgControl : colors.bgRaised,
+      })}
+    >
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <AppText weight="semibold">Tabule odjezdu</AppText>
+        <ChevronRight size={theme.size.iconMd} color={colors.textTertiary} strokeWidth={theme.iconStroke} />
+      </View>
+      <View
+        style={{ flexDirection: 'row', height: 8, borderRadius: 4, overflow: 'hidden', gap: 2 }}
+        importantForAccessibility="no-hide-descendants"
+      >
+        {segments.map((segment) => (
+          <View key={segment.key} style={{ flex: segment.value, backgroundColor: segment.color }} />
+        ))}
+      </View>
+      <AppText variant="footnote" tone="secondary" tabular>
+        {line}
+      </AppText>
+    </Pressable>
+  );
+}

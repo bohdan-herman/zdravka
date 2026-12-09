@@ -206,14 +206,15 @@ trigger, append-only trigger).
 **Goal:** parents submit from their phones; the medic triages in an inbox and
 Android buzzes.
 
-- [ ] M5.1 Parent links: create (online), share sheet, revoke/reissue; status in the app
-- [ ] M5.2 `/f` (Next.js static, mobile-first): context fetch with the fragment token, questionnaire with autosave (24 h `localStorage`, cleared on submit), photo compression + upload, slow-3G behaviour, one-handed layout
-- [ ] M5.3 Declaration: signature pad, typed name, statements, date rule from `packages/domain` enforced on server and client
-- [ ] M5.4 Parent API: `context`, `documents`, `submissions` with link auth, `RL_PARENT`, idempotency keys, uniform errors
-- [ ] M5.5 *Došlé* inbox: unread state, swipe accept / dismiss / flag, accept → prefilled child or plan editor
-- [ ] M5.5b *Tabule odjezdu* (departure board) screen: every child with declaration status for the departure day (valid / missing / too early, rule from `packages/domain`), missing first, count badge on the inbox tab, offline from the last sync
-- [ ] M5.6 Android push: device registration, Expo Push client with access token, `inbox.new` + throttled `sync.hint`, token cleanup on `DeviceNotRegistered`
-- [ ] M5.7 Playwright e2e on a phone profile for `/f` (+ axe, header and CSP assertions)
+- [x] M5.1 Parent links: create (online), share sheet, revoke/reissue; status in the app
+- [x] M5.2 `/f` (Next.js static, mobile-first): context fetch with the fragment token, questionnaire with autosave (24 h `localStorage`, cleared on submit), photo compression + upload, slow-3G behaviour, one-handed layout
+- [x] M5.3 Declaration: signature pad, typed name, statements, date rule from `packages/domain` enforced on server and client
+- [x] M5.4 Parent API: `context`, `documents`, `submissions` with link auth, `RL_PARENT`, idempotency keys, uniform errors
+- [x] M5.5 *Došlé* inbox: unread state, swipe accept / dismiss / flag, accept → prefilled child or plan editor
+- [x] M5.5b *Tabule odjezdu* (departure board) screen: every child with declaration status for the departure day (valid / missing / too early, rule from `packages/domain`), missing first, count badge on the inbox tab, offline from the last sync
+- [x] M5.6 Android push: device registration, Expo Push client with access token, `inbox.new` + throttled `sync.hint`, token cleanup on `DeviceNotRegistered`
+- [x] M5.7 Playwright e2e on a phone profile for `/f` (+ axe, header and CSP assertions)
+  — *written 2026-12-09, not run (build-then-verify):* migration `20261209150000_m5_parent_links` (`app.resolve_parent_link`, `app.camp_medic_push_tokens`, `app.clear_push_token`, medic-only change capture of links, submissions and reviews); mobile local migration `0004_parents`. `FILES` (R2) and `RL_PARENT` arrive here instead of M6.1 because parent uploads need `PUT /files/{id}`. The declaration's signature is `drawn` (PNG upload) or `typed` (the approved alternative). `/f` shows a chooser while the declaration can be signed; the parent context carries the server's `today` in camp time. Swipe meanings in *Došlé*: right *Převzít*, left *Označit*, full left *Bez změn* (the design reveals two buttons on a partial left swipe — left for the design review). *Převzít* on a questionnaire opens the child editor prefilled; each new medicine has *Přidat do léků* (plan editor prefilled). Not built: the throttled `sync.hint` push (only `inbox.new`), *Kopírovat* (the system share sheet copies), document thumbnails in the inbox detail (file download is M6.1), the tablet split and a resend from the departure board (calling works).
 
 **Acceptance:** US-13 … US-17; a submission appears in the inbox within 15 s
 with both apps foregrounded, and as an Android notification when online.

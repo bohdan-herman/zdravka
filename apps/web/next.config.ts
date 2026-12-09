@@ -9,6 +9,8 @@ const config: NextConfig = {
   output: 'export',
   images: { unoptimized: true },
   reactStrictMode: true,
+  // Workspace packages ship TypeScript sources.
+  transpilePackages: ['@zdravka/contracts', '@zdravka/domain'],
   poweredByHeader: false,
 };
 

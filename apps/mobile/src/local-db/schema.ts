@@ -144,6 +144,59 @@ export const diaryEntries = sqliteTable(
   ],
 );
 
+/** Parent links of the camp's children (medic devices only); the token itself never reaches a device. */
+export const parentLinks = sqliteTable(
+  'parent_links',
+  {
+    id: text('id').primaryKey(),
+    campId: text('camp_id').notNull(),
+    childId: text('child_id').notNull(),
+    expiresAt: text('expires_at').notNull(),
+    lastUsedAt: text('last_used_at'),
+    revokedAt: text('revoked_at'),
+    createdAt: text('created_at').notNull(),
+  },
+  (t) => [index('parent_links_child').on(t.campId, t.childId)],
+);
+
+/** *Došlé*: what parents sent (medic devices only). The payload stays JSON, parsed per kind on display. */
+export const parentSubmissions = sqliteTable(
+  'parent_submissions',
+  {
+    id: text('id').primaryKey(),
+    campId: text('camp_id').notNull(),
+    childId: text('child_id').notNull(),
+    parentLinkId: text('parent_link_id').notNull(),
+    kind: text('kind', { enum: ['questionnaire', 'declaration', 'update'] }).notNull(),
+    schemaVersion: integer('schema_version').notNull(),
+    payload: text('payload').notNull(),
+    declarationDate: text('declaration_date'),
+    submittedAt: text('submitted_at').notNull(),
+  },
+  (t) => [
+    index('submissions_camp').on(t.campId, t.submittedAt),
+    index('submissions_child').on(t.campId, t.childId, t.kind),
+  ],
+);
+
+/** Append-only reviews of inbox items; the latest per submission decides its state. */
+export const submissionReviews = sqliteTable(
+  'submission_reviews',
+  {
+    id: text('id').primaryKey(),
+    campId: text('camp_id').notNull(),
+    submissionId: text('submission_id').notNull(),
+    outcome: text('outcome', { enum: ['accepted', 'dismissed', 'flagged'] }).notNull(),
+    note: text('note'),
+    reviewedById: text('reviewed_by_id'),
+    reviewedByName: text('reviewed_by_name').notNull(),
+    deviceId: text('device_id').notNull(),
+    recordedAt: text('recorded_at').notNull(),
+    receivedAt: text('received_at'),
+  },
+  (t) => [index('reviews_submission').on(t.submissionId, t.recordedAt)],
+);
+
 /** Local writes waiting for the server, in creation order (ADR-0008). */
 export const outbox = sqliteTable(
   'outbox',

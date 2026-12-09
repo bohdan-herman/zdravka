@@ -20,8 +20,9 @@ in one go on branch `feat/build` — per milestone only `pnpm typecheck` and
 `pnpm lint`; tests are written but run in **M8**, together with CI, design
 review, security pass, migrations on Neon, deploy and load tests. Migrations
 reach only local Docker until then. Roadmap boxes mean "code written".
-Current: **M1 written** (accounts, camps, invites, RLS baseline, app security
-shell).
+Current: **M1–M5 written** (accounts, camps, RLS; sync; rounds and reminders;
+diary and body map; parent links, `/f` form, *Došlé*, departure board, Android
+push). M6 next.
 Release target: **store-ready, not published** — Android APK (GitHub Release)
 + an iPhone screen recording of the app in Expo Go. No TestFlight / Google Play (author's decision,
 2026-12-08). Optional M9 ships to TestFlight if the Apple account is bought.
@@ -84,6 +85,7 @@ pnpm dev:mobile                       # expo start (dev build); `pnpm --filter @
 pnpm lint && pnpm typecheck && pnpm format:check
 pnpm test                             # unit (Vitest, Node) + API in workerd + mobile (jest-expo)
 pnpm test:integration                 # API in workerd against Docker Postgres as zdravka_app (needs db:up + db:deploy)
+pnpm --filter @zdravka/web e2e        # Playwright (phone + desktop, axe, headers) against `pnpm dev:api`
 pnpm build                            # static export + Worker bundle (wrangler deploy --dry-run, nothing uploaded)
 pnpm check:bundle-secrets             # canary scan: no secret or env file in the Worker bundle or static assets
 pnpm check:expo-go                    # every native dependency of the app is part of Expo Go

@@ -30,6 +30,8 @@ written; the tests run in M8 (build-then-verify mode, roadmap note) ·
 | Idempotent push: `applied_mutations` per `mutationId`, `createMany … skipDuplicates`, stored results returned on retry (T-15) | written | `apps/api/src/server/sync/push.ts`; `sync.integration.test.ts` (answer lost), `sync.property.integration.test.ts` (1,000 runs) |
 | Id squatting refused: an existing id of another camp or author → `id_taken` (T-16) | written | `apps/api/src/server/sync/apply-mutable.ts`, `apply-records.ts`; `sync.integration.test.ts`, `tenant-isolation.integration.test.ts` |
 | Pull audience: change capture strips server-only columns; medic-only entities never reach leaders; role change → 409 `resync`, revocation → 403 and device wipe | written | `prisma/migrations/20261209120000_m2_change_capture`, `apps/api/src/server/sync/pull.ts`, `packages/domain/src/sync/engine.ts`; `sync.integration.test.ts`, `engine.test.ts` |
+| Declaration date rule (day of departure or the day before, camp time zone) on server and client (T-26) | written (M5) | `packages/domain/src/declaration.ts` + test, `server/parents/parent.ts`, `parent.integration.test.ts` |
+| Parent submissions idempotent per link and `clientSubmissionId`; documents per client id (T-24) | written (M5) | `server/parents/parent.ts`, `parent.integration.test.ts` |
 
 ## V3 Web frontend security
 
@@ -48,6 +50,7 @@ written; the tests run in M8 (build-then-verify mode, roadmap note) ·
 | `Cache-Control: no-store` on every API response | done | `apps/api/src/http/security-headers.ts` |
 | `Origin` check on mutating requests: a browser `Origin` must equal the site's own origin (T-18) | written | `apps/api/src/http/origin.ts`; `camps.integration.test.ts` (cross-origin 403) |
 | JSON bodies only (`415` otherwise), zod-parsed with `.strict()` | written | `apps/api/src/http/parse.ts`; `camps.integration.test.ts` |
+| Uploads: type allow-list, announced size and SHA-256, magic bytes, 8 MiB own body limit, random keys, private R2 (T-25) | written (M5) | `server/files/files.ts` + test, `routes/files.ts`, `app.ts` |
 
 ## V6 Authentication
 
@@ -59,6 +62,8 @@ written; the tests run in M8 (build-then-verify mode, roadmap note) ·
 | Invite tokens: 256 random bits, stored as SHA-256 only, one use, 24 h, revocable; one answer for unknown / used / revoked / expired (T-07) | written | `apps/api/src/server/security/tokens.ts`, `server/camps/invites.ts`, `app.redeem_invite` in `20261209090000_m1_rls_baseline`; `camps.integration.test.ts` |
 | Invite QR read only in the app, never through a URL scheme (T-07) | written | `packages/contracts/src/camps.ts` (`parseInviteQr`), `apps/mobile/src/features/onboarding/JoinScreen.tsx` |
 | Turnstile on the public demo endpoint | planned (M7.2b) | |
+| Parent link: 256-bit token in the URL fragment, only its SHA-256 stored, one active link per child, expiry at the purge date, uniform 401 (T-20, T-21) | written (M5) | `server/parents/links.ts`, `http/parent-auth.ts`, `app.resolve_parent_link`, `parent.integration.test.ts` |
+| `RL_PARENT` per IP before the lookup and per link hash after it (T-20) | written (M5) | `http/parent-auth.ts`, `wrangler.jsonc` |
 
 ## V7 Session management
 
@@ -84,6 +89,8 @@ written; the tests run in M8 (build-then-verify mode, roadmap note) ·
 | Tenant-isolation suite: every table directly in Postgres as `zdravka_app` per actor (medic, leader, parent link, none) and every endpoint through the API (T-12, T-13) | written | `apps/api/src/server/tenant-isolation.integration.test.ts`, `routes/camps.integration.test.ts` |
 | Revoked member gets 403 on the next request (T-19) | written | `server/camps/members.ts` (`sync_epoch` bump); `camps.integration.test.ts` |
 | Token hashes never leave the data layer (Prisma global `omit`) | written | `apps/api/src/server/db/client.ts` |
+| A parent link reaches one child: first name and camp only; submissions and uploads scoped by RLS to the link (T-23) | written (M5) | `server/parents/parent.ts`, `withParentLink`, `parent.integration.test.ts` (tenant isolation) |
+| Inbox, links and reviews only on medic devices (`audience = 'medic'` change capture); leaders' review pushes rejected | written (M5) | migration `20261209150000_m5_parent_links`, `parent.integration.test.ts` |
 
 ## V11 Cryptography
 
@@ -115,6 +122,8 @@ written; the tests run in M8 (build-then-verify mode, roadmap note) ·
 | Lock-screen notifications carry counts and times only, never names or health details; the payload holds only the round's instant (T-04) | written | `packages/domain/src/rounds/reminders.ts` (`rounds.test.ts` asserts no names), `apps/mobile/src/notifications/expo-api.ts` |
 | Reminders cancelled on sign-out, account deletion and removal from a camp; no reminder outlives its data | written | `apps/mobile/src/account/session.ts`, `src/sync/SyncProvider.tsx`, `notifications/scheduler.test.ts` |
 | Reminder reliability: 48-round budget, safety-net notification, visible warnings for denied notifications and exact alarms, background extension in the Android build (T-10) | written; 48 h soak in M8.5 | `packages/domain/src/rounds/reminders.ts`, `apps/mobile/src/notifications/*`, `features/today/TodayScreen.tsx` |
+| Push text never names a child or a health detail; medics' Android tokens reachable from parent context only through `app.camp_medic_push_tokens`; dead tokens cleared (T-04) | written (M5) | `server/push/expo.ts` + test, `routes/parent.ts` |
+| Parent form draft in `localStorage` for 24 h, keyed by a hash of the link (never the token), cleared on submit; photos re-encoded (EXIF dropped) | written (M5) | `apps/web/src/features/parent-form/draft.ts`, `image.ts` + tests |
 
 ## V16 Security logging and error handling
 

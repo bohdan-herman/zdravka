@@ -1,6 +1,8 @@
 import { Redirect } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
 import { useCurrentCamp } from '../../src/features/camp/useCurrentCamp';
+import { useInbox } from '../../src/features/inbox/useInbox';
+import { usePushRegistration } from '../../src/notifications/usePushRegistration';
 import { useSync } from '../../src/sync/SyncProvider';
 import { useColors } from '../../src/ui/theme';
 
@@ -12,7 +14,14 @@ import { useColors } from '../../src/ui/theme';
 export default function TabsLayout() {
   const colors = useColors();
   const { camp, loaded } = useCurrentCamp();
-  const { removed } = useSync();
+  const { removed, online } = useSync();
+  usePushRegistration({ isMedic: camp?.role === 'medic', online });
+  // Hooks run unconditionally; without a camp the queries match nothing.
+  const inbox = useInbox({
+    id: camp?.id ?? '',
+    startsOn: camp?.startsOn ?? '9999-12-31',
+    timezone: camp?.timezone ?? 'Europe/Prague',
+  });
   if (loaded && !camp) return <Redirect href={removed ? '/removed' : '/welcome'} />;
   return (
     <NativeTabs
@@ -28,6 +37,17 @@ export default function TabsLayout() {
       <NativeTabs.Trigger name="children">
         <NativeTabs.Trigger.Label>Děti</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="person.2" md="group" />
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger
+        name="inbox"
+        hidden={camp?.role !== 'medic'}
+        accessibilityLabel={inbox.badge.count > 0 ? inbox.badge.label : 'Došlé'}
+      >
+        <NativeTabs.Trigger.Label>Došlé</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="tray" md="inbox" />
+        <NativeTabs.Trigger.Badge hidden={inbox.badge.count === 0}>
+          {String(inbox.badge.count)}
+        </NativeTabs.Trigger.Badge>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="camp">
         <NativeTabs.Trigger.Label>Tábor</NativeTabs.Trigger.Label>

@@ -93,7 +93,13 @@ export function ReminderProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
-      const data = response.notification.request.content.data as { roundAt?: unknown } | undefined;
+      const data = response.notification.request.content.data as
+        { roundAt?: unknown; type?: unknown } | undefined;
+      // A remote push from the Worker (Android build): *Došlé: 1 nové* opens the inbox.
+      if (data?.type === 'inbox.new') {
+        router.navigate('/inbox');
+        return;
+      }
       const roundAt = typeof data?.roundAt === 'string' ? data.roundAt : undefined;
       router.navigate({ pathname: '/today', params: roundAt ? { round: roundAt } : {} });
     });

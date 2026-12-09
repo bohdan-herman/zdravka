@@ -4,6 +4,7 @@ import { applied, rejected, type PushScope, type Results } from './scope.ts';
 
 type DoseMutation = Extract<Mutation, { type: 'dose.record' }>;
 type DiaryMutation = Extract<Mutation, { type: 'diary.append' }>;
+type ReviewMutation = Extract<Mutation, { type: 'review.append' }>;
 
 /**
  * Append-only rows that were not inserted already exist: a re-send of the
@@ -109,4 +110,39 @@ export async function insertDiaryEntries(
           select: { id: true },
         });
   settle(mutations, (m) => m.entry.id, inserted, new Set(mine.map((row) => row.id)), results);
+}
+
+/** Inbox reviews (US-15): append-only, the reviewer comes from the session. */
+export async function insertReviews(
+  tx: Tx,
+  scope: PushScope,
+  mutations: readonly ReviewMutation[],
+  results: Results,
+) {
+  if (mutations.length === 0) return;
+  const created = await tx.submissionReview.createManyAndReturn({
+    data: mutations.map(({ review }) => ({
+      id: review.id,
+      campId: scope.campId,
+      submissionId: review.submissionId,
+      outcome: review.outcome,
+      note: review.note,
+      reviewedById: scope.ctx.userId,
+      reviewedByName: scope.member.displayName,
+      deviceId: scope.deviceId,
+      recordedAt: new Date(review.recordedAt),
+    })),
+    skipDuplicates: true,
+    select: { id: true },
+  });
+  const inserted = new Set(created.map((row) => row.id));
+  const missing = mutations.map((m) => m.review.id).filter((id) => !inserted.has(id));
+  const mine =
+    missing.length === 0
+      ? []
+      : await tx.submissionReview.findMany({
+          where: { id: { in: missing }, campId: scope.campId, reviewedById: scope.ctx.userId },
+          select: { id: true },
+        });
+  settle(mutations, (m) => m.review.id, inserted, new Set(mine.map((row) => row.id)), results);
 }

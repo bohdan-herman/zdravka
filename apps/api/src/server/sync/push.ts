@@ -11,7 +11,7 @@ import { authorize, can, type CampAction } from '../auth/policies.ts';
 import type { AuthContext } from '../auth/session.ts';
 import type { Tx } from '../db/request-context.ts';
 import { upsertChild, upsertPlan } from './apply-mutable.ts';
-import { insertDiaryEntries, insertDoses } from './apply-records.ts';
+import { insertDiaryEntries, insertDoses, insertReviews } from './apply-records.ts';
 import { loadReferences } from './references.ts';
 import { rejected, type PushScope, type Results } from './scope.ts';
 
@@ -23,6 +23,7 @@ const ACTION_BY_TYPE: Record<Mutation['type'], CampAction> = {
   'plan.upsert': 'plans.write',
   'dose.record': 'dose.record',
   'diary.append': 'diary.append',
+  'review.append': 'submissions.review',
 };
 
 function entityCampId(m: Mutation): string {
@@ -35,12 +36,15 @@ function entityCampId(m: Mutation): string {
       return m.dose.campId;
     case 'diary.append':
       return m.entry.campId;
+    case 'review.append':
+      return m.review.campId;
   }
 }
 
 function recordedAt(m: Mutation): string | null {
   if (m.type === 'dose.record') return m.dose.recordedAt;
   if (m.type === 'diary.append') return m.entry.recordedAt;
+  if (m.type === 'review.append') return m.review.recordedAt;
   return null;
 }
 
@@ -58,7 +62,7 @@ function precheck(m: Mutation, scope: PushScope, closed: boolean, now: number): 
  * Applies a group of mutations with a constant number of statements: one
  * reference lookup, single-writer rows one statement each (rare: medic
  * edits), then one multi-row INSERT per append-only table. Tables are
- * applied parents first (children → plans → doses → diary); within a table
+ * applied parents first (children → plans → doses → diary → reviews); within a table
  * the device's order is kept.
  */
 async function applyGroup(tx: Tx, scope: PushScope, mutations: readonly Mutation[]): Promise<Results> {
@@ -101,6 +105,11 @@ async function applyGroup(tx: Tx, scope: PushScope, mutations: readonly Mutation
   });
   for (const m of entries) if (!validEntries.includes(m)) results.set(m.mutationId, rejected(m, 'not_found'));
   await insertDiaryEntries(tx, scope, validEntries, results);
+
+  const reviews = mutations.filter((m) => m.type === 'review.append');
+  const validReviews = reviews.filter((m) => refs.submissions.has(m.review.submissionId));
+  for (const m of reviews) if (!validReviews.includes(m)) results.set(m.mutationId, rejected(m, 'not_found'));
+  await insertReviews(tx, scope, validReviews, results);
   return results;
 }
 

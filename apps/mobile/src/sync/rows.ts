@@ -4,10 +4,22 @@ import type {
   DiaryEntryRow,
   DoseEventRow,
   MemberRow,
+  ParentLinkRow,
+  ParentSubmissionRow,
   PlanDto,
   PlanInput,
+  SubmissionReviewRow,
 } from '@zdravka/contracts';
-import type { children, diaryEntries, doseEvents, medicationPlans, members } from '../local-db/schema';
+import type {
+  children,
+  diaryEntries,
+  doseEvents,
+  medicationPlans,
+  members,
+  parentLinks,
+  parentSubmissions,
+  submissionReviews,
+} from '../local-db/schema';
 
 /** Contract DTOs → local rows (lists and JSON become text). */
 export function childValues(
@@ -28,6 +40,18 @@ export function memberValues(member: MemberRow): typeof members.$inferInsert {
 
 export function doseValues(dose: DoseEventRow): typeof doseEvents.$inferInsert {
   return { ...dose };
+}
+
+export function parentLinkValues(link: ParentLinkRow): typeof parentLinks.$inferInsert {
+  return { ...link };
+}
+
+export function submissionValues(submission: ParentSubmissionRow): typeof parentSubmissions.$inferInsert {
+  return { ...submission, payload: JSON.stringify(submission.payload) };
+}
+
+export function reviewValues(review: SubmissionReviewRow): typeof submissionReviews.$inferInsert {
+  return { ...review };
 }
 
 export function diaryValues(entry: DiaryEntryRow): typeof diaryEntries.$inferInsert {

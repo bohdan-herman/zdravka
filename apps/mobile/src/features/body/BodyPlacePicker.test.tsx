@@ -31,7 +31,10 @@ describe('BodyPlacePicker (M4.2, 03 § Body map)', () => {
 
   it('names the placed region and marks a pin on the other view', async () => {
     await render(
-      <BodyPlacePicker point={{ view: 'back', x: 0.5, y: 0.29, region: 'back_upper' }} onChange={jest.fn()} />,
+      <BodyPlacePicker
+        point={{ view: 'back', x: 0.5, y: 0.29, region: 'back_upper' }}
+        onChange={jest.fn()}
+      />,
     );
     expect(screen.getByLabelText('Zezadu: horní část zad')).toBeOnTheScreen();
     await fireEvent.press(screen.getByLabelText('Zepředu'));
@@ -39,7 +42,9 @@ describe('BodyPlacePicker (M4.2, 03 § Body map)', () => {
   });
 
   it('shows the missing-place error', async () => {
-    await render(<BodyPlacePicker point={null} onChange={jest.fn()} error="Ukažte na mapě, kde klíště bylo." />);
+    await render(
+      <BodyPlacePicker point={null} onChange={jest.fn()} error="Ukažte na mapě, kde klíště bylo." />,
+    );
     expect(screen.getByText('Ukažte na mapě, kde klíště bylo.')).toBeOnTheScreen();
   });
 });

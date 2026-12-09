@@ -32,6 +32,8 @@ type SyncContextValue = {
   pending: number;
   problems: number;
   lastSyncAt: string | null;
+  /** The device has a connection (online-only actions explain themselves when false). */
+  online: boolean;
   /** The camp was taken off this device (403/410); *Dnes* shows why before onboarding. */
   removed: boolean;
   /** Runs a sync now (pull to refresh, *Synchronizovat teď*), or after `delayMs` (after a local write). */
@@ -191,6 +193,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       pending,
       problems,
       lastSyncAt,
+      online,
       requestSync,
       removed,
     }),

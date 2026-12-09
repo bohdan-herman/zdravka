@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { MemberRole } from './camps.ts';
 import { ChildDto, ChildInput, PlanDto, PlanInput } from './children.ts';
 import { Instant, IsoDate, TimeZone, Uuid } from './common.ts';
+import { ReviewOutcome, SubmissionReviewInput } from './parents.ts';
 import { BodyView, DiaryEntryInput, DiaryEntryKind, DoseEventInput, DoseStatus } from './records.ts';
 
 /** Most mutations per push request (ADR-0008). */
@@ -37,6 +38,7 @@ export const Mutation = z.discriminatedUnion('type', [
     .strict(),
   z.object({ type: z.literal('dose.record'), mutationId: Uuid, dose: DoseEventInput }).strict(),
   z.object({ type: z.literal('diary.append'), mutationId: Uuid, entry: DiaryEntryInput }).strict(),
+  z.object({ type: z.literal('review.append'), mutationId: Uuid, review: SubmissionReviewInput }).strict(),
 ]);
 export type Mutation = z.infer<typeof Mutation>;
 export type MutationType = Mutation['type'];
@@ -76,6 +78,9 @@ export const SyncEntity = z.enum([
   'medication_plan',
   'dose_event',
   'diary_entry',
+  'parent_link',
+  'parent_submission',
+  'submission_review',
 ]);
 export type SyncEntity = z.infer<typeof SyncEntity>;
 
@@ -154,6 +159,52 @@ export const DiaryEntryRow = z
   .strict();
 export type DiaryEntryRow = z.infer<typeof DiaryEntryRow>;
 
+/** Link status for the child card (medic devices only); the token never leaves the server. */
+export const ParentLinkRow = z
+  .object({
+    id: Uuid,
+    campId: Uuid,
+    childId: Uuid,
+    expiresAt: Instant,
+    lastUsedAt: Instant.nullable(),
+    revokedAt: Instant.nullable(),
+    createdAt: Instant,
+  })
+  .strict();
+export type ParentLinkRow = z.infer<typeof ParentLinkRow>;
+
+/** An inbox item (medic devices only). The payload is parsed per kind where it is shown. */
+export const ParentSubmissionRow = z
+  .object({
+    id: Uuid,
+    campId: Uuid,
+    childId: Uuid,
+    parentLinkId: Uuid,
+    kind: z.enum(['questionnaire', 'declaration', 'update']),
+    schemaVersion: z.number().int(),
+    payload: z.record(z.string(), z.unknown()),
+    declarationDate: IsoDate.nullable(),
+    submittedAt: Instant,
+  })
+  .strict();
+export type ParentSubmissionRow = z.infer<typeof ParentSubmissionRow>;
+
+export const SubmissionReviewRow = z
+  .object({
+    id: Uuid,
+    campId: Uuid,
+    submissionId: Uuid,
+    outcome: ReviewOutcome,
+    note: z.string().nullable(),
+    reviewedById: Uuid.nullable(),
+    reviewedByName: z.string(),
+    deviceId: Uuid,
+    recordedAt: Instant,
+    receivedAt: Instant,
+  })
+  .strict();
+export type SubmissionReviewRow = z.infer<typeof SubmissionReviewRow>;
+
 const Seq = z.number().int().positive();
 const upsert = <E extends SyncEntity, S extends z.ZodType>(entity: E, data: S) =>
   z.object({ seq: Seq, entity: z.literal(entity), op: z.literal('upsert'), rowId: Uuid, data }).strict();
@@ -165,6 +216,9 @@ export const UpsertChange = z.discriminatedUnion('entity', [
   upsert('medication_plan', PlanDto),
   upsert('dose_event', DoseEventRow),
   upsert('diary_entry', DiaryEntryRow),
+  upsert('parent_link', ParentLinkRow),
+  upsert('parent_submission', ParentSubmissionRow),
+  upsert('submission_review', SubmissionReviewRow),
 ]);
 export const DeleteChange = z
   .object({ seq: Seq, entity: SyncEntity, op: z.literal('delete'), rowId: Uuid })

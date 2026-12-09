@@ -107,7 +107,7 @@ export function nextEdit(localVersion: number | null): { baseVersion: number | n
   return { baseVersion: localVersion, version: (localVersion ?? 0) + 1 };
 }
 
-export type RowEntity = 'child' | 'medication_plan' | 'dose_event' | 'diary_entry';
+export type RowEntity = 'child' | 'medication_plan' | 'dose_event' | 'diary_entry' | 'submission_review';
 
 /** The local row a mutation writes; the rebase rule protects it until the push settles. */
 export function mutationRow(mutation: Mutation): { entity: RowEntity; id: string } {
@@ -120,6 +120,8 @@ export function mutationRow(mutation: Mutation): { entity: RowEntity; id: string
       return { entity: 'dose_event', id: mutation.dose.id };
     case 'diary.append':
       return { entity: 'diary_entry', id: mutation.entry.id };
+    case 'review.append':
+      return { entity: 'submission_review', id: mutation.review.id };
   }
 }
 

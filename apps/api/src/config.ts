@@ -10,6 +10,11 @@ const RuntimeConfig = z.object({
   PUBLIC_BASE_URL: z.url({ protocol: /^https?$/ }),
   BETTER_AUTH_URL: z.url({ protocol: /^https?$/ }),
   BETTER_AUTH_SECRET: z.string().min(32),
+  /** Optional (ADR-0009): Expo Push "enhanced security" token; without it push is off. */
+  EXPO_ACCESS_TOKEN: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z.string().min(20).optional(),
+  ),
 });
 export type RuntimeConfig = z.infer<typeof RuntimeConfig>;
 
