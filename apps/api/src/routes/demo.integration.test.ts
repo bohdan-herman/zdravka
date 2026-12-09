@@ -46,11 +46,11 @@ describe('app demo (US-23)', () => {
     try {
       const rows = await prisma.$queryRaw<{ outcome: string }[]>`
         select app.provision_demo_camp('{}'::jsonb, '[]'::jsonb, '[]'::jsonb, '[]'::jsonb, '[]'::jsonb,
-                                       null, now() + interval '1 hour', 0) as outcome`;
+                                       null, interval '1 hour', 0) as outcome`;
       expect(rows[0]?.outcome).toBe('cap_reached');
       await expect(
         prisma.$queryRaw`select app.provision_demo_camp('{}'::jsonb, '[]'::jsonb, '[]'::jsonb, '[]'::jsonb,
-                                                        '[]'::jsonb, null, now() + interval '30 days', 300)`,
+                                                        '[]'::jsonb, null, interval '30 days', 300)`,
       ).rejects.toThrow();
     } finally {
       await prisma.$disconnect();

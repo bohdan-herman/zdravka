@@ -10,11 +10,12 @@ import { APP_DEMO_TTL_MS, WEB_DEMO_TTL_MS, buildDemo, newServerId, type DemoPayl
 
 const hex = (bytes: Uint8Array) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 
-async function provision(tx: Tx, demo: DemoPayload, link: string | null, expiresAt: Date, dailyCap: number) {
+/** The database sets the expiry from its own clock: `now() + ttl`. */
+async function provision(tx: Tx, demo: DemoPayload, link: string | null, ttlMs: number, dailyCap: number) {
   const rows = await tx.$queryRaw<{ outcome: string }[]>`
     select app.provision_demo_camp(${demo.camp}::jsonb, ${demo.children}::jsonb, ${demo.plans}::jsonb,
                                    ${demo.doses}::jsonb, ${demo.entries}::jsonb, ${link}::jsonb,
-                                   ${expiresAt}::timestamptz, ${dailyCap}::int) as outcome`;
+                                   ${ttlMs}::bigint * interval '1 millisecond', ${dailyCap}::int) as outcome`;
   if (rows[0]?.outcome !== 'created') {
     throw new ApiError(429, 'demo_cap_reached', 'Too many demo camps today');
   }
@@ -31,7 +32,7 @@ export async function provisionAppDemo(
   now = new Date(),
 ): Promise<CampDto> {
   const demo = buildDemo(now, 6);
-  await provision(tx, demo, null, new Date(now.getTime() + APP_DEMO_TTL_MS), dailyCap);
+  await provision(tx, demo, null, APP_DEMO_TTL_MS, dailyCap);
   return getCamp(tx, ctx, demo.campId);
 }
 
@@ -53,9 +54,6 @@ export async function provisionWebDemo(
     child_id: demo.firstChildId,
     token_hash: hex(await sha256(token)),
   });
-  await prisma.$transaction(
-    (tx) => provision(tx, demo, link, new Date(now.getTime() + WEB_DEMO_TTL_MS), dailyCap),
-    REQUEST_TX_OPTIONS,
-  );
+  await prisma.$transaction((tx) => provision(tx, demo, link, WEB_DEMO_TTL_MS, dailyCap), REQUEST_TX_OPTIONS);
   return { url: parentLinkUrl(baseUrl, token) };
 }
