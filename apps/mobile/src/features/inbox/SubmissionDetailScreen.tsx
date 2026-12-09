@@ -16,6 +16,7 @@ import { Screen } from '../../ui/Screen';
 import { haptic } from '../../ui/haptics';
 import { useToast } from '../../ui/Toast';
 import { declarationCheck, KIND_LABEL, parsePayload } from './inbox';
+import { signatureValue } from './inbox-format';
 import { acceptTarget } from './InboxScreen';
 import { REVIEW_HAPTIC } from './InboxRow';
 import { stageReview, triageToast } from './triage';
@@ -90,9 +91,12 @@ export function SubmissionDetailScreen({ camp, submissionId }: { camp: LocalCamp
             label="Platnost"
             value={CHECK_TEXT[declarationCheck(parsed.payload.declarationDate, camp.startsOn)]}
           />
-          <InfoRow label="Podepsal(a)" value={parsed.payload.signerName} />
           <InfoRow
             label="Podpis"
+            value={signatureValue(parsed.payload.signerName, submission.submittedAt, camp.timezone)}
+          />
+          <InfoRow
+            label="Způsob podpisu"
             value={
               parsed.payload.signature.method === 'drawn'
                 ? 'Prstem (obrázek v dokumentech)'
