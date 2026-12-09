@@ -9,6 +9,8 @@ import { AppText } from '../../ui/AppText';
 import { Button } from '../../ui/Button';
 import { Callout } from '../../ui/Callout';
 import { formatClock, formatInstant } from '../../ui/format';
+import { GoneState } from '../../ui/GoneState';
+import { haptic, type HapticEvent } from '../../ui/haptics';
 import { Screen } from '../../ui/Screen';
 import { TextField } from '../../ui/TextField';
 import { useToast } from '../../ui/Toast';
@@ -25,6 +27,14 @@ const STATUS_LABEL = {
   undone: 'Vráceno zpět',
 } as const;
 
+/** The same commit patterns as the swipe (05 § 4). */
+const COMMIT_HAPTIC: Record<'given' | 'refused' | 'absent' | 'skipped', HapticEvent> = {
+  given: 'doseGiven',
+  refused: 'doseRefused',
+  absent: 'doseAbsent',
+  skipped: 'doseRefused',
+};
+
 /** 04 § A2 — the dose sheet: record without gestures and see the slot's history. */
 export function DoseSheet({ camp, planId, slotAt }: { camp: LocalCamp; planId: string; slotAt: string }) {
   const { database } = useDatabase();
@@ -38,9 +48,10 @@ export function DoseSheet({ camp, planId, slotAt }: { camp: LocalCamp; planId: s
   if (!loaded) return null;
   if (!plan || !child) {
     return (
-      <Screen>
-        <AppText>Lék nebo dítě už v táboře není.</AppText>
-      </Screen>
+      <GoneState
+        title="Lék nebo dítě už v táboře není."
+        text="Někdo ho mezitím odebral na jiném telefonu. Záznamy o podání zůstávají v deníku."
+      />
     );
   }
   const name = `${child.firstName} ${child.lastName}`;
@@ -50,6 +61,7 @@ export function DoseSheet({ camp, planId, slotAt }: { camp: LocalCamp; planId: s
     const previous = state.status;
     const base = { campId: camp.id, childId: child.id, planId, slotAt, note: null };
     recordDose(database.db, { ...base, status, note: withNote });
+    haptic(COMMIT_HAPTIC[status]);
     toast.show(recordedToast(status, name), {
       label: 'Zpět',
       onPress: () => recordDose(database.db, { ...base, status: previous === 'open' ? 'undone' : previous }),
@@ -90,9 +102,10 @@ export function DoseSheet({ camp, planId, slotAt }: { camp: LocalCamp; planId: s
         </Callout>
       ) : null}
       <View style={{ gap: theme.space[2] }}>
-        <Button label="Podáno" onPress={() => record('given', null)} />
-        <Button label="Odmítnuto" variant="secondary" onPress={() => record('refused', null)} />
+        <Button size="lg" label="Podáno" onPress={() => record('given', null)} />
+        <Button size="lg" label="Odmítnuto" variant="secondary" onPress={() => record('refused', null)} />
         <Button
+          size="lg"
           label={`Není tu · připomenu za ${prefs.intervalMin} min`}
           variant="secondary"
           onPress={() => record('absent', null)}
@@ -109,7 +122,7 @@ export function DoseSheet({ camp, planId, slotAt }: { camp: LocalCamp; planId: s
               error={noteError}
               multiline
             />
-            <Button label="Zapsat jako nepodáno" variant="secondary" onPress={recordSkipped} />
+            <Button size="lg" label="Zapsat jako nepodáno" variant="secondary" onPress={recordSkipped} />
           </View>
         ) : (
           <Button label="Jiné…" variant="ghost" onPress={() => setOther(true)} />

@@ -15,7 +15,7 @@ import { Button } from '../../ui/Button';
 import { Callout } from '../../ui/Callout';
 import { ChoiceGroup } from '../../ui/ChoiceGroup';
 import { formatInstant } from '../../ui/format';
-import { Screen } from '../../ui/Screen';
+import { GoneState } from '../../ui/GoneState';
 import { TextField } from '../../ui/TextField';
 import { useColors } from '../../ui/theme';
 import { haptic } from '../../ui/haptics';
@@ -71,9 +71,10 @@ export function CheckSheet({
   if (ticks.updatedAt === undefined) return null;
   if (!tick || tick.kind !== 'tick') {
     return (
-      <Screen>
-        <AppText>Záznam o klíštěti v telefonu není.</AppText>
-      </Screen>
+      <GoneState
+        title="Záznam o klíštěti v telefonu není."
+        text="Mohl být smazán po skončení tábora, nebo se ještě nestáhl. Zkuste to po synchronizaci."
+      />
     );
   }
   const name = child ? `${child.firstName} ${child.lastName}` : '';

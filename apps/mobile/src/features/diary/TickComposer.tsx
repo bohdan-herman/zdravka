@@ -6,7 +6,7 @@ import type { LocalCamp } from '../../local-db/camps-repo';
 import { AppText } from '../../ui/AppText';
 import { Button } from '../../ui/Button';
 import { InfoRow } from '../../ui/InfoRow';
-import { Screen } from '../../ui/Screen';
+import { GoneState } from '../../ui/GoneState';
 import { SwitchRow } from '../../ui/SwitchRow';
 import { TextField } from '../../ui/TextField';
 import { useColors } from '../../ui/theme';
@@ -32,9 +32,10 @@ export function TickComposer(props: Props) {
   if (!loaded) return null;
   if (!child) {
     return (
-      <Screen>
-        <AppText>Dítě už v táboře není.</AppText>
-      </Screen>
+      <GoneState
+        title="Dítě už v táboře není."
+        text="Někdo ho mezitím odebral na jiném telefonu. Jeho záznamy zůstávají v deníku."
+      />
     );
   }
   return (
