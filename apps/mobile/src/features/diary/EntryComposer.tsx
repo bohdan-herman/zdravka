@@ -114,7 +114,7 @@ function EntryForm({
                 <Pressable
                   key={plan.id}
                   accessibilityRole="radio"
-                  accessibilityState={{ selected }}
+                  accessibilityState={{ checked: selected }}
                   onPress={() => update({ prnPlanId: plan.id, prnDose: plan.doseText })}
                   style={({ pressed }) => ({
                     minHeight: theme.size.rowSingle,
