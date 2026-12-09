@@ -2,7 +2,7 @@
 
 > Owner: engineer. Each control points to the code or test that satisfies it.
 > Grouped by ASVS 5.0 chapter; threat ids (T-xx) refer to
-> [`threat-model.md`](threat-model.md). Status after **M6** (2026-12-09, code phase).
+> [`threat-model.md`](threat-model.md). Status after **M7** (2026-12-09, code phase).
 > M8.1 completes the list and checks every item.
 
 Legend: **done** — implemented and tested · **written** — implemented with tests
@@ -39,8 +39,8 @@ written; the tests run in M8 (build-then-verify mode, roadmap note) ·
 |---|---|---|
 | CSP without `unsafe-inline`: per-page SHA-256 script hashes for the static export, deny-all CSP on the API | done | `apps/web/scripts/headers.ts` + `headers.test.ts`; `apps/api/src/http/security-headers.ts` + `app.test.ts` |
 | HSTS, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy`, `X-Frame-Options: DENY` + `frame-ancestors 'none'`, COOP, CORP | done | `packages/contracts/src/security-headers.ts` (shared), asserted in `apps/api/src/app.test.ts` and `apps/web/scripts/headers.test.ts` |
-| Header assertions in Playwright e2e against the deployed pages | planned (M5.7) | |
-| No third-party scripts or analytics | done | static export ships only same-origin scripts |
+| Header assertions in Playwright e2e (local `wrangler dev`; against the deployed preview in M8) | written (M5, M7) | `apps/web/e2e/parent-form.spec.ts`, `e2e/landing.spec.ts` |
+| No third-party scripts or analytics; the one exception is Cloudflare Turnstile on `/` only (script + frame from `challenges.cloudflare.com`, no other page allows it) | written (M7) | `apps/web/scripts/headers.ts` (`PAGE_THIRD_PARTY`) + `headers.test.ts`, `e2e/landing.spec.ts` |
 
 ## V4 API and web service
 
@@ -51,6 +51,8 @@ written; the tests run in M8 (build-then-verify mode, roadmap note) ·
 | `Origin` check on mutating requests: a browser `Origin` must equal the site's own origin (T-18) | written | `apps/api/src/http/origin.ts`; `camps.integration.test.ts` (cross-origin 403) |
 | JSON bodies only (`415` otherwise), zod-parsed with `.strict()` | written | `apps/api/src/http/parse.ts`; `camps.integration.test.ts` |
 | Uploads: type allow-list, announced size and SHA-256, magic bytes, 8 MiB own body limit, random keys, private R2 (T-25) | written (M5) | `server/files/files.ts` + test, `routes/files.ts`, `app.ts` |
+| Demo provisioning limited: `RL_DEMO` per IP and per user, a global daily cap counted in SQL under an advisory lock, lifetime ≤ 7 days enforced in `app.provision_demo_camp`; generated data only, never client input (T-33, T-42) | written (M7) | migration `20261209210000_m7_demo`, `server/demo/provision.ts`, `routes/demo.ts`; `demo.integration.test.ts` |
+| Web demo behind Turnstile: server-side `siteverify` (single-use tokens, replay → `timeout-or-duplicate`), hostname and action checked in production; body validated before the call; the visitor's IP is never sent, logged or stored (T-42) | written (M7) | `server/demo/turnstile.ts` + test, `routes/public.ts`; `demo.integration.test.ts`, `apps/web/e2e/landing.spec.ts` |
 | Downloads only through the Worker after `documents.read`: `Content-Disposition: attachment`, `private, no-store`, `nosniff`, `CSP: sandbox`; keys derived server-side from the row, never from client paths; no `r2.dev`, no presigned URLs (T-25, T-34, T-35) | written (M6) | `server/files/files.ts` (`readDocument`, `downloadHeaders`, `objectKey`), `routes/files.ts`; `documents.integration.test.ts` |
 
 ## V6 Authentication

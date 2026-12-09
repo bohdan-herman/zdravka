@@ -7,3 +7,6 @@ BETTER_AUTH_URL=
 BETTER_AUTH_SECRET=
 # Optional: Android push through Expo (leave empty locally).
 EXPO_ACCESS_TOKEN=
+# Optional: the web-only demo. Locally use Cloudflare's test secret (always passes);
+# see docs/infra/cloudflare.md for the value. Leave empty to switch the demo off.
+TURNSTILE_SECRET_KEY=

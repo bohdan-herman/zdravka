@@ -15,6 +15,13 @@ const RuntimeConfig = z.object({
     (value) => (value === '' ? undefined : value),
     z.string().min(20).optional(),
   ),
+  /** Optional (M7.2b): without it `POST /public/demo-parent-link` answers 503. */
+  TURNSTILE_SECRET_KEY: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z.string().min(20).optional(),
+  ),
+  /** Demo camps per rolling 24 h (T-42). */
+  DEMO_DAILY_CAP: z.coerce.number().int().min(0).max(10_000).default(300),
 });
 export type RuntimeConfig = z.infer<typeof RuntimeConfig>;
 

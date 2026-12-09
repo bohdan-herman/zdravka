@@ -26,10 +26,17 @@ export function inlineScriptHashes(html: string): string[] {
   return [...hashes].sort();
 }
 
-export function pageCsp(scriptHashes: readonly string[]): string {
+/** Cloudflare Turnstile (M7.2b): its script and its iframe, nothing else. */
+export const TURNSTILE_ORIGIN = 'https://challenges.cloudflare.com';
+
+/** Third-party origins a page may load scripts and frames from; every other page gets none. */
+export const PAGE_THIRD_PARTY: Readonly<Record<string, readonly string[]>> = { '/': [TURNSTILE_ORIGIN] };
+
+export function pageCsp(scriptHashes: readonly string[], thirdParty: readonly string[] = []): string {
   return [
     "default-src 'self'",
-    `script-src 'self' ${scriptHashes.join(' ')}`.trim(),
+    `script-src 'self' ${[...thirdParty, ...scriptHashes].join(' ')}`.trim(),
+    ...(thirdParty.length > 0 ? [`frame-src ${thirdParty.join(' ')}`] : []),
     "style-src 'self'",
     "img-src 'self'",
     "object-src 'none'",
@@ -48,7 +55,7 @@ export function routeForHtmlFile(relativePath: string): string | null {
   return `/${path.slice(0, -'.html'.length)}`;
 }
 
-export type Page = { route: string; scriptHashes: readonly string[] };
+export type Page = { route: string; scriptHashes: readonly string[]; thirdParty?: readonly string[] };
 
 /**
  * The 404 page can be served at any path, so `/*` carries a CSP that allows the
@@ -62,7 +69,10 @@ export function buildHeadersFile(pages: readonly Page[], notFoundScriptHashes: r
     [
       '/*',
       ...Object.entries(COMMON_SECURITY_HEADERS).map(([name, value]) => `${name}: ${value}`),
-      `Content-Security-Policy: ${pageCsp(union([notFoundScriptHashes, ...pages.map((p) => p.scriptHashes)]))}`,
+      `Content-Security-Policy: ${pageCsp(
+        union([notFoundScriptHashes, ...pages.map((p) => p.scriptHashes)]),
+        union(pages.map((p) => p.thirdParty ?? [])),
+      )}`,
     ],
     ['/_next/static/*', 'Cache-Control: public, max-age=31536000, immutable'],
     // Render-blocking but not content-hashed: cache it for a day so repeat visits skip the network.
@@ -72,7 +82,7 @@ export function buildHeadersFile(pages: readonly Page[], notFoundScriptHashes: r
       .map((page) => [
         page.route,
         '! Content-Security-Policy',
-        `Content-Security-Policy: ${pageCsp(page.scriptHashes)}`,
+        `Content-Security-Policy: ${pageCsp(page.scriptHashes, page.thirdParty)}`,
       ]),
   ];
   if (rules.length > MAX_RULES)

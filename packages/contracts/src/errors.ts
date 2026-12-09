@@ -22,6 +22,8 @@ export const ApiErrorCode = z.enum([
   'demo_cap_reached',
   'birth_date_mismatch',
   'camp_running',
+  'turnstile_failed',
+  'unavailable',
 ]);
 export type ApiErrorCode = z.infer<typeof ApiErrorCode>;
 

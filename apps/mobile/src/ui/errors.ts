@@ -9,6 +9,8 @@ export function describeError(error: unknown): string {
   if (error instanceof NetworkError)
     return 'Telefon je offline nebo server neodpovídá. Zkuste to znovu, až bude signál.';
   if (error instanceof ApiRequestError) {
+    if (error.code === 'demo_cap_reached')
+      return 'Ukázek je dnes moc. Zkuste to zítra, nebo si pusťte video na webu.';
     if (error.status === 429) return 'Příliš mnoho pokusů za krátkou dobu. Zkuste to za minutu.';
     if (error.status === 401)
       return 'Přihlášení tohoto telefonu vypršelo. Požádejte zdravotníka o novou pozvánku.';

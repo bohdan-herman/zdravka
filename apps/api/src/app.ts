@@ -10,11 +10,13 @@ import { securityHeaders } from './http/security-headers.ts';
 import type { AppEnv } from './http/types.ts';
 import { authRoutes } from './routes/auth.ts';
 import { campsRoutes } from './routes/camps.ts';
+import { demoRoutes } from './routes/demo.ts';
 import { filesRoutes } from './routes/files.ts';
 import { healthRoutes } from './routes/health.ts';
 import { invitesRoutes } from './routes/invites.ts';
 import { meRoutes } from './routes/me.ts';
 import { parentRoutes } from './routes/parent.ts';
+import { publicRoutes } from './routes/public.ts';
 import { syncRoutes } from './routes/sync.ts';
 
 /** JSON bodies are small (docs/02-architecture.md § 11); file uploads have their own limit. */
@@ -43,6 +45,8 @@ export const app = new Hono<AppEnv>()
   .route('/api/auth', authRoutes)
   .route('/api/v1/me', meRoutes)
   .route('/api/v1/camps', campsRoutes)
+  .route('/api/v1/demo', demoRoutes)
+  .route('/api/v1/public', publicRoutes)
   .route('/api/v1/parent', parentRoutes)
   .route('/api/v1/files', filesRoutes)
   .route('/api/v1/invites', invitesRoutes)

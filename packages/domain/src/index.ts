@@ -86,3 +86,13 @@ export {
   type DeclarationDateError,
   type DeclarationStatus,
 } from './declaration.ts';
+export {
+  DEMO_CAMP_NAME,
+  DEMO_CHILDREN,
+  generateDemoCamp,
+  type DemoCamp,
+  type DemoChild,
+  type DemoDose,
+  type DemoEntry,
+  type DemoPlan,
+} from './demo/generator.ts';

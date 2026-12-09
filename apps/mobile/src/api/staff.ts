@@ -21,6 +21,8 @@ import { request, requestJson } from './client';
 export const staffApi = {
   updateProfile: (displayName: string) =>
     requestJson('/api/v1/me/profile', ProfileDto, { method: 'PUT', body: { displayName } }),
+  /** US-23: a fresh fictional camp with this account as its medic. */
+  createDemoCamp: () => requestJson('/api/v1/demo/camps', CampDto, { method: 'POST', body: {} }),
   createCamp: (input: CreateCampRequest) =>
     requestJson('/api/v1/camps', CampDto, { method: 'POST', body: input }),
   listCamps: () => requestJson('/api/v1/camps', CampListResponse),

@@ -251,12 +251,13 @@ scheduled-handler test with `--test-scheduled`.
 **Goal:** a reviewer gets in within a minute, and the pipeline is ready for the
 stores.
 
-- [ ] M7.1 Demo template generator in `packages/domain` (seeded, relative dates, 46 fictional children, five days of history) + `app.provision_demo_camp` + *Vyzkoušet demo* + daily cap + `RL_DEMO`
-- [ ] M7.2 Landing page `/`: video, APK download with SHA-256, iPhone demo video (Expo Go), privacy policy link
-- [ ] M7.2b Web-only demo: *Vyzkoušet formulář rodiče* → Turnstile (server-side `siteverify`) → `POST /api/v1/public/demo-parent-link` → a demo camp that expires after 24 h; `RL_DEMO` + daily cap
-- [ ] M7.3 EAS profiles `development` (Android), `preview`, `apk`, `production` (store-ready for both platforms, not built); app icon, splash, `targetSdkVersion` 36, version policy; keystore backup instructions
-- [ ] M7.4 `docs/store/`: privacy policy (also `/privacy`), App Store privacy label answers, Play Data safety + Health apps declaration answers, review notes, listing texts, screenshot list; `ios.privacyManifests` audit
+- [x] M7.1 Demo template generator in `packages/domain` (seeded, relative dates, 46 fictional children, five days of history) + `app.provision_demo_camp` + *Vyzkoušet demo* + daily cap + `RL_DEMO`
+- [x] M7.2 Landing page `/`: video, APK download with SHA-256, iPhone demo video (Expo Go), privacy policy link
+- [x] M7.2b Web-only demo: *Vyzkoušet formulář rodiče* → Turnstile (server-side `siteverify`) → `POST /api/v1/public/demo-parent-link` → a demo camp that expires after 24 h; `RL_DEMO` + daily cap
+- [x] M7.3 EAS profiles `development` (Android), `preview`, `apk`, `production` (store-ready for both platforms, not built); app icon, splash, `targetSdkVersion` 36, version policy; keystore backup instructions
+- [x] M7.4 `docs/store/`: privacy policy (also `/privacy`), App Store privacy label answers, Play Data safety + Health apps declaration answers, review notes, listing texts, screenshot list; `ios.privacyManifests` audit
 - [ ] M7.5 Build `apk` and attach it to a GitHub Release (with the author's yes); record the iPhone demo in Expo Go with the built-in screen recorder
+  — *written 2026-12-09, not run (build-then-verify):* migration `20261209210000_m7_demo` (`app.provision_demo_camp`: the whole generated camp in one call, daily cap counted under an advisory lock, demo lifetime ≤ 7 days; `parent_links.created_by_id` nullable for system-created web-demo links). The generator (`packages/domain/src/demo`) is seeded and takes the camp day: 6 for the app demo, 0 for the web demo (the camp starts tomorrow so the declaration can be signed). `RL_DEMO` (3 per 60 s, per IP and per user), `DEMO_DAILY_CAP` (300 production, 100 preview), optional secret `TURNSTILE_SECRET_KEY` (without it the web demo answers 503); hostname and action are checked only in production because Cloudflare's test keys return `example.com` without an action. Only `/` may load `challenges.cloudflare.com` (script and frame). Store material in `docs/store/`. M7.5 stays open: it needs the author's yes (EAS build, GitHub Release) and the phone. Not built: the app icon and splash images (design assets, not in the repo), the real app screenshot and the video in the landing hero (they come from the device checks), the collapsing nav menu on 375, and a demo-camp cleanup separate from the purge (expired demos go through `app.camps_due_for_purge`).
 
 **Acceptance:** US-23 and US-24; a fresh Android phone installs the APK from
 the README and reaches the demo in under a minute; a browser reaches the demo

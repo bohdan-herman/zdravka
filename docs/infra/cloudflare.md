@@ -159,6 +159,15 @@ returns `{"ok":true,…}`.
   camps due under the retention rule (R2 prefix first, then
   `app.purge_camp`) and runs `app.housekeeping`. On preview run it by hand
   with `wrangler dev --test-scheduled` (§ above).
+- **M7 (written 2026-12-09, not deployed):** `RL_DEMO` (namespace 3005 /
+  3015, 3 per 60 s, per IP and per user) and `DEMO_DAILY_CAP` (300 / 100).
+  The web demo needs a Turnstile widget (dashboard → Turnstile → add widget,
+  hostnames `zdravka.bohdan-herman.workers.dev` and
+  `zdravka-preview.bohdan-herman.workers.dev`, mode *Managed*): its secret goes
+  to `wrangler secret put TURNSTILE_SECRET_KEY [--env preview]`, its site key
+  (public) to `NEXT_PUBLIC_TURNSTILE_SITE_KEY` at web build time. Without the
+  secret the web demo answers 503; locally `.dev.vars` may hold Cloudflare's
+  always-pass test secret `1x0000000000000000000000000000000AA`.
 - The Hyperdrive ids in `wrangler.jsonc` are zero placeholders until the author
   creates the configs; a deploy with them fails at upload.
 - Before every deploy CI runs `pnpm check:bundle-secrets` (`wrangler deploy

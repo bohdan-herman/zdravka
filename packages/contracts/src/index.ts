@@ -1,5 +1,6 @@
 export * from './camps.ts';
 export * from './common.ts';
+export * from './demo.ts';
 export * from './documents.ts';
 export * from './errors.ts';
 export * from './health.ts';

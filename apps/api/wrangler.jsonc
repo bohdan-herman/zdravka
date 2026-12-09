@@ -8,10 +8,10 @@
 // Secrets (never in this file): `wrangler secret put <NAME> [--env preview]`,
 // `.dev.vars` locally (names in .dev.vars.example). M0 needs BETTER_AUTH_SECRET.
 //
-// Bindings arrive with the milestone that first uses them, so nothing here is
-// unused: FILES (R2, EU jurisdiction) and RL_PARENT in M5 (parent uploads),
-// RL_DEMO and DEMO_DAILY_CAP in M7.1, the Cron Trigger in M6.5.
-// EXPO_ACCESS_TOKEN is an optional secret: without it Android push is off.
+// Bindings arrive with the milestone that first uses them: FILES (R2, EU
+// jurisdiction) and RL_PARENT in M5, the Cron Trigger in M6.5, RL_DEMO and
+// DEMO_DAILY_CAP in M7.1. Optional secrets: EXPO_ACCESS_TOKEN (without it
+// Android push is off), TURNSTILE_SECRET_KEY (without it the web demo is off).
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
   "name": "zdravka",
@@ -46,15 +46,17 @@
     },
   ],
 
-  // namespace_id is account-wide: this project owns 3001–3014.
+  // namespace_id is account-wide: this project owns 3001–3015.
   // RL_AUTH: anonymous sign-in per IP · RL_API: every staff route, per IP and
   // per user · RL_INVITE: invite redemption, per IP and per user (M1.6, T-18)
-  // · RL_PARENT: parent routes, per IP and per link (M5.4, T-20).
+  // · RL_PARENT: parent routes, per IP and per link (M5.4, T-20) · RL_DEMO:
+  // demo provisioning, per IP and per user (M7.1, T-42).
   "ratelimits": [
     { "name": "RL_AUTH", "namespace_id": "3001", "simple": { "limit": 5, "period": 60 } },
     { "name": "RL_API", "namespace_id": "3002", "simple": { "limit": 300, "period": 60 } },
     { "name": "RL_INVITE", "namespace_id": "3003", "simple": { "limit": 10, "period": 60 } },
     { "name": "RL_PARENT", "namespace_id": "3004", "simple": { "limit": 30, "period": 60 } },
+    { "name": "RL_DEMO", "namespace_id": "3005", "simple": { "limit": 3, "period": 60 } },
   ],
 
   // Private bucket in the EU jurisdiction (ADR-0007); only this Worker reads it.
@@ -69,6 +71,8 @@
     "APP_ENV": "production",
     "PUBLIC_BASE_URL": "https://zdravka.bohdan-herman.workers.dev",
     "BETTER_AUTH_URL": "https://zdravka.bohdan-herman.workers.dev",
+    // Demo camps per rolling 24 h across all users (T-42, Neon storage budget).
+    "DEMO_DAILY_CAP": "300",
   },
 
   "env": {
@@ -87,6 +91,7 @@
         { "name": "RL_API", "namespace_id": "3012", "simple": { "limit": 300, "period": 60 } },
         { "name": "RL_INVITE", "namespace_id": "3013", "simple": { "limit": 10, "period": 60 } },
         { "name": "RL_PARENT", "namespace_id": "3014", "simple": { "limit": 30, "period": 60 } },
+        { "name": "RL_DEMO", "namespace_id": "3015", "simple": { "limit": 3, "period": 60 } },
       ],
       "r2_buckets": [{ "binding": "FILES", "bucket_name": "zdravka-files-preview", "jurisdiction": "eu" }],
       // No cron on preview: the account's Cron Trigger budget is shared (docs/infra/cloudflare.md § 3).
@@ -96,6 +101,7 @@
         "APP_ENV": "preview",
         "PUBLIC_BASE_URL": "https://zdravka-preview.bohdan-herman.workers.dev",
         "BETTER_AUTH_URL": "https://zdravka-preview.bohdan-herman.workers.dev",
+        "DEMO_DAILY_CAP": "100",
       },
     },
   },

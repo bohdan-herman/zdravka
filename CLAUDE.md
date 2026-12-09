@@ -20,9 +20,11 @@ in one go on branch `feat/build` — per milestone only `pnpm typecheck` and
 `pnpm lint`; tests are written but run in **M8**, together with CI, design
 review, security pass, migrations on Neon, deploy and load tests. Migrations
 reach only local Docker until then. Roadmap boxes mean "code written".
-Current: **M1–M6 written** (accounts, camps, RLS; sync; rounds and reminders;
+Current: **M1–M7 written** (accounts, camps, RLS; sync; rounds and reminders;
 diary and body map; parent links, `/f` form, *Došlé*, departure board, Android
-push; documents, `/r` report, retention purge and device wipe). M7 next.
+push; documents, `/r` report, retention purge and device wipe; demo camps,
+landing with the Turnstile web demo, `/privacy`, store material). **M8 next**:
+run every test, CI, design review, security pass, Neon migrations, deploy.
 Release target: **store-ready, not published** — Android APK (GitHub Release)
 + an iPhone screen recording of the app in Expo Go. No TestFlight / Google Play (author's decision,
 2026-12-08). Optional M9 ships to TestFlight if the Apple account is bought.
