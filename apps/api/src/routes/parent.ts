@@ -15,7 +15,10 @@ export const parentRoutes = new Hono<AppEnv>()
   .get('/context', async (c) => c.json(await asParent(c, (tx, scope) => parentContext(tx, scope))))
   .post('/report', async (c) => {
     const input = await parseJson(c, ParentReportRequest);
-    return c.json(await asParent(c, (tx, scope) => parentReport(tx, scope, input)));
+    // A refusal is thrown only after the transaction committed its failure count (H-2).
+    const result = await asParent(c, (tx, scope) => parentReport(tx, scope, input));
+    if (!result.ok) throw result.error;
+    return c.json(result.report);
   })
   .post('/documents', async (c) => {
     const input = await parseJson(c, ParentDocumentRequest);

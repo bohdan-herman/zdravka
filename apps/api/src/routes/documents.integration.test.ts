@@ -102,31 +102,93 @@ describe('documents (M6.1, M6.2)', () => {
   });
 });
 
+async function reportGate(birthDate = '2015-04-03') {
+  const team = await setup(birthDate);
+  const linkRes = await api(team.medic, 'POST', `/camps/${team.camp.id}/parent-links`, {
+    childId: team.child.id,
+  });
+  const link = ParentLinkDto.parse(await linkRes.json());
+  const token = new URL(link.url).hash.replace('#t=', '');
+  const report = (date: string) =>
+    SELF.fetch(`${BASE}/api/v1/parent/report`, {
+      method: 'POST',
+      headers: {
+        authorization: `ParentLink ${token}`,
+        'cf-connecting-ip': nextIp(),
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ birthDate: date }),
+    });
+  return { ...team, link, report };
+}
+
 describe('reports (M6.4)', () => {
   it('needs a published report and the right birth date', async () => {
-    const { medic, leader, camp, child } = await setup('2015-04-03');
-    const linkRes = await api(medic, 'POST', `/camps/${camp.id}/parent-links`, { childId: child.id });
-    const link = ParentLinkDto.parse(await linkRes.json());
-    const token = new URL(link.url).hash.replace('#t=', '');
-    const report = (birthDate: string) =>
-      SELF.fetch(`${BASE}/api/v1/parent/report`, {
-        method: 'POST',
-        headers: {
-          authorization: `ParentLink ${token}`,
-          'cf-connecting-ip': nextIp(),
-          'content-type': 'application/json',
-        },
-        body: JSON.stringify({ birthDate }),
-      });
+    const { medic, leader, camp, report } = await reportGate('2015-04-03');
     expect((await report('2015-04-03')).status).toBe(403);
     expect((await api(leader, 'POST', `/camps/${camp.id}/reports/publish`, {})).status).toBe(403);
     expect((await api(medic, 'POST', `/camps/${camp.id}/reports/publish`, {})).status).toBe(200);
     const wrong = await report('2015-04-04');
     expect(wrong.status).toBe(403);
-    expect(await wrong.json()).toMatchObject({ error: { code: 'birth_date_mismatch' } });
+    expect(await wrong.json()).toMatchObject({ error: { code: 'birth_date_mismatch', attemptsLeft: 4 } });
     const ok = await report('2015-04-03');
     expect(ok.status).toBe(200);
     expect(await ok.json()).toMatchObject({ child: { firstName: 'Eliška' }, medications: [], entries: [] });
+  });
+
+  it('locks the report after five wrong birth dates, audits each and shows the lock to the medic (H-2)', async () => {
+    const { medic, camp, link, report } = await reportGate('2015-04-03');
+    expect((await api(medic, 'POST', `/camps/${camp.id}/reports/publish`, {})).status).toBe(200);
+    for (const attemptsLeft of [4, 3, 2, 1]) {
+      const wrong = await report('2014-01-01');
+      expect(await wrong.json()).toMatchObject({ error: { code: 'birth_date_mismatch', attemptsLeft } });
+    }
+    const fifth = await report('2014-01-02');
+    expect(fifth.status).toBe(403);
+    expect(await fifth.json()).toMatchObject({ error: { code: 'report_locked' } });
+    // The sixth attempt is refused even with the right date: the counter was committed.
+    const sixth = await report('2015-04-03');
+    expect(sixth.status).toBe(403);
+    expect(await sixth.json()).toMatchObject({ error: { code: 'report_locked' } });
+
+    const prisma = testPrisma();
+    try {
+      const failures = await prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`select set_config('app.user_id', ${medic.userId}, true)`;
+        return tx.$queryRaw<{ n: number }[]>`
+          select count(*)::int as n from public.audit_events
+           where target_id = ${link.id}::uuid and action = 'report_birth_date_failed'`;
+      });
+      expect(failures[0]?.n).toBe(5);
+      // zdravka_app cannot reset the counter: the columns have no update grant.
+      await expect(
+        prisma.$transaction(async (tx) => {
+          await tx.$executeRaw`select set_config('app.user_id', ${medic.userId}, true)`;
+          await tx.$executeRaw`update public.parent_links set report_failures = 0, report_locked_at = null
+                                where id = ${link.id}::uuid`;
+        }),
+      ).rejects.toThrow(/permission denied/);
+    } finally {
+      await prisma.$disconnect();
+    }
+
+    // The latest change of the link row carries the lock.
+    const synced = (await pull(medic, camp.id)).changes.findLast(
+      (change) => change.entity === 'parent_link' && change.rowId === link.id,
+    );
+    expect(synced).toMatchObject({ op: 'upsert', data: { reportLockedAt: expect.any(String) } });
+  });
+
+  it('runs the gate only for a valid link of this request (SQL)', async () => {
+    const prisma = testPrisma();
+    try {
+      // No parent context: the definer function refuses instead of touching a link.
+      await expect(
+        prisma.$queryRaw`select * from app.check_report_birth_date('2015-04-03'::date)`,
+      ).rejects.toThrow();
+    } finally {
+      await prisma.$disconnect();
+    }
   });
 });
 

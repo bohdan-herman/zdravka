@@ -170,6 +170,8 @@ export const ParentLinkRow = z
     expiresAt: Instant,
     lastUsedAt: Instant.nullable(),
     revokedAt: Instant.nullable(),
+    /** Set once five wrong birth dates locked the report for this link (H-2). */
+    reportLockedAt: Instant.nullable(),
     createdAt: Instant,
   })
   .strict();

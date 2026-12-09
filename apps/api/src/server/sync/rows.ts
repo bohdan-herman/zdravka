@@ -273,6 +273,8 @@ const parentLinkPayload = z
     expires_at: instant,
     last_used_at: nullableInstant,
     revoked_at: nullableInstant,
+    // Rows captured before the H-2 migration have no such key.
+    report_locked_at: nullableInstant.optional(),
     created_at: instant,
   })
   .transform((r) =>
@@ -283,6 +285,7 @@ const parentLinkPayload = z
       expiresAt: r.expires_at,
       lastUsedAt: r.last_used_at,
       revokedAt: r.revoked_at,
+      reportLockedAt: r.report_locked_at ?? null,
       createdAt: r.created_at,
     }),
   );

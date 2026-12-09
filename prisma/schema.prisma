@@ -272,6 +272,7 @@ enum AuditAction {
   member_revoked
   parent_link_created
   parent_link_revoked
+  report_birth_date_failed // wrong birth date at the report gate (H-2)
   session_revoked
   reports_published
   camp_closed
@@ -537,6 +538,12 @@ model ParentLink {
   revokedAt   DateTime? @map("revoked_at") @db.Timestamptz(6)
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  // Report gate (H-2): written only by app.check_report_birth_date(); 5 wrong
+  // birth dates within 24 h lock the report for this link for good.
+  reportFailures      Int       @default(0) @map("report_failures")
+  reportFailuresSince DateTime? @map("report_failures_since") @db.Timestamptz(6)
+  reportLockedAt      DateTime? @map("report_locked_at") @db.Timestamptz(6)
 
   submissions ParentSubmission[]
   uploads     ChildDocument[]

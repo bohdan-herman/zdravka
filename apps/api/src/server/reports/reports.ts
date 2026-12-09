@@ -6,6 +6,7 @@ import type {
   ReportMedication,
 } from '@zdravka/contracts';
 import { BodyPoint } from '@zdravka/contracts';
+import { z } from 'zod';
 import { ApiError } from '../../http/errors.ts';
 import type { AuthContext } from '../auth/session.ts';
 import { authorize } from '../auth/policies.ts';
@@ -71,6 +72,18 @@ export function currentEntries<E extends { id: string; supersedesId: string | nu
 }
 
 /**
+ * A report, or the gate's refusal. A refusal is returned, not thrown: the
+ * failure counter must be committed, and an error thrown inside the request
+ * transaction would roll it back (H-2). The route throws it after commit.
+ */
+export type ParentReportResult = { ok: true; report: ParentReportResponse } | { ok: false; error: ApiError };
+
+const gateOutcome = z.object({
+  outcome: z.enum(['ok', 'mismatch', 'locked']),
+  attempts_left: z.number().int(),
+});
+
+/**
  * `POST /parent/report` (B3, US-19): the family's report behind the link
  * plus the child's birth date. Only `parent_visible` entries (RLS enforces
  * it too). Every successful view is audited.
@@ -79,16 +92,25 @@ export async function parentReport(
   tx: Tx,
   scope: ParentScope,
   input: ParentReportRequest,
-): Promise<ParentReportResponse> {
+): Promise<ParentReportResult> {
   const camp = await parentCamp(tx);
-  const child = await tx.child.findUnique({
-    where: { id: scope.childId },
-    select: { firstName: true, birthDate: true },
-  });
+  const child = await tx.child.findUnique({ where: { id: scope.childId }, select: { firstName: true } });
   if (!camp.reportsPublishedAt || !child) throw new ApiError(403, 'forbidden', 'The report is not published');
-  // The link already names the child; the date proves the reader knows them (T-22). RL_PARENT bounds guessing.
-  if (isoDate(child.birthDate) !== input.birthDate) {
-    throw new ApiError(403, 'birth_date_mismatch', 'The birth date does not match');
+  // The link already names the child; the date proves the reader knows them (T-22). Five wrong
+  // dates in 24 h lock the report for this link (H-2); RL_PARENT bounds the rate on top.
+  const rows = await tx.$queryRaw<unknown[]>`
+    select outcome, attempts_left from app.check_report_birth_date(${input.birthDate}::date)`;
+  const gate = gateOutcome.parse(rows[0]);
+  if (gate.outcome === 'locked') {
+    return { ok: false, error: new ApiError(403, 'report_locked', 'The report is locked for this link') };
+  }
+  if (gate.outcome === 'mismatch') {
+    return {
+      ok: false,
+      error: new ApiError(403, 'birth_date_mismatch', 'The birth date does not match', {
+        attemptsLeft: gate.attempts_left,
+      }),
+    };
   }
 
   const [plans, doses, diary] = await Promise.all([
@@ -153,15 +175,18 @@ export async function parentReport(
     select: { id: true },
   });
   return {
-    child: { firstName: child.firstName },
-    camp: {
-      name: camp.name,
-      startsOn: isoDate(camp.startsOn),
-      endsOn: isoDate(camp.endsOn),
-      timezone: camp.timezone,
+    ok: true,
+    report: {
+      child: { firstName: child.firstName },
+      camp: {
+        name: camp.name,
+        startsOn: isoDate(camp.startsOn),
+        endsOn: isoDate(camp.endsOn),
+        timezone: camp.timezone,
+      },
+      medications,
+      entries,
+      publishedAt: camp.reportsPublishedAt.toISOString(),
     },
-    medications,
-    entries,
-    publishedAt: camp.reportsPublishedAt.toISOString(),
   };
 }
