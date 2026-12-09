@@ -10,9 +10,11 @@ export type CompletedHold = {
   readonly phases: ReadonlyMap<string, RoundPhase>;
   /** Rounds that became done while on screen, with the phase they had, which decides where they stay. */
   readonly held: ReadonlyMap<string, RoundPhase>;
+  /** Rounds whose hold just ended and that are collapsing now (design N-7). */
+  readonly collapsing: ReadonlySet<string>;
 };
 
-export const EMPTY_HOLD: CompletedHold = { phases: new Map(), held: new Map() };
+export const EMPTY_HOLD: CompletedHold = { phases: new Map(), held: new Map(), collapsing: new Set() };
 
 /**
  * The next hold for the rounds now on screen (MJ-6, 04 § C *never remove the
@@ -43,7 +45,11 @@ export function advanceHold(hold: CompletedHold, rounds: readonly RoundLike[]): 
   const phasesChanged =
     rounds.length !== hold.phases.size || rounds.some((r) => hold.phases.get(r.round.slotAt) !== r.phase);
   if (!changed && !phasesChanged) return hold;
-  return { phases: new Map(rounds.map((r) => [r.round.slotAt, r.phase])), held };
+  return {
+    phases: new Map(rounds.map((r) => [r.round.slotAt, r.phase])),
+    held,
+    collapsing: hold.collapsing,
+  };
 }
 
 /** The hold ended: the round collapses into the finished list. */
@@ -51,7 +57,25 @@ export function releaseHold(hold: CompletedHold, slotAt: string): CompletedHold 
   if (!hold.held.has(slotAt)) return hold;
   const held = new Map(hold.held);
   held.delete(slotAt);
-  return { phases: hold.phases, held };
+  return { phases: hold.phases, held, collapsing: new Set(hold.collapsing).add(slotAt) };
+}
+
+/** The collapse animation of a released round is over. */
+export function settleCollapse(hold: CompletedHold, slotAt: string): CompletedHold {
+  if (!hold.collapsing.has(slotAt)) return hold;
+  const collapsing = new Set(hold.collapsing);
+  collapsing.delete(slotAt);
+  return { ...hold, collapsing };
+}
+
+/**
+ * Whether the sections animate their height (03 § Round header, 02 § 7 rule
+ * 4): only from a round's hold until its collapse is over, so a row that
+ * grows after a swipe does not animate whole sections (design N-7). The
+ * transition is already on when the hold ends, so the collapse itself animates.
+ */
+export function animatesLayout(hold: CompletedHold): boolean {
+  return hold.held.size > 0 || hold.collapsing.size > 0;
 }
 
 /** The phase a round is shown in: a held round stays where it was until released. */

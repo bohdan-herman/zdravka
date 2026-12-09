@@ -31,7 +31,15 @@ import { useColors } from '../../ui/theme';
 import { haptic } from '../../ui/haptics';
 import { useToast } from '../../ui/Toast';
 import { DemoNotice } from '../camp/DemoNotice';
-import { advanceHold, COMPLETED_HOLD_MS, EMPTY_HOLD, releaseHold, shownPhase } from './completed-hold';
+import {
+  advanceHold,
+  animatesLayout,
+  COMPLETED_HOLD_MS,
+  EMPTY_HOLD,
+  releaseHold,
+  settleCollapse,
+  shownPhase,
+} from './completed-hold';
 import { recordDose } from './dose-repo';
 import { DoseRow } from './DoseRow';
 import type { SwipeOutcome } from './swipe';
@@ -263,6 +271,14 @@ export function TodayScreen({ camp }: { camp: LocalCamp }) {
     });
     return () => timers.forEach(clearTimeout);
   }, [heldKey]);
+  const collapsingKey = [...hold.collapsing].join('|');
+  useEffect(() => {
+    const keys = collapsingKey === '' ? [] : collapsingKey.split('|');
+    const timers = keys.map((key) =>
+      setTimeout(() => setHold((current) => settleCollapse(current, key)), theme.duration.base),
+    );
+    return () => timers.forEach(clearTimeout);
+  }, [collapsingKey]);
 
   function record({ slot, outcome }: RecordArgs) {
     const child = data.children.get(slot.childId);
@@ -349,8 +365,12 @@ export function TodayScreen({ camp }: { camp: LocalCamp }) {
   const active = data.rounds.filter((r) => shown(r) === 'overdue' || shown(r) === 'current').sort(bySlot);
   const later = data.rounds.filter((r) => shown(r) === 'upcoming').sort(bySlot);
   const finished = data.rounds.filter((r) => shown(r) === 'done');
-  // The 200 ms height change when a held round collapses; none with reduced motion (03 § Round header).
-  const layout = reducedMotion ? NO_LAYOUT : { layout: LinearTransition.duration(theme.duration.base) };
+  // The 200 ms height change when a held round collapses, and only then (design N-7);
+  // none with reduced motion (03 § Round header).
+  const layout =
+    reducedMotion || !animatesLayout(hold)
+      ? NO_LAYOUT
+      : { layout: LinearTransition.duration(theme.duration.base) };
   const firstExpanded = active[0]?.round.slotAt ?? null;
   const showHint = swipes < HINT_SWIPES && fontScale <= HINT_MAX_FONT_SCALE && firstExpanded !== null;
   const toggle = (slotAt: string) =>

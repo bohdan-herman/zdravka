@@ -1,6 +1,13 @@
 import { describe, expect, it } from '@jest/globals';
 import type { RoundPhase } from '@zdravka/domain';
-import { advanceHold, EMPTY_HOLD, releaseHold, shownPhase } from './completed-hold';
+import {
+  advanceHold,
+  animatesLayout,
+  EMPTY_HOLD,
+  releaseHold,
+  settleCollapse,
+  shownPhase,
+} from './completed-hold';
 
 const round = (slotAt: string, phase: RoundPhase) => ({ round: { slotAt }, phase });
 
@@ -39,5 +46,18 @@ describe('a round finished under the finger (04 § A1 Success, design MJ-6)', ()
     const seen = advanceHold(EMPTY_HOLD, [round('a', 'current')]);
     expect(advanceHold(seen, [round('a', 'current')])).toBe(seen);
     expect(releaseHold(seen, 'a')).toBe(seen);
+  });
+
+  it('animates the sections only around a hold that ends, not on every swipe (design N-7)', () => {
+    const seen = advanceHold(EMPTY_HOLD, [round('a', 'current'), round('b', 'upcoming')]);
+    expect(animatesLayout(seen)).toBe(false);
+    const done = advanceHold(seen, [round('a', 'done'), round('b', 'upcoming')]);
+    expect(animatesLayout(done)).toBe(true);
+    const released = releaseHold(done, 'a');
+    expect(released.collapsing.has('a')).toBe(true);
+    expect(animatesLayout(released)).toBe(true);
+    const settled = settleCollapse(released, 'a');
+    expect(animatesLayout(settled)).toBe(false);
+    expect(settleCollapse(settled, 'a')).toBe(settled);
   });
 });
