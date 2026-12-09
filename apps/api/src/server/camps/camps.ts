@@ -4,7 +4,7 @@ import type { z } from 'zod';
 import { ApiError } from '../../http/errors.ts';
 import { authorize } from '../auth/policies.ts';
 import type { AuthContext } from '../auth/session.ts';
-import { isUniqueViolation } from '../db/errors.ts';
+import { isQuotaExceeded, isUniqueViolation } from '../db/errors.ts';
 import type { Tx } from '../db/request-context.ts';
 import { toInstant, toIsoDate } from '../shared/dates.ts';
 
@@ -72,6 +72,7 @@ export async function createCamp(
                              ${input.timezone}, ${purgeAfter(input.endsOn)}::date, ${input.demo})`;
   } catch (error) {
     if (isUniqueViolation(error)) throw new ApiError(409, 'conflict', 'Camp id already taken');
+    if (isQuotaExceeded(error)) throw new ApiError(429, 'quota_exceeded', 'Too many camps created today');
     throw error;
   }
   return getCamp(tx, ctx, input.id);

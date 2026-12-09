@@ -3,6 +3,7 @@ import { SELF } from 'cloudflare:test';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api, newStaff, nextIp } from '../test/api.ts';
 import { BASE } from '../test/auth.ts';
+import type { Tx } from '../server/db/request-context.ts';
 import { testPrisma } from '../test/db.ts';
 import { pull } from '../test/sync.ts';
 
@@ -52,6 +53,44 @@ describe('app demo (US-23)', () => {
         prisma.$queryRaw`select app.provision_demo_camp('{}'::jsonb, '[]'::jsonb, '[]'::jsonb, '[]'::jsonb,
                                                         '[]'::jsonb, null, interval '30 days', 300)`,
       ).rejects.toThrow();
+    } finally {
+      await prisma.$disconnect();
+    }
+  });
+
+  it('limits demos per user and per network (M-2, SQL)', async () => {
+    const medic = await newStaff();
+    const prisma = testPrisma();
+    const asMedic = (fn: (tx: Tx) => Promise<unknown>) =>
+      prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`select set_config('app.user_id', ${medic.userId}, true)`;
+        return fn(tx);
+      });
+    try {
+      for (let i = 0; i < 3; i += 1) {
+        await asMedic(
+          (tx) => tx.$queryRaw`
+            select app.create_camp(gen_random_uuid(), 'Ukázkový tábor', '2026-07-11', '2026-07-25',
+                                   'Europe/Prague', '2027-01-25', true)`,
+        );
+      }
+      await expect(asMedic((tx) => tx.$executeRaw`select app.claim_demo_quota(null)`)).rejects.toThrow(
+        /ZQ001|demo quota/,
+      );
+
+      const network = crypto.getRandomValues(new Uint8Array(32));
+      for (let i = 0; i < 5; i += 1) await prisma.$executeRaw`select app.claim_demo_quota(${network})`;
+      await expect(prisma.$executeRaw`select app.claim_demo_quota(${network})`).rejects.toThrow(
+        /ZQ001|demo quota/,
+      );
+      const other = crypto.getRandomValues(new Uint8Array(32));
+      await prisma.$executeRaw`select app.claim_demo_quota(${other})`;
+      // Without a user or a network there is no one to count.
+      await expect(prisma.$executeRaw`select app.claim_demo_quota(null)`).rejects.toThrow();
+      // zdravka_app cannot read or clear the requests table.
+      await expect(prisma.$queryRaw`select count(*) from app.demo_requests`).rejects.toThrow(
+        /permission denied/,
+      );
     } finally {
       await prisma.$disconnect();
     }

@@ -53,6 +53,16 @@ describe('POST /api/v1/camps (US-01)', () => {
     expect(res.status).toBe(400);
   });
 
+  it('lets one user create at most 10 camps a day (M-2)', async () => {
+    const medic = await newStaff();
+    for (let i = 0; i < 10; i += 1) await createCamp(medic);
+    const res = await api(medic, 'POST', '/camps', campInput());
+    expect(res.status).toBe(429);
+    expect(await errorCode(res)).toBe('quota_exceeded');
+    // Another user is not affected.
+    await createCamp(await newStaff());
+  });
+
   it('requires a session', async () => {
     const res = await api(null, 'POST', '/camps', campInput());
     expect(res.status).toBe(401);

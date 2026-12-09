@@ -23,3 +23,12 @@ export function isUniqueViolation(error: unknown): boolean {
   if (error.code === 'P2002') return true;
   return error.code === 'P2010' && rawQuerySqlState(error) === '23505';
 }
+
+/** A per-actor quota refused by a SQL function (SQLSTATE ZQ001, security M-2). */
+export function isQuotaExceeded(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === 'P2010' &&
+    rawQuerySqlState(error) === 'ZQ001'
+  );
+}

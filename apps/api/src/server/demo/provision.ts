@@ -1,5 +1,6 @@
 import type { CampDto } from '@zdravka/contracts';
 import { ApiError } from '../../http/errors.ts';
+import { isQuotaExceeded } from '../db/errors.ts';
 import type { AuthContext } from '../auth/session.ts';
 import { getCamp } from '../camps/camps.ts';
 import type { AppPrismaClient } from '../db/client.ts';
@@ -10,8 +11,25 @@ import { APP_DEMO_TTL_MS, WEB_DEMO_TTL_MS, buildDemo, newServerId, type DemoPayl
 
 const hex = (bytes: Uint8Array) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 
-/** The database sets the expiry from its own clock: `now() + ttl`. */
-async function provision(tx: Tx, demo: DemoPayload, link: string | null, ttlMs: number, dailyCap: number) {
+/**
+ * The database sets the expiry from its own clock: `now() + ttl`. The
+ * per-actor quota is claimed first (the user, or the web visitor's
+ * `requester` hash), then the global daily cap applies (M-2, T-42).
+ */
+async function provision(
+  tx: Tx,
+  demo: DemoPayload,
+  link: string | null,
+  ttlMs: number,
+  dailyCap: number,
+  requester: Uint8Array<ArrayBuffer> | null,
+) {
+  try {
+    await tx.$executeRaw`select app.claim_demo_quota(${requester})`;
+  } catch (error) {
+    if (isQuotaExceeded(error)) throw new ApiError(429, 'quota_exceeded', 'Too many demo camps today');
+    throw error;
+  }
   const rows = await tx.$queryRaw<{ outcome: string }[]>`
     select app.provision_demo_camp(${demo.camp}::jsonb, ${demo.children}::jsonb, ${demo.plans}::jsonb,
                                    ${demo.doses}::jsonb, ${demo.entries}::jsonb, ${link}::jsonb,
@@ -32,7 +50,7 @@ export async function provisionAppDemo(
   now = new Date(),
 ): Promise<CampDto> {
   const demo = buildDemo(now, 6);
-  await provision(tx, demo, null, APP_DEMO_TTL_MS, dailyCap);
+  await provision(tx, demo, null, APP_DEMO_TTL_MS, dailyCap, null);
   return getCamp(tx, ctx, demo.campId);
 }
 
@@ -45,6 +63,7 @@ export async function provisionWebDemo(
   prisma: AppPrismaClient,
   dailyCap: number,
   baseUrl: string,
+  requester: Uint8Array<ArrayBuffer>,
   now = new Date(),
 ): Promise<{ url: string }> {
   const demo = buildDemo(now, 0);
@@ -54,6 +73,9 @@ export async function provisionWebDemo(
     child_id: demo.firstChildId,
     token_hash: hex(await sha256(token)),
   });
-  await prisma.$transaction((tx) => provision(tx, demo, link, WEB_DEMO_TTL_MS, dailyCap), REQUEST_TX_OPTIONS);
+  await prisma.$transaction(
+    (tx) => provision(tx, demo, link, WEB_DEMO_TTL_MS, dailyCap, requester),
+    REQUEST_TX_OPTIONS,
+  );
   return { url: parentLinkUrl(baseUrl, token) };
 }

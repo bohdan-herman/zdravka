@@ -697,6 +697,20 @@ model CampSyncCounter {
   @@schema("app")
 }
 
+/// Web demo requests per keyed daily hash of the visitor's IP (security M-2):
+/// at most a few demos per network a day. Lives in schema app: only the
+/// SECURITY DEFINER app.claim_demo_quota() reads and writes it, and it deletes
+/// rows older than 24 h. The raw IP is never stored.
+model DemoRequest {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requesterHash Bytes    @map("requester_hash") // HMAC-SHA-256(key, day | ip), 32 bytes
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([requesterHash, createdAt])
+  @@map("demo_requests")
+  @@schema("app")
+}
+
 /// Security-relevant events, readable by the camp's medic. Deleted with the camp.
 model AuditEvent {
   id                String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
