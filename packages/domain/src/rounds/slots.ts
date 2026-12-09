@@ -41,12 +41,18 @@ export function expandSlots(
       plan.discontinuedAt ? Date.parse(plan.discontinuedAt) : Infinity,
       departedAt.has(plan.childId) ? Date.parse(departedAt.get(plan.childId) ?? '') : Infinity,
     );
+    // A wall-clock time the spring DST change skips lands an hour later; when the plan
+    // already has a dose then, it is one slot (one dose, one record key), not two. Latest
+    // times go first, so the slot keeps the time the clock really shows.
+    const taken = new Set<number>();
     for (let date = firstDate; date <= lastDate; date = addDays(date, 1)) {
       if (date < plan.startsOn || (plan.endsOn !== null && date > plan.endsOn)) continue;
-      for (const time of plan.scheduleTimes) {
+      for (const time of [...plan.scheduleTimes].sort().reverse()) {
         const at = zonedInstant(date, time, window.timeZone);
         const ms = at.getTime();
-        if (ms < window.from.getTime() || ms >= window.to.getTime() || ms >= stopAt) continue;
+        if (ms < window.from.getTime() || ms >= window.to.getTime() || ms >= stopAt || taken.has(ms))
+          continue;
+        taken.add(ms);
         slots.push({ planId: plan.id, childId: plan.childId, slotAt: at.toISOString(), date, time });
       }
     }

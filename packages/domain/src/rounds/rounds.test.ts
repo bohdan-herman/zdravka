@@ -71,6 +71,15 @@ describe('expandSlots (M3.1)', () => {
     expect(expandSlots([plan()], window, new Map([['child-1', '2026-07-12T06:00:00Z']]))).toHaveLength(3);
   });
 
+  it('makes one slot when the spring gap moves a dose onto the next one of the same plan', () => {
+    const slots = expandSlots([plan({ scheduleTimes: ['02:00', '03:00'], startsOn: '2026-03-29' })], {
+      from: new Date('2026-03-28T23:00:00Z'),
+      to: new Date('2026-03-29T22:00:00Z'),
+      timeZone: PRAGUE,
+    });
+    expect(slots.map((s) => [s.slotAt, s.time])).toEqual([['2026-03-29T01:00:00.000Z', '03:00']]);
+  });
+
   it('gives every slot a local time from the plan on a date inside it (property, DST weekends included)', () => {
     const times = fc.uniqueArray(
       fc
@@ -199,37 +208,14 @@ describe('todayRounds and reminders (M3.2, M3.3)', () => {
   });
 
   it('schedules at most 48 rounds, then a safety net, and never names a child', () => {
+    // Two plans, on the hour and at half past: 96 rounds fall inside the 48-hour window,
+    // so the cap, not the window, decides how many are scheduled.
+    const hours = Array.from({ length: 24 }, (_, h) => String(h).padStart(2, '0'));
     const many = groupIntoRounds(
       expandSlots(
         [
-          plan({
-            scheduleTimes: [
-              '06:00',
-              '07:00',
-              '08:00',
-              '09:00',
-              '10:00',
-              '11:00',
-              '12:00',
-              '13:00',
-              '14:00',
-              '15:00',
-              '16:00',
-              '17:00',
-              '18:00',
-              '19:00',
-              '20:00',
-              '21:00',
-              '22:00',
-              '23:00',
-              '00:00',
-              '01:00',
-              '02:00',
-              '03:00',
-              '04:00',
-              '05:00',
-            ],
-          }),
+          plan({ scheduleTimes: hours.map((h) => `${h}:00`) }),
+          plan({ id: 'plan-2', childId: 'child-2', scheduleTimes: hours.map((h) => `${h}:30`) }),
         ],
         {
           from: new Date('2026-07-15T00:00:00Z'),
@@ -238,7 +224,7 @@ describe('todayRounds and reminders (M3.2, M3.3)', () => {
         },
       ),
     );
-    expect(many.length).toBeGreaterThanOrEqual(70);
+    expect(many.length).toBeGreaterThanOrEqual(140);
     const reminders = plannedReminders({
       campId: 'c',
       rounds: many,
