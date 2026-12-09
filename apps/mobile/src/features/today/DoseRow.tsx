@@ -1,6 +1,5 @@
 import type { SlotState } from '@zdravka/domain';
 import { theme } from '@zdravka/tokens/native';
-import * as Haptics from 'expo-haptics';
 import { Check, ChevronRight, Clock3, Copy, Hand, TriangleAlert, UserX } from 'lucide-react-native';
 import { useCallback } from 'react';
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
@@ -14,8 +13,9 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { AppText } from '../../ui/AppText';
+import { haptic, type HapticEvent } from '../../ui/haptics';
 import { useColors, useUiTheme } from '../../ui/theme';
-import { swipeOutcome, swipeZone, type SwipeOutcome, type SwipeZone } from './swipe';
+import { panelSide, swipeOutcome, swipeZone, zoneHaptic, type SwipeOutcome, type SwipeZone } from './swipe';
 
 export type DoseRowProps = {
   childName: string;
@@ -45,9 +45,16 @@ const OUTCOME_LABEL = {
 } as const;
 const SPRING = theme.spring.snap;
 
-function hapticFor(zone: SwipeZone) {
-  if (zone === -2) void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-  else if (zone !== 0) void Haptics.selectionAsync();
+/** One meaning per pattern (05 § 4). */
+export const DOSE_HAPTIC: Record<SwipeOutcome, HapticEvent> = {
+  given: 'doseGiven',
+  refused: 'doseRefused',
+  absent: 'doseAbsent',
+};
+
+function onZoneChange(from: SwipeZone, to: SwipeZone) {
+  const event = zoneHaptic(from, to);
+  if (event) haptic(event);
 }
 
 function StatusCircle({ state }: { state: SlotState }) {
@@ -88,13 +95,25 @@ function StatusCircle({ state }: { state: SlotState }) {
   );
 }
 
-type PanelProps = { offset: SharedValue<number>; width: SharedValue<number>; againMinutes: number };
+type PanelProps = {
+  offset: SharedValue<number>;
+  width: SharedValue<number>;
+  againMinutes: number;
+  reducedMotion: boolean;
+};
 
-function Panels({ offset, width, againMinutes }: PanelProps) {
+/**
+ * The coloured panels under the face. With reduced motion the face stays put,
+ * so they are drawn over it instead and appear only while a zone is armed
+ * (03 § Dose row *Reduced motion*, MJ-4). Decorative: the row's actions say it.
+ */
+function Panels({ offset, width, againMinutes, reducedMotion }: PanelProps) {
   const colors = useColors();
-  const leading = useAnimatedStyle(() => ({ opacity: offset.value > 0 ? 1 : 0 }));
+  const leading = useAnimatedStyle(() => ({
+    opacity: panelSide(offset.value, width.value, reducedMotion) === 'leading' ? 1 : 0,
+  }));
   const trailing = useAnimatedStyle(() => ({
-    opacity: offset.value < 0 ? 1 : 0,
+    opacity: panelSide(offset.value, width.value, reducedMotion) === 'trailing' ? 1 : 0,
     backgroundColor: swipeZone(offset.value, width.value) === -2 ? colors.infoSolid : colors.warningSolid,
   }));
   const refusedLabel = useAnimatedStyle(() => ({
@@ -115,7 +134,12 @@ function Panels({ offset, width, againMinutes }: PanelProps) {
     gap: theme.space[2],
   };
   return (
-    <>
+    <View
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={StyleSheet.absoluteFill}
+    >
       <Animated.View style={[panel, { backgroundColor: colors.successSolid }, leading]}>
         <Check size={theme.size.iconLg} color={colors.textOnAccent} strokeWidth={theme.iconStroke} />
         <AppText weight="bold" tone="onAccent">
@@ -149,7 +173,7 @@ function Panels({ offset, width, againMinutes }: PanelProps) {
           <UserX size={theme.size.iconLg} color={colors.textOnInfo} strokeWidth={theme.iconStroke} />
         </Animated.View>
       </Animated.View>
-    </>
+    </View>
   );
 }
 
@@ -169,7 +193,7 @@ export function DoseRow(props: DoseRowProps) {
 
   const commit = useCallback(
     (outcome: SwipeOutcome) => {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      haptic(DOSE_HAPTIC[outcome]);
       onRecord(outcome);
     },
     [onRecord],
@@ -184,15 +208,16 @@ export function DoseRow(props: DoseRowProps) {
       offset.value = event.translationX;
       const zone = swipeZone(event.translationX, width.value);
       if (zone !== armed.value) {
+        scheduleOnRN(onZoneChange, armed.value, zone);
         armed.value = zone;
-        scheduleOnRN(hapticFor, zone);
       }
     },
     onDeactivate: (event) => {
       'worklet';
       const outcome = swipeOutcome(event.translationX, event.velocityX, width.value);
+      if (armed.value !== 0 && !outcome) scheduleOnRN(onZoneChange, armed.value, 0);
       armed.value = 0;
-      offset.value = withSpring(0, SPRING);
+      offset.value = reducedMotion ? 0 : withSpring(0, SPRING);
       if (outcome) scheduleOnRN(commit, outcome);
     },
   });
@@ -237,7 +262,9 @@ export function DoseRow(props: DoseRowProps) {
       }}
       style={{ overflow: 'hidden' }}
     >
-      <Panels offset={offset} width={width} againMinutes={props.againMinutes} />
+      {reducedMotion ? null : (
+        <Panels offset={offset} width={width} againMinutes={props.againMinutes} reducedMotion={false} />
+      )}
       <GestureDetector gesture={pan}>
         <Animated.View style={face}>
           <Pressable
@@ -247,7 +274,7 @@ export function DoseRow(props: DoseRowProps) {
             accessibilityActions={actions}
             onAccessibilityAction={(event) => {
               const action = event.nativeEvent.actionName;
-              if (action === 'given' || action === 'refused' || action === 'absent') onRecord(action);
+              if (action === 'given' || action === 'refused' || action === 'absent') commit(action);
               else if (action === 'resolve') props.onResolve();
               else props.onOpen();
             }}
@@ -341,6 +368,9 @@ export function DoseRow(props: DoseRowProps) {
           </Pressable>
         </Animated.View>
       </GestureDetector>
+      {reducedMotion ? (
+        <Panels offset={offset} width={width} againMinutes={props.againMinutes} reducedMotion />
+      ) : null}
     </View>
   );
 }

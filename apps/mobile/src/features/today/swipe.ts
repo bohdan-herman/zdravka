@@ -34,3 +34,29 @@ export function swipeOutcome(dx: number, velocityX: number, width: number): Swip
   if (fraction <= -FLING_MIN && velocityX < -FLING_VELOCITY) return 'refused';
   return null;
 }
+
+/**
+ * The haptic for a change of armed zone (05 § 4): crossing the commit
+ * threshold arms, the long-swipe threshold arms the second action, and
+ * dropping back below either disarms.
+ */
+export function zoneHaptic(from: SwipeZone, to: SwipeZone): 'arm' | 'armSecond' | 'disarm' | null {
+  if (from === to) return null;
+  if (to === -2) return 'armSecond';
+  if (to === 0 || (from === -2 && to === -1)) return 'disarm';
+  return 'arm';
+}
+
+/**
+ * Which panel shows (03 § Dose row): while sliding, the side the face moved
+ * to; with reduced motion the face never moves, so the panel appears under
+ * the finger only once a zone is armed (MJ-4).
+ */
+export function panelSide(dx: number, width: number, reducedMotion: boolean): 'leading' | 'trailing' | null {
+  'worklet';
+  if (reducedMotion) {
+    const zone = swipeZone(dx, width);
+    return zone === 1 ? 'leading' : zone < 0 ? 'trailing' : null;
+  }
+  return dx > 0 ? 'leading' : dx < 0 ? 'trailing' : null;
+}

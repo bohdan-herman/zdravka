@@ -1,5 +1,6 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import * as Haptics from 'expo-haptics';
 import type { InboxItem } from './inbox';
 import { InboxRow } from './InboxRow';
 
@@ -12,8 +13,13 @@ jest.mock('react-native-worklets', () => ({
   scheduleOnRN: (fn: (...args: unknown[]) => void, ...args: unknown[]) => fn(...args),
 }));
 jest.mock('expo-haptics', () => ({
-  notificationAsync: jest.fn(),
-  NotificationFeedbackType: { Success: 'success' },
+  selectionAsync: jest.fn(() => Promise.resolve()),
+  impactAsync: jest.fn(() => Promise.resolve()),
+  notificationAsync: jest.fn(() => Promise.resolve()),
+  performAndroidHapticsAsync: jest.fn(() => Promise.resolve()),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Soft: 'soft' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+  AndroidHaptics: {},
 }));
 
 const item: InboxItem = {
@@ -43,5 +49,16 @@ describe('InboxRow (03 § Inbox row)', () => {
     expect(onReview).toHaveBeenNthCalledWith(1, 'accepted');
     expect(onReview).toHaveBeenNthCalledWith(2, 'flagged');
     expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives accept, flag and no changes their own haptic (05 § 4, design MJ-5)', async () => {
+    await render(<InboxRow item={item} timeZone="Europe/Prague" onReview={jest.fn()} onOpen={jest.fn()} />);
+    const row = screen.getByRole('button');
+    await fireEvent(row, 'accessibilityAction', { nativeEvent: { actionName: 'accepted' } });
+    expect(Haptics.notificationAsync).toHaveBeenLastCalledWith(Haptics.NotificationFeedbackType.Success);
+    await fireEvent(row, 'accessibilityAction', { nativeEvent: { actionName: 'flagged' } });
+    expect(Haptics.impactAsync).toHaveBeenLastCalledWith(Haptics.ImpactFeedbackStyle.Light);
+    await fireEvent(row, 'accessibilityAction', { nativeEvent: { actionName: 'dismissed' } });
+    expect(Haptics.impactAsync).toHaveBeenLastCalledWith(Haptics.ImpactFeedbackStyle.Soft);
   });
 });

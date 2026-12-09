@@ -1,6 +1,5 @@
 import type { ReviewOutcome } from '@zdravka/contracts';
 import { theme } from '@zdravka/tokens/native';
-import * as Haptics from 'expo-haptics';
 import { Check, Flag, Minus } from 'lucide-react-native';
 import { useCallback } from 'react';
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
@@ -15,12 +14,20 @@ import Animated, {
 import { scheduleOnRN } from 'react-native-worklets';
 import { AppText } from '../../ui/AppText';
 import { formatClock } from '../../ui/format';
+import { haptic, type HapticEvent } from '../../ui/haptics';
 import { useColors } from '../../ui/theme';
-import { swipeOutcome, swipeZone, type SwipeOutcome } from '../today/swipe';
+import {
+  panelSide,
+  swipeOutcome,
+  swipeZone,
+  zoneHaptic,
+  type SwipeOutcome,
+  type SwipeZone,
+} from '../today/swipe';
 import { KIND_LABEL, type InboxItem } from './inbox';
 import { itemLabel, itemSummary } from './inbox-format';
 
-const SPRING = { damping: 22, stiffness: 260 };
+const SPRING = theme.spring.snap;
 
 /**
  * The dose row's thresholds, inbox meanings (03 § Inbox row): right =
@@ -31,6 +38,18 @@ const OUTCOME: Record<SwipeOutcome, ReviewOutcome> = {
   refused: 'flagged',
   absent: 'dismissed',
 };
+
+/** 05 § 4: accept / flag / no changes each have their own pattern. */
+export const REVIEW_HAPTIC: Record<ReviewOutcome, HapticEvent> = {
+  accepted: 'inboxAccept',
+  flagged: 'inboxFlag',
+  dismissed: 'inboxNoChanges',
+};
+
+function onZoneChange(from: SwipeZone, to: SwipeZone) {
+  const event = zoneHaptic(from, to);
+  if (event) haptic(event);
+}
 
 type Props = {
   item: InboxItem;
@@ -44,14 +63,16 @@ export function InboxRow({ item, timeZone, onReview, onOpen }: Props) {
   const reducedMotion = useReducedMotion();
   const width = useSharedValue(0);
   const offset = useSharedValue(0);
+  const armed = useSharedValue<SwipeZone>(0);
 
-  const commit = useCallback(
-    (outcome: SwipeOutcome) => {
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      onReview(OUTCOME[outcome]);
+  const review = useCallback(
+    (outcome: ReviewOutcome) => {
+      haptic(REVIEW_HAPTIC[outcome]);
+      onReview(outcome);
     },
     [onReview],
   );
+  const commit = useCallback((outcome: SwipeOutcome) => review(OUTCOME[outcome]), [review]);
 
   const pan = usePanGesture({
     activeOffsetX: [-10, 10],
@@ -59,11 +80,18 @@ export function InboxRow({ item, timeZone, onReview, onOpen }: Props) {
     onUpdate: (event) => {
       'worklet';
       offset.value = event.translationX;
+      const zone = swipeZone(event.translationX, width.value);
+      if (zone !== armed.value) {
+        scheduleOnRN(onZoneChange, armed.value, zone);
+        armed.value = zone;
+      }
     },
     onDeactivate: (event) => {
       'worklet';
       const outcome = swipeOutcome(event.translationX, event.velocityX, width.value);
-      offset.value = withSpring(0, SPRING);
+      if (armed.value !== 0 && !outcome) scheduleOnRN(onZoneChange, armed.value, 0);
+      armed.value = 0;
+      offset.value = reducedMotion ? 0 : withSpring(0, SPRING);
       if (outcome) scheduleOnRN(commit, outcome);
     },
   });
@@ -79,7 +107,7 @@ export function InboxRow({ item, timeZone, onReview, onOpen }: Props) {
       }}
       style={{ overflow: 'hidden' }}
     >
-      <Panels offset={offset} width={width} />
+      {reducedMotion ? null : <Panels offset={offset} width={width} reducedMotion={false} />}
       <GestureDetector gesture={pan}>
         <Animated.View style={face}>
           <Pressable
@@ -94,7 +122,7 @@ export function InboxRow({ item, timeZone, onReview, onOpen }: Props) {
             ]}
             onAccessibilityAction={(event) => {
               const action = event.nativeEvent.actionName;
-              if (action === 'accepted' || action === 'dismissed' || action === 'flagged') onReview(action);
+              if (action === 'accepted' || action === 'dismissed' || action === 'flagged') review(action);
               else onOpen();
             }}
             onPress={onOpen}
@@ -143,15 +171,27 @@ export function InboxRow({ item, timeZone, onReview, onOpen }: Props) {
           </Pressable>
         </Animated.View>
       </GestureDetector>
+      {reducedMotion ? <Panels offset={offset} width={width} reducedMotion /> : null}
     </View>
   );
 }
 
-function Panels({ offset, width }: { offset: SharedValue<number>; width: SharedValue<number> }) {
+/** Under the face; over it with reduced motion, shown only while armed (MJ-4). */
+function Panels({
+  offset,
+  width,
+  reducedMotion,
+}: {
+  offset: SharedValue<number>;
+  width: SharedValue<number>;
+  reducedMotion: boolean;
+}) {
   const colors = useColors();
-  const leading = useAnimatedStyle(() => ({ opacity: offset.value > 0 ? 1 : 0 }));
+  const leading = useAnimatedStyle(() => ({
+    opacity: panelSide(offset.value, width.value, reducedMotion) === 'leading' ? 1 : 0,
+  }));
   const trailing = useAnimatedStyle(() => ({
-    opacity: offset.value < 0 ? 1 : 0,
+    opacity: panelSide(offset.value, width.value, reducedMotion) === 'trailing' ? 1 : 0,
     backgroundColor: swipeZone(offset.value, width.value) === -2 ? colors.bgInverse : colors.warningSolid,
   }));
   const flagLabel = useAnimatedStyle(() => ({
@@ -179,7 +219,12 @@ function Panels({ offset, width }: { offset: SharedValue<number>; width: SharedV
     gap: theme.space[2],
   };
   return (
-    <>
+    <View
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={StyleSheet.absoluteFill}
+    >
       <Animated.View style={[panel, { backgroundColor: colors.successSolid }, leading]}>
         <Check size={theme.size.iconLg} color={colors.textOnAccent} strokeWidth={theme.iconStroke} />
         <AppText weight="bold" tone="onAccent">
@@ -200,6 +245,6 @@ function Panels({ offset, width }: { offset: SharedValue<number>; width: SharedV
           <Minus size={theme.size.iconLg} color={colors.textInverse} strokeWidth={theme.iconStroke} />
         </Animated.View>
       </Animated.View>
-    </>
+    </View>
   );
 }

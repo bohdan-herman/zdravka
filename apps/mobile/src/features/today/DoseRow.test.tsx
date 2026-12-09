@@ -1,5 +1,6 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import * as Haptics from 'expo-haptics';
 import type { SlotState } from '@zdravka/domain';
 import { DoseRow, type DoseRowProps } from './DoseRow';
 
@@ -12,11 +13,13 @@ jest.mock('react-native-worklets', () => ({
   scheduleOnRN: (fn: (...args: unknown[]) => void, ...args: unknown[]) => fn(...args),
 }));
 jest.mock('expo-haptics', () => ({
-  selectionAsync: jest.fn(),
-  impactAsync: jest.fn(),
-  notificationAsync: jest.fn(),
-  ImpactFeedbackStyle: { Medium: 'medium' },
-  NotificationFeedbackType: { Success: 'success' },
+  selectionAsync: jest.fn(() => Promise.resolve()),
+  impactAsync: jest.fn(() => Promise.resolve()),
+  notificationAsync: jest.fn(() => Promise.resolve()),
+  performAndroidHapticsAsync: jest.fn(() => Promise.resolve()),
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Soft: 'soft' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+  AndroidHaptics: {},
 }));
 
 const open: SlotState = {
@@ -63,6 +66,17 @@ describe('DoseRow (03 § Dose row)', () => {
     expect(props.onRecord).toHaveBeenNthCalledWith(1, 'given');
     expect(props.onRecord).toHaveBeenNthCalledWith(2, 'absent');
     expect(props.onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it('plays one haptic per outcome (05 § 4, design MJ-5)', async () => {
+    await renderRow();
+    const row = screen.getByRole('button');
+    await fireEvent(row, 'accessibilityAction', { nativeEvent: { actionName: 'given' } });
+    expect(Haptics.notificationAsync).toHaveBeenLastCalledWith(Haptics.NotificationFeedbackType.Success);
+    await fireEvent(row, 'accessibilityAction', { nativeEvent: { actionName: 'refused' } });
+    expect(Haptics.notificationAsync).toHaveBeenLastCalledWith(Haptics.NotificationFeedbackType.Warning);
+    await fireEvent(row, 'accessibilityAction', { nativeEvent: { actionName: 'absent' } });
+    expect(Haptics.impactAsync).toHaveBeenLastCalledWith(Haptics.ImpactFeedbackStyle.Soft);
   });
 
   it('marks queued and past rows and sends a possible double dose to resolve', async () => {
