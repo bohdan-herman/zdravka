@@ -3,7 +3,10 @@ import type { LocalCamp } from '../local-db/camps-repo';
 import type { LocalDb } from '../local-db/open-database';
 import { backgroundRefresh, type RefreshDeps } from './background';
 
-jest.mock('expo', () => ({ isRunningInExpoGo: () => true }));
+jest.mock('expo', () => ({
+  ...jest.requireActual<object>('expo'),
+  isRunningInExpoGo: () => true,
+}));
 jest.mock('expo-task-manager', () => ({ defineTask: jest.fn() }));
 jest.mock('./expo-api', () => ({ expoNotificationApi: {} }));
 jest.mock('../local-db/open-database', () => ({ openLocalDatabase: jest.fn() }));

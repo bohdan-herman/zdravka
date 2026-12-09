@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { SlotState } from '@zdravka/domain';
 import { DoseRow, type DoseRowProps } from './DoseRow';
 
-jest.mock('react-native-reanimated', () => jest.requireActual('react-native-reanimated/mock'));
+jest.mock('react-native-reanimated', () => jest.requireActual('../../test/reanimated'));
 jest.mock('react-native-gesture-handler', () => ({
   GestureDetector: ({ children }: { children: React.ReactNode }) => children,
   usePanGesture: () => ({}),

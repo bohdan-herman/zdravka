@@ -8,7 +8,10 @@ import { DatabaseProvider } from '../../local-db/database-context';
 import type { LocalDatabase } from '../../local-db/open-database';
 import { DiagnosticsScreen } from './DiagnosticsScreen';
 
-jest.mock('expo', () => ({ isRunningInExpoGo: jest.fn(() => true) }));
+jest.mock('expo', () => ({
+  ...jest.requireActual<object>('expo'),
+  isRunningInExpoGo: jest.fn(() => true),
+}));
 jest.mock('../../api/client', () => ({ fetchHealth: jest.fn(), fetchSessionUser: jest.fn() }));
 jest.mock('../../api/config', () => ({ readApiBaseUrl: () => 'http://192.168.1.20:8787' }));
 jest.mock('react-native-safe-area-context', () => ({
