@@ -16,6 +16,7 @@ export const ApiErrorCode = z.enum([
   'invalid_invite',
   'not_demo_camp',
   'last_medic',
+  'resync',
   'camp_closed',
   'too_early',
   'demo_cap_reached',
