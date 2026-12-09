@@ -1,3 +1,4 @@
+import { checkReminderAt, type DueCheck } from '../diary/follow-ups.ts';
 import { slotKey, type Round } from './slots.ts';
 import { stateOf } from './today.ts';
 import type { SlotState } from './slot-state.ts';
@@ -12,7 +13,7 @@ export const REMINDER_INTERVALS_MIN = [30, 60, 120] as const;
 export type ReminderInterval = (typeof REMINDER_INTERVALS_MIN)[number];
 export const DEFAULT_REMINDER_INTERVAL_MIN: ReminderInterval = 60;
 
-export type ReminderKind = 'round' | 'again' | 'safety';
+export type ReminderKind = 'round' | 'again' | 'safety' | 'check';
 
 /** A local notification the device should hold. Text has counts and times only, never names or health details (T-04). */
 export type Reminder = {
@@ -98,4 +99,37 @@ export function plannedReminders(input: {
     }
   }
   return reminders;
+}
+
+function checkCount(n: number): string {
+  return `${n} ${n === 1 ? 'kontrola' : n >= 2 && n <= 4 ? 'kontroly' : 'kontrol'}`;
+}
+
+/**
+ * Tick checks (ADR-0009): one notification at 09:00 camp time per day with
+ * checks due, inside the 48 h window. Checks after the camp go to the report.
+ */
+export function plannedCheckReminders(input: {
+  campId: string;
+  checks: readonly DueCheck[];
+  timeZone: string;
+  now: Date;
+}): Reminder[] {
+  const now = input.now.getTime();
+  const perDay = new Map<string, number>();
+  for (const check of input.checks) {
+    if (!check.afterCamp) perDay.set(check.dueOn, (perDay.get(check.dueOn) ?? 0) + 1);
+  }
+  return [...perDay]
+    .map(([dueOn, n]) => ({ dueOn, n, at: checkReminderAt(dueOn, input.timeZone).getTime() }))
+    .filter(({ at }) => at > now && at < now + REMINDER_WINDOW_MS)
+    .sort((a, b) => a.at - b.at)
+    .map(({ dueOn, n, at }) => ({
+      id: `check:${input.campId}:${dueOn}`,
+      kind: 'check' as const,
+      at: new Date(at).toISOString(),
+      title: 'Kontroly klíšťat',
+      body: `Dnes ${checkCount(n)}`,
+      roundAt: null,
+    }));
 }

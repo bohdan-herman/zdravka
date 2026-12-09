@@ -22,6 +22,7 @@ export {
   DEFAULT_REMINDER_INTERVAL_MIN,
   MAX_AGAIN_REMINDERS,
   MAX_ROUND_REMINDERS,
+  plannedCheckReminders,
   plannedReminders,
   REMINDER_INTERVALS_MIN,
   REMINDER_WINDOW_MS,
@@ -56,3 +57,24 @@ export {
   type RoundProgress,
 } from './rounds/today.ts';
 export { addDays, toLocal, zonedInstant, type LocalDateTime } from './rounds/zoned.ts';
+export { BODY_PATH, BODY_VIEWBOX } from './body/figure.ts';
+export {
+  REGIONS,
+  regionAt,
+  regionCentre,
+  regionLabel,
+  regionsOf,
+  searchRegions,
+  type BodyView,
+  type Region,
+} from './body/regions.ts';
+export { chainRoot, correctionIndex, type ChainEntry } from './diary/corrections.ts';
+export {
+  CHECK_REMINDER_TIME,
+  checkReminderAt,
+  dueChecks,
+  FOLLOW_UP_DAYS,
+  tickCheckDates,
+  type DueCheck,
+  type FollowUpCheck,
+} from './diary/follow-ups.ts';
