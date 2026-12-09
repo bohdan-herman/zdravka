@@ -4,8 +4,8 @@ import { and, eq } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { router } from 'expo-router';
 import { Phone } from 'lucide-react-native';
-import { useState } from 'react';
-import { Linking, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { AccessibilityInfo, Linking, View, type TextInputInstance } from 'react-native';
 import { newId } from '../../lib/ids';
 import type { LocalCamp } from '../../local-db/camps-repo';
 import { useDatabase } from '../../local-db/database-context';
@@ -18,9 +18,11 @@ import { formatInstant } from '../../ui/format';
 import { Screen } from '../../ui/Screen';
 import { TextField } from '../../ui/TextField';
 import { useColors } from '../../ui/theme';
+import { haptic } from '../../ui/haptics';
 import { useToast } from '../../ui/Toast';
 import { BodyMap } from '../body/BodyMap';
 import { useChild } from '../children/queries';
+import { ComposerFrame, SAVE_FAILED, type FrameError } from '../diary/ComposerFrame';
 import { appendDiaryEntry } from '../diary/diary-repo';
 import { entryFromRow } from '../diary/entry-rows';
 import {
@@ -63,6 +65,8 @@ export function CheckSheet({
   const [finding, setFinding] = useState<Finding>('ok');
   const [note, setNote] = useState('');
   const [noteError, setNoteError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<FrameError | null>(null);
+  const noteRef = useRef<TextInputInstance>(null);
 
   if (ticks.updatedAt === undefined) return null;
   if (!tick || tick.kind !== 'tick') {
@@ -77,7 +81,11 @@ export function CheckSheet({
   function save() {
     if (!tick) return;
     if (findingNoteRequired(finding) && note.trim() === '') {
-      setNoteError('Napište, co jste viděli.');
+      const message = 'Napište, co jste viděli.';
+      setNoteError(message);
+      haptic('saveBlocked');
+      noteRef.current?.focus();
+      AccessibilityInfo.announceForAccessibility(message);
       return;
     }
     try {
@@ -95,15 +103,19 @@ export function CheckSheet({
         }),
       );
     } catch {
-      toast.show('Záznam se nepodařilo uložit — v telefonu není místo. Uvolněte místo a zkuste to znovu.');
+      // Inline above the footer: a toast would sit under the iOS sheet (MJ-11).
+      setSaveError(SAVE_FAILED);
+      haptic('saveBlocked');
+      AccessibilityInfo.announceForAccessibility(`${SAVE_FAILED.title}. ${SAVE_FAILED.text ?? ''}`);
       return;
     }
+    haptic('saved');
     toast.show(`Kontrola zapsána · ${name}`);
     router.back();
   }
 
   return (
-    <Screen>
+    <ComposerFrame error={saveError} footer={<Button size="lg" label="Uložit kontrolu" onPress={save} />}>
       <View style={{ flexDirection: 'row', gap: theme.space[4], alignItems: 'center' }}>
         <BodyMap
           view={tick.bodyPoint.view}
@@ -147,6 +159,7 @@ export function CheckSheet({
         />
       ) : null}
       <TextField
+        ref={noteRef}
         label={findingNoteRequired(finding) ? 'Poznámka' : 'Poznámka (nepovinná)'}
         value={note}
         onChangeText={(value) => {
@@ -157,7 +170,6 @@ export function CheckSheet({
         maxLength={4000}
         error={noteError}
       />
-      <Button label="Uložit kontrolu" onPress={save} />
-    </Screen>
+    </ComposerFrame>
   );
 }

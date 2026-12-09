@@ -1,7 +1,7 @@
 import { theme } from '@zdravka/tokens/native';
 import { router, Stack } from 'expo-router';
 import { CalendarDays } from 'lucide-react-native';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import type { LocalCamp } from '../../local-db/camps-repo';
 import { AppText } from '../../ui/AppText';
 import { Button } from '../../ui/Button';
@@ -13,7 +13,7 @@ import { useColors } from '../../ui/theme';
 import { WhenField } from '../../ui/WhenField';
 import { BodyPlacePicker } from '../body/BodyPlacePicker';
 import { useChild } from '../children/queries';
-import { ComposerFrame } from './ComposerFrame';
+import { ComposerFrame, HeaderCancel } from './ComposerFrame';
 import { DETAILS_MAX } from './entry-form';
 import { checksLine } from './tick-format';
 import { useComposer } from './useComposer';
@@ -72,6 +72,7 @@ function TickForm({
 
   return (
     <ComposerFrame
+      error={composer.saveError}
       footer={
         <>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.space[2] }}>
@@ -86,18 +87,14 @@ function TickForm({
               </AppText>
             </View>
           </View>
-          <Button label={composer.saveLabel ?? 'Uložit klíště'} onPress={() => composer.save()} />
+          <Button size="lg" label={composer.saveLabel ?? 'Uložit klíště'} onPress={() => composer.save()} />
         </>
       }
     >
       <Stack.Screen
         options={{
           title: composer.correcting ? 'Oprava záznamu' : 'Klíště',
-          headerLeft: () => (
-            <Pressable accessibilityRole="button" onPress={composer.cancel} hitSlop={theme.space[2]}>
-              <AppText tone="accent">Zrušit</AppText>
-            </Pressable>
-          ),
+          headerLeft: () => <HeaderCancel onPress={composer.cancel} />,
         }}
       />
       <InfoRow label="Dítě" value={[childName, childMeta].filter(Boolean).join(' · ')} />

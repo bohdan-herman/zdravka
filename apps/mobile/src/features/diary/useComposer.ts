@@ -6,7 +6,9 @@ import { newId } from '../../lib/ids';
 import type { LocalCamp } from '../../local-db/camps-repo';
 import { useDatabase } from '../../local-db/database-context';
 import { diaryEntries } from '../../local-db/schema';
+import { haptic } from '../../ui/haptics';
 import { useToast } from '../../ui/Toast';
+import { SAVE_FAILED, type FrameError } from './ComposerFrame';
 import { appendDiaryEntry } from './diary-repo';
 import {
   buildEntry,
@@ -54,6 +56,7 @@ export function useComposer(options: Options) {
   const [form, setForm] = useState<EntryForm>(initial);
   const [errors, setErrors] = useState<FormErrors>({});
   const [confirmFuture, setConfirmFuture] = useState(false);
+  const [saveError, setSaveError] = useState<FrameError | null>(null);
   const dirty = JSON.stringify(form) !== JSON.stringify(initial);
   const exit = useComposerExit(dirty);
   const { warning } = validateEntry(form, new Date());
@@ -77,6 +80,7 @@ export function useComposer(options: Options) {
     const result = validateEntry(form, new Date());
     if (Object.keys(result.errors).length > 0) {
       setErrors(result.errors);
+      haptic('saveBlocked');
       AccessibilityInfo.announceForAccessibility(Object.values(result.errors).join(' '));
       return false;
     }
@@ -96,9 +100,14 @@ export function useComposer(options: Options) {
         }),
       );
     } catch {
-      toast.show('Záznam se nepodařilo uložit — v telefonu není místo. Uvolněte místo a zkuste to znovu.');
+      // Inline above the footer: a toast would sit under the iOS sheet (MJ-11).
+      setSaveError(SAVE_FAILED);
+      haptic('saveBlocked');
+      AccessibilityInfo.announceForAccessibility(`${SAVE_FAILED.title}. ${SAVE_FAILED.text ?? ''}`);
       return false;
     }
+    setSaveError(null);
+    haptic('saved');
     toast.show(
       options.savedMessage(options.childName),
       options.savedAction ?? {
@@ -115,6 +124,7 @@ export function useComposer(options: Options) {
     form,
     update,
     errors,
+    saveError,
     warning,
     saveLabel: warning && confirmFuture ? 'Přesto uložit' : null,
     save,

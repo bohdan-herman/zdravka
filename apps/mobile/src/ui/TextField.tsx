@@ -1,6 +1,6 @@
 import { theme } from '@zdravka/tokens/native';
-import { useState } from 'react';
-import { TextInput, View, type TextInputProps } from 'react-native';
+import { useState, type Ref } from 'react';
+import { TextInput, View, type TextInputInstance, type TextInputProps } from 'react-native';
 import { AppText } from './AppText';
 import { fontStyle, useUiTheme } from './theme';
 
@@ -10,6 +10,8 @@ type Props = Omit<TextInputProps, 'style' | 'value' | 'onChangeText'> & {
   onChangeText: (value: string) => void;
   helper?: string | undefined;
   error?: string | null | undefined;
+  /** For moving focus to the first invalid field on a blocked save (03 § Text field). */
+  ref?: Ref<TextInputInstance>;
 };
 
 /**
@@ -17,7 +19,7 @@ type Props = Omit<TextInputProps, 'style' | 'value' | 'onChangeText'> & {
  * under it. Errors appear after leaving the field or on submit, never while
  * typing a new value (the caller decides when `error` is set).
  */
-export function TextField({ label, value, onChangeText, helper, error, multiline, ...props }: Props) {
+export function TextField({ label, value, onChangeText, helper, error, multiline, ref, ...props }: Props) {
   const { colors, fontsLoaded } = useUiTheme();
   const [focused, setFocused] = useState(false);
   const { fontSize, lineHeight, maxFontSizeMultiplier } = theme.type.body;
@@ -26,6 +28,7 @@ export function TextField({ label, value, onChangeText, helper, error, multiline
       <AppText weight="semibold">{label}</AppText>
       <TextInput
         {...props}
+        ref={ref}
         accessibilityLabel={label}
         accessibilityHint={error ?? helper}
         value={value}

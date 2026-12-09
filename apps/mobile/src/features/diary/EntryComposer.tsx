@@ -15,7 +15,7 @@ import { useColors } from '../../ui/theme';
 import { WhenField } from '../../ui/WhenField';
 import { BodyPlacePicker } from '../body/BodyPlacePicker';
 import { useChild } from '../children/queries';
-import { ComposerFrame } from './ComposerFrame';
+import { ComposerFrame, HeaderCancel } from './ComposerFrame';
 import {
   CHANNEL_OPTIONS,
   DETAILS_COUNTER_FROM,
@@ -77,8 +77,10 @@ function EntryForm({
 
   return (
     <ComposerFrame
+      error={composer.saveError}
       footer={
         <Button
+          size="lg"
           label={composer.saveLabel ?? (kind === 'prn_medication' ? 'Zapsat podání' : 'Uložit')}
           onPress={save}
         />
@@ -87,11 +89,7 @@ function EntryForm({
       <Stack.Screen
         options={{
           title,
-          headerLeft: () => (
-            <Pressable accessibilityRole="button" onPress={composer.cancel} hitSlop={theme.space[2]}>
-              <AppText tone="accent">Zrušit</AppText>
-            </Pressable>
-          ),
+          headerLeft: () => <HeaderCancel onPress={composer.cancel} />,
         }}
       />
       <InfoRow label="Dítě" value={[childName, childMeta].filter(Boolean).join(' · ')} />
