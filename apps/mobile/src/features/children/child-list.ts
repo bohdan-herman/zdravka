@@ -28,6 +28,8 @@ export type ChildRowItem = {
   age: number;
   medicinesToday: boolean;
   departed: boolean;
+  /** When the child left (*Odjezd …*, A7); null while in the camp. */
+  departedAt: string | null;
 };
 export type ChildListItem = { type: 'header'; id: string; title: string } | ChildRowItem;
 
@@ -57,6 +59,7 @@ export function childListItems(
     age: ageOn(child.birthDate, options.today),
     medicinesToday: withMedicines.has(child.id),
     departed: child.departedAt !== null,
+    departedAt: child.departedAt,
   });
 
   const found = children

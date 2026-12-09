@@ -7,7 +7,7 @@ import type { LocalCamp } from '../../local-db/camps-repo';
 import { AppText } from '../../ui/AppText';
 import { ListRow } from '../../ui/ListRow';
 import { TextField } from '../../ui/TextField';
-import { todayIn } from '../../ui/format';
+import { formatInstant, todayIn } from '../../ui/format';
 import { useColors } from '../../ui/theme';
 import { childListItems } from '../children/child-list';
 import { useCampChildren } from '../children/queries';
@@ -46,7 +46,10 @@ export function ChildPicker({ camp, kind }: { camp: LocalCamp; kind: ComposerKin
         renderItem={({ item }) => (
           <ListRow
             title={item.name}
-            meta={[item.allergies ? `alergie: ${item.allergies}` : null, item.departed ? 'odjel' : null]
+            meta={[
+              item.allergies ? `alergie: ${item.allergies}` : null,
+              item.departedAt ? `Odjezd ${formatInstant(item.departedAt, camp.timezone)}` : null,
+            ]
               .filter(Boolean)
               .join(' · ')}
             tone={item.departed ? 'secondary' : 'primary'}

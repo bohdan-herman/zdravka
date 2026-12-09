@@ -11,7 +11,7 @@ import { AppText } from '../../ui/AppText';
 import { Button } from '../../ui/Button';
 import { ChoiceGroup } from '../../ui/ChoiceGroup';
 import { EmptyState } from '../../ui/EmptyState';
-import { todayIn } from '../../ui/format';
+import { formatInstant, todayIn } from '../../ui/format';
 import { SkeletonRows } from '../../ui/Skeleton';
 import { useColors } from '../../ui/theme';
 import type { LocalCamp } from '../../local-db/camps-repo';
@@ -29,16 +29,24 @@ const SORT_OPTIONS = [
   { value: 'name' as const, label: 'Podle příjmení' },
 ];
 
-type RowProps = { item: ChildRowItem; pending: boolean; highlighted: boolean; onPress: () => void };
+type RowProps = {
+  item: ChildRowItem;
+  pending: boolean;
+  highlighted: boolean;
+  timeZone: string;
+  onPress: () => void;
+};
 
-function ChildRow({ item, pending, highlighted, onPress }: RowProps) {
+function ChildRow({ item, pending, highlighted, timeZone, onPress }: RowProps) {
   const colors = useColors();
   const detail = `${item.allergies ? `Alergie: ${item.allergies}` : 'bez alergií'} · ${item.age} let`;
+  // Not *odjel*: a gender-neutral noun (01 Voice, mi-M23).
+  const departure = item.departedAt ? `Odjezd ${formatInstant(item.departedAt, timeZone)}` : null;
   const label = [
     item.name,
     detail,
     item.medicinesToday ? 'dnes léky' : null,
-    item.departed ? 'odjel' : null,
+    departure,
     pending ? 'čeká na odeslání' : null,
   ]
     .filter(Boolean)
@@ -64,7 +72,7 @@ function ChildRow({ item, pending, highlighted, onPress }: RowProps) {
         <AppText weight="semibold" tone={item.departed ? 'secondary' : 'primary'}>
           {item.name}
         </AppText>
-        <AppText variant="footnote" numberOfLines={1}>
+        <AppText variant="footnote" numberOfLines={2}>
           {item.allergies ? (
             <AppText variant="footnote" tone="danger" weight="semibold">
               Alergie: {item.allergies}
@@ -75,7 +83,7 @@ function ChildRow({ item, pending, highlighted, onPress }: RowProps) {
             </AppText>
           )}
           <AppText variant="footnote" tone="secondary">
-            {` · ${item.age} let${item.departed ? ' · odjel' : ''}`}
+            {` · ${item.age} let${departure ? ` · ${departure}` : ''}`}
           </AppText>
         </AppText>
       </View>
@@ -195,30 +203,35 @@ export function ChildrenScreen({ camp }: { camp: LocalCamp }) {
   );
 
   if (!loaded) return header;
-  if (children.length === 0) {
-    const firstSync = camp.lastSyncAt === null;
-    return (
-      <View style={{ flex: 1, backgroundColor: colors.bgCanvas, paddingHorizontal: theme.screenMargin }}>
-        {header}
-        {firstSync ? (
-          <FirstSync onRetry={() => requestSync()} />
-        ) : (
-          <EmptyState
-            icon={Users}
-            title="Zatím žádné děti."
-            text="Přidejte dítě ručně, nebo pošlete rodičům odkaz a údaje vyplní sami."
-            action={
-              isMedic ? (
-                <Button label="Přidat dítě" onPress={() => router.push('/children/edit')} />
-              ) : undefined
-            }
-          />
-        )}
-      </View>
-    );
-  }
 
   const count = children.length;
+  // MJ-14: the empty state and the first-sync skeleton live in the list, so they start below the
+  // translucent large title (automatic insets) and scroll at 200 %.
+  const empty =
+    count > 0 ? (
+      <View style={{ paddingHorizontal: theme.screenMargin }}>
+        <EmptyState
+          icon={Users}
+          title={`Nikdo se jménem „${query.trim()}“ není.`}
+          text="Hledání nerozlišuje diakritiku. Zkuste příjmení nebo oddíl."
+        />
+      </View>
+    ) : camp.lastSyncAt === null ? (
+      <View style={{ paddingHorizontal: theme.screenMargin }}>
+        <FirstSync onRetry={() => requestSync()} />
+      </View>
+    ) : (
+      <View style={{ paddingHorizontal: theme.screenMargin }}>
+        <EmptyState
+          icon={Users}
+          title="Zatím žádné děti."
+          text="Přidejte dítě ručně, nebo pošlete rodičům odkaz a údaje vyplní sami."
+          action={
+            isMedic ? <Button label="Přidat dítě" onPress={() => router.push('/children/edit')} /> : undefined
+          }
+        />
+      </View>
+    );
   return (
     <View style={{ flex: 1, backgroundColor: colors.bgCanvas }}>
       {header}
@@ -236,24 +249,28 @@ export function ChildrenScreen({ camp }: { camp: LocalCamp }) {
           paddingBottom: theme.space[6] + (Platform.OS === 'android' ? insets.bottom : 0),
         }}
         ListHeaderComponent={
-          <View
-            style={{ paddingHorizontal: theme.screenMargin, paddingTop: theme.space[2], gap: theme.space[3] }}
-          >
-            <AppText variant="footnote" tone="secondary" accessibilityRole="summary">
-              {`${count} ${count === 1 ? 'dítě' : count <= 4 ? 'děti' : 'dětí'}`}
-            </AppText>
-            <ChoiceGroup label="Řazení" options={SORT_OPTIONS} value={sort} onChange={setSort} />
-          </View>
+          count > 0 ? (
+            <View
+              style={{
+                paddingHorizontal: theme.screenMargin,
+                paddingTop: theme.space[2],
+                gap: theme.space[3],
+              }}
+            >
+              <AppText variant="footnote" tone="secondary" accessibilityRole="summary">
+                {`${count} ${count === 1 ? 'dítě' : count <= 4 ? 'děti' : 'dětí'}`}
+              </AppText>
+              <ChoiceGroup
+                label="Řazení"
+                layout="segmented"
+                options={SORT_OPTIONS}
+                value={sort}
+                onChange={setSort}
+              />
+            </View>
+          ) : null
         }
-        ListEmptyComponent={
-          <View style={{ paddingHorizontal: theme.screenMargin }}>
-            <EmptyState
-              icon={Users}
-              title={`Nikdo se jménem „${query.trim()}“ není.`}
-              text="Hledání nerozlišuje diakritiku. Zkuste příjmení nebo oddíl."
-            />
-          </View>
-        }
+        ListEmptyComponent={empty}
         renderItem={({ item }) =>
           item.type === 'header' ? (
             <SectionHeader title={item.title} />
@@ -262,6 +279,7 @@ export function ChildrenScreen({ camp }: { camp: LocalCamp }) {
               item={item}
               pending={pending.has(item.id)}
               highlighted={highlighted === item.id}
+              timeZone={camp.timezone}
               onPress={() => router.push({ pathname: '/children/[childId]', params: { childId: item.id } })}
             />
           )

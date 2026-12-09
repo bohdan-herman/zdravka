@@ -56,7 +56,15 @@ describe('childListItems (A7)', () => {
         age: 10,
         medicinesToday: true,
         departed: false,
+        departedAt: null,
       },
     ]);
+  });
+
+  // mi-M23: the row says *Odjezd {when}*, so it needs the instant, not only a flag.
+  it('keeps when a child left', () => {
+    const left = children.map((child) => ({ ...child, departedAt: '2026-07-14T08:30:00Z' }));
+    const [item] = childListItems(left, [], { sort: 'name', query: 'simo', today: '2026-07-15' });
+    expect(item).toMatchObject({ departed: true, departedAt: '2026-07-14T08:30:00Z' });
   });
 });
