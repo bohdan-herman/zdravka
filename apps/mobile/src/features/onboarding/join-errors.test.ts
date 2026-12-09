@@ -3,10 +3,7 @@ import { ApiRequestError, NetworkError } from '../../api/client';
 import { joinErrorText } from './JoinScreen';
 
 jest.mock('expo-camera', () => ({ CameraView: () => null, useCameraPermissions: () => [null, jest.fn()] }));
-jest.mock('expo-haptics', () => ({
-  notificationAsync: jest.fn(),
-  NotificationFeedbackType: { Success: 'success' },
-}));
+jest.mock('../../ui/haptics', () => ({ haptic: jest.fn() }));
 
 describe('joinErrorText', () => {
   it('explains an invalid invite without saying why (no oracle)', () => {
