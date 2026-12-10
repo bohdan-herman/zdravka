@@ -4,6 +4,7 @@ import {
   APK_SHA256,
   APK_SIZE,
   APK_URL,
+  DEMO_ANCHOR,
   REPO_URL,
   adrUrl,
 } from '../features/landing/links.ts';
@@ -103,7 +104,7 @@ export default function HomePage() {
               Stáhnout pro Android
             </a>
             <a
-              href="#rodice"
+              href={`#${DEMO_ANCHOR}`}
               className="inline-flex min-h-14 items-center justify-center whitespace-nowrap rounded-md border-(length:--zd-border-control) border-border-strong px-5 text-body font-semibold text-fg hover:bg-control-hover"
             >
               Vyzkoušet formulář rodiče
@@ -139,7 +140,7 @@ export default function HomePage() {
                   </a>
                 </li>
                 <li>
-                  <a className={`${link} flex min-h-12 items-center`} href="#rodice">
+                  <a className={`${link} flex min-h-12 items-center`} href={`#${DEMO_ANCHOR}`}>
                     Try the parent form in this browser — nothing to install
                   </a>
                 </li>

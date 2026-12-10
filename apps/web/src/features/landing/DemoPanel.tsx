@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Callout, DemoNotice } from '../../ui/form.tsx';
 import { DEMO_FAILURE_COPY, DemoError, createDemoParentLink, type DemoFailure } from './demo-api.ts';
-import { APK_URL } from './links.ts';
+import { APK_URL, DEMO_ANCHOR } from './links.ts';
 import { siteKeyFor } from './turnstile-key.ts';
 
 const SCRIPT_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
@@ -50,6 +50,18 @@ function loadTurnstile(): Promise<Turnstile> {
  * parent form in the same tab. The widget loads only on this page (CSP).
  */
 export function DemoPanel() {
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  // The landing links jump here (#vyzkouset); move focus to the card's
+  // heading so the jump is visible and screen readers land on the demo.
+  useEffect(() => {
+    const focusIfTarget = () => {
+      if (window.location.hash === `#${DEMO_ANCHOR}`) heading.current?.focus({ preventScroll: true });
+    };
+    focusIfTarget();
+    window.addEventListener('hashchange', focusIfTarget);
+    return () => window.removeEventListener('hashchange', focusIfTarget);
+  }, []);
   const container = useRef<HTMLDivElement>(null);
   const widget = useRef<{ api: Turnstile; id: string } | null>(null);
   const [token, setToken] = useState<string | null>(null);
@@ -106,9 +118,14 @@ export function DemoPanel() {
   }
 
   return (
-    <div className="flex flex-col gap-4 rounded-lg border border-border-subtle bg-raised p-5">
+    <div
+      id={DEMO_ANCHOR}
+      className="flex scroll-mt-6 flex-col gap-4 rounded-lg border border-border-subtle bg-raised p-5"
+    >
       <div>
-        <h3 className="text-title-3 text-fg">Vyzkoušejte si formulář rodiče</h3>
+        <h3 ref={heading} tabIndex={-1} className="text-title-3 text-fg focus-visible:outline-none">
+          Vyzkoušejte si formulář rodiče
+        </h3>
         <p className="text-footnote text-fg-secondary">
           Vytvoříme smyšlený tábor a dítě na 24 hodin. Žádné jméno ani e-mail nezadáváte.
         </p>

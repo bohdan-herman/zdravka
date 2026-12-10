@@ -139,3 +139,14 @@ test('the 404 page has its own title and a way home (mi-W2)', async ({ page }) =
   await expect(page).toHaveTitle('Stránka nenalezena · Zdravka');
   await expect(page.getByRole('link', { name: 'Zpět na úvod' })).toBeVisible();
 });
+
+test('the "try the parent form" links jump to the demo card and focus it', async ({ page }) => {
+  await stubTurnstile(page);
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Try the parent form in this browser — nothing to install' }).click();
+  await expect(page).toHaveURL(/#vyzkouset$/);
+  await expect(page.getByRole('heading', { name: 'Vyzkoušejte si formulář rodiče' })).toBeFocused();
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Vyzkoušet formulář rodiče' }).click();
+  await expect(page.getByRole('heading', { name: 'Vyzkoušejte si formulář rodiče' })).toBeFocused();
+});
