@@ -285,6 +285,9 @@ importers:
       expo-blur:
         specifier: 58.0.6
         version: 58.0.6(503fcce75d9e3b45779ce7491d168247)
+      expo-build-properties:
+        specifier: 58.0.12
+        version: 58.0.12(503fcce75d9e3b45779ce7491d168247)
       expo-camera:
         specifier: 58.0.14
         version: 58.0.14(94816b2346f8bea5af14cfc9d57f87ad)
@@ -4990,6 +4993,11 @@ packages:
       expo: '*'
       react: '*'
       react-native: '*'
+
+  expo-build-properties@58.0.12:
+    resolution: {integrity: sha512-Wrs1X1iz0kigrBBDs3qILxvXmANccvbsjpR937KqX0Qq7ON6ISk2uJyfz7Tb7/GFhDuJ6MAfW0jR+oryYdOhcg==}
+    peerDependencies:
+      expo: '*'
 
   expo-camera@58.0.14:
     resolution: {integrity: sha512-yEiMuJ2d7A+EqsP8rlGIvgaUzdk/rW9CXR6R7WKqludxU3H+JcSUbPC3ldr3ZpmaYlgXP3x+oOO9BfQy7yKK2A==}
@@ -13644,6 +13652,31 @@ snapshots:
       - expo-router
       - expo-symbols
       - react-dom
+      - react-native-gesture-handler
+      - react-native-reanimated
+      - react-native-safe-area-context
+      - react-native-screens
+      - react-native-worklets
+
+  expo-build-properties@58.0.12(503fcce75d9e3b45779ce7491d168247):
+    dependencies:
+      '@expo/schema-utils': 58.0.3
+      expo: 58.1.2(c212e7acff7781463170f9aaf8f5b5c1)
+      resolve-from: 5.0.0
+      semver: 7.8.6
+    transitivePeerDependencies:
+      - '@expo/dom-webview'
+      - '@expo/log-box'
+      - '@expo/metro-runtime'
+      - '@testing-library/react-native'
+      - expo-constants
+      - expo-font
+      - expo-linking
+      - expo-router
+      - expo-symbols
+      - react
+      - react-dom
+      - react-native
       - react-native-gesture-handler
       - react-native-reanimated
       - react-native-safe-area-context
