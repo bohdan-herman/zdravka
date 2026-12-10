@@ -6,6 +6,10 @@ import { colorsFor } from '@zdravka/tokens/native';
  * they apply to the Android builds from EAS. The code detects at runtime what
  * the binary provides (ADR-0012).
  */
+// Read in Node at build time (EAS), not inlined into the app bundle.
+const buildEnv = process.env as { GOOGLE_SERVICES_JSON?: string };
+const googleServicesFile = buildEnv.GOOGLE_SERVICES_JSON;
+
 const config: ExpoConfig = {
   name: 'Zdravka',
   slug: 'zdravka',
@@ -32,6 +36,10 @@ const config: ExpoConfig = {
     // Dose reminders (ADR-0009): SCHEDULE_EXACT_ALARM is user-granted, never USE_EXACT_ALARM.
     permissions: ['POST_NOTIFICATIONS', 'SCHEDULE_EXACT_ALARM'],
     blockedPermissions: ['android.permission.USE_EXACT_ALARM'],
+    // Remote push (ADR-0009, FCM V1): EAS provides google-services.json as the
+    // file environment variable GOOGLE_SERVICES_JSON; it is never committed.
+    // Without it the build has no FCM and push registration fails silently.
+    ...(googleServicesFile ? { googleServicesFile } : {}),
   },
   plugins: [
     'expo-router',

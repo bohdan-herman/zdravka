@@ -29,6 +29,23 @@ cd apps/mobile && eas credentials -p android
 # → production → Keystore → Download → store the .jks and the passwords in a password manager
 ```
 
+## Remote push (FCM V1, once, by the author)
+
+Push reaches only the APK and dev builds: Android Expo Go has no remote push.
+
+1. Firebase console → new project → add an Android app with the package
+   `io.github.bohdanherman.zdravka` → download `google-services.json`. Never
+   commit it (`.gitignore` covers it).
+2. Upload it to EAS as a file environment variable for every build profile:
+   `eas env:create --name GOOGLE_SERVICES_JSON --type file --value ./google-services.json --visibility secret --environment production --environment preview --environment development`
+   (`app.config.ts` reads it as `android.googleServicesFile`).
+3. Firebase → Project settings → Service accounts → generate a private key,
+   then `eas credentials -p android` → Google Service Account → FCM V1 →
+   upload that JSON. Keep the file in a password manager and delete the copy.
+4. Expo account → Access tokens → create a token for push, then type it into
+   `pnpm --filter @zdravka/api exec wrangler secret put EXPO_ACCESS_TOKEN --env preview`
+   (the same without `--env` for production). `off` disables remote push.
+
 ## Release (only with the author's yes)
 
 ```
