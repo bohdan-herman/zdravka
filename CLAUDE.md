@@ -11,8 +11,8 @@ offline-first mobile app.
 
 ## Status
 
-Stage: **M8 done** (2026-12-10), except the k6 run on the preview
-(`load/` is written; the run waits for the author's yes). M1–M8 are merged to
+Stage: **M8 done** (2026-12-10). k6 on the preview (`docs/perf/m8-load.md`):
+0 errors; sync p95 latency and CPU above the NFR — tuning is open. M1–M8 are merged to
 `main` (PR #8); the preview `zdravka-preview` is deployed with M1–M8 and the
 Neon `preview` branch is migrated; CI is green. Tests: unit, workerd,
 integration (RLS and tenant isolation), mobile and web e2e — all green; the

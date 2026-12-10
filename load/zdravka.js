@@ -119,6 +119,9 @@ function staffParams(token, name) {
 }
 
 function signIn() {
+  // Better Auth refuses an anonymous sign-in (403) while the request carries
+  // the session cookie of the previous one, so each account starts clean.
+  http.cookieJar().clear(BASE_URL);
   const res = http.post(`${BASE_URL}/api/auth/sign-in/anonymous`, '{}', {
     headers: { 'content-type': 'application/json' },
     tags: { endpoint: 'sign_in', name: 'sign_in' },

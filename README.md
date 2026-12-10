@@ -180,8 +180,10 @@ Measured numbers live in [`docs/perf/`](docs/perf/):
 - [Mobile JS bundle](docs/perf/m8-bundle.md): the Hermes bundle against its
   6 MiB budget.
 
-The k6 load test of the preview is in [`load/`](load/). It has not been run
-yet; its results will go to `docs/perf/m8-load.md`.
+- [Load test](docs/perf/m8-load.md): k6 against the preview, 50 virtual
+  phones and parent traffic for 5 minutes — 0 errors in 1,984 requests; the
+  p95 latency targets for sync are not met yet (pull 354 ms and push 531 ms
+  at the server, against 150 and 300 ms). Script in [`load/`](load/).
 
 ## Run it locally
 
@@ -233,8 +235,8 @@ CodeQL runs as its own workflow.
 ## Status and limits
 
 **Done:**
-- Milestones M0–M8 are complete, except the k6 run on the preview: the
-  script is ready in `load/`.
+- Milestones M0–M8 are complete. The k6 run on the preview passed on errors
+  and missed the sync latency targets; tuning is next.
 - The preview is deployed with M1–M8.
 - Migrations are applied to the Neon `preview` branch.
 
