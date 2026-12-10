@@ -114,7 +114,9 @@ test('a switched-off demo says so and offers no retry (mi-W14)', async ({ page }
   await page.goto('/#rodice');
   await page.getByRole('button', { name: 'Otevřít ukázkový formulář' }).click();
   await expect(page.getByRole('main').getByRole('alert')).toContainText('Ukázka formuláře je teď vypnutá.');
-  await expect(page.getByRole('link', { name: 'Pustit video' })).toBeVisible();
+  await expect(
+    page.getByRole('main').getByRole('alert').getByRole('link', { name: 'Stáhnout pro Android' }),
+  ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Otevřít ukázkový formulář' })).toHaveCount(0);
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations).toEqual([]);

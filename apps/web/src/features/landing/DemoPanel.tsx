@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Callout, DemoNotice } from '../../ui/form.tsx';
 import { DEMO_FAILURE_COPY, DemoError, createDemoParentLink, type DemoFailure } from './demo-api.ts';
-import { VIDEO_URL } from './links.ts';
+import { APK_URL } from './links.ts';
 
 /** Public site key; Cloudflare's always-pass test key when none is configured (local and e2e). */
 const CONFIGURED_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
@@ -135,8 +135,8 @@ export function DemoPanel() {
           {off ? (
             <>
               {' '}
-              <a href={VIDEO_URL} className="font-semibold underline">
-                Pustit video
+              <a href={APK_URL} className="font-semibold underline">
+                Stáhnout pro Android
               </a>
             </>
           ) : null}

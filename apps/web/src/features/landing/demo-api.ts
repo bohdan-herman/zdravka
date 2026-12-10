@@ -6,11 +6,11 @@ export type DemoFailure = 'turnstile' | 'cap' | 'quota' | 'off' | 'offline' | 's
 
 export const DEMO_FAILURE_COPY: Record<DemoFailure, string> = {
   turnstile: 'Ověření se nepovedlo. Zkuste to znovu.',
-  cap: 'Ukázek je dnes moc. Zkuste to zítra, nebo si pusťte video.',
+  cap: 'Ukázek je dnes moc. Zkuste to zítra, nebo si stáhněte aplikaci pro Android.',
   // M-2: the per-network daily limit (hashed IP), not the global cap.
   quota: 'Ukázek z této sítě je dnes moc. Zkuste to zítra.',
   // 04 § B4 *switched off*: retrying cannot help, so no retry (mi-W14).
-  off: 'Ukázka formuláře je teď vypnutá. Pusťte si video, nebo si stáhněte aplikaci pro Android.',
+  off: 'Ukázka formuláře je teď vypnutá. Stáhněte si aplikaci pro Android.',
   offline: 'Jste offline.',
   server: 'Ukázku se nepodařilo připravit. Zkuste to za chvíli.',
 };
