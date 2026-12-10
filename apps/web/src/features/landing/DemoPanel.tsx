@@ -4,13 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Button, Callout, DemoNotice } from '../../ui/form.tsx';
 import { DEMO_FAILURE_COPY, DemoError, createDemoParentLink, type DemoFailure } from './demo-api.ts';
 import { APK_URL } from './links.ts';
+import { siteKeyFor } from './turnstile-key.ts';
 
-/** Public site key; Cloudflare's always-pass test key when none is configured (local and e2e). */
-const CONFIGURED_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
-const SITE_KEY =
-  CONFIGURED_SITE_KEY !== undefined && CONFIGURED_SITE_KEY !== ''
-    ? CONFIGURED_SITE_KEY
-    : '1x00000000000000000000AA';
 const SCRIPT_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 
 type Turnstile = {
@@ -69,7 +64,7 @@ export function DemoPanel() {
         if (!active || !container.current || widget.current) return;
         setFailure(null);
         const id = api.render(container.current, {
-          sitekey: SITE_KEY,
+          sitekey: siteKeyFor(window.location.hostname),
           action: 'demo_parent_link',
           language: 'cs',
           callback: (value) => setToken(value),
