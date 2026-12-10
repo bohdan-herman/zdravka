@@ -10,9 +10,20 @@ const FAKE_TURNSTILE = `
     reset() { this.pass(); },
   };`;
 
-async function stubTurnstile(page: Page) {
+/** A stub that first asks the visitor (as a real managed challenge can), then passes. */
+const FAKE_TURNSTILE_INTERACTIVE = `
+  window.turnstile = {
+    render(el, opts) {
+      this.opts = opts;
+      setTimeout(() => opts['before-interactive-callback'](), 20);
+      return 'w1';
+    },
+    reset() {},
+  };`;
+
+async function stubTurnstile(page: Page, body = FAKE_TURNSTILE) {
   await page.route('https://challenges.cloudflare.com/**', (route) =>
-    route.fulfill({ contentType: 'text/javascript', body: FAKE_TURNSTILE }),
+    route.fulfill({ contentType: 'text/javascript', body }),
   );
 }
 
@@ -114,7 +125,9 @@ test('a switched-off demo says so and offers no retry (mi-W14)', async ({ page }
   await page.goto('/#rodice');
   await page.getByRole('button', { name: 'Otevřít ukázkový formulář' }).click();
   await expect(page.getByRole('main').getByRole('alert')).toContainText('Ukázka formuláře je teď vypnutá.');
-  await expect(page.getByRole('link', { name: 'Pustit video' })).toBeVisible();
+  await expect(
+    page.getByRole('main').getByRole('alert').getByRole('link', { name: 'Stáhnout pro Android' }),
+  ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Otevřít ukázkový formulář' })).toHaveCount(0);
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations).toEqual([]);
@@ -136,4 +149,35 @@ test('the 404 page has its own title and a way home (mi-W2)', async ({ page }) =
   await page.goto('/neexistuje');
   await expect(page).toHaveTitle('Stránka nenalezena · Zdravka');
   await expect(page.getByRole('link', { name: 'Zpět na úvod' })).toBeVisible();
+});
+
+test('the "try the parent form" links jump to the demo card and focus it', async ({ page }) => {
+  await stubTurnstile(page);
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Try the parent form in this browser — nothing to install' }).click();
+  await expect(page).toHaveURL(/#vyzkouset$/);
+  await expect(page.getByRole('heading', { name: 'Vyzkoušejte si formulář rodiče' })).toBeFocused();
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Vyzkoušet formulář rodiče' }).click();
+  await expect(page.getByRole('heading', { name: 'Vyzkoušejte si formulář rodiče' })).toBeFocused();
+});
+
+test('Turnstile stays invisible unless Cloudflare needs the visitor', async ({ page }) => {
+  await stubTurnstile(page);
+  await page.goto('/#vyzkouset');
+  const box = page.getByRole('group', { name: 'Ověření Cloudflare Turnstile' });
+  await expect(page.getByRole('button', { name: 'Otevřít ukázkový formulář' })).toBeEnabled();
+  await expect(box).toHaveAttribute('data-interactive', 'false');
+  expect((await box.boundingBox())?.height ?? 0).toBe(0);
+});
+
+test('a challenge that needs the visitor opens the widget and keeps the button disabled', async ({
+  page,
+}) => {
+  await stubTurnstile(page, FAKE_TURNSTILE_INTERACTIVE);
+  await page.goto('/#vyzkouset');
+  const box = page.getByRole('group', { name: 'Ověření Cloudflare Turnstile' });
+  await expect(box).toHaveAttribute('data-interactive', 'true');
+  await expect(page.getByRole('status')).toContainText('Potvrďte prosím, že nejste robot.');
+  await expect(page.getByRole('button', { name: 'Otevřít ukázkový formulář' })).toBeDisabled();
 });

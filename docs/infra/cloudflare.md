@@ -183,7 +183,11 @@ returns `{"ok":true,…}`.
   hostnames `zdravka.bohdan-herman.workers.dev` and
   `zdravka-preview.bohdan-herman.workers.dev`, mode *Managed*): its secret goes
   to `wrangler secret put TURNSTILE_SECRET_KEY [--env preview]`, its site key
-  (public) to `NEXT_PUBLIC_TURNSTILE_SITE_KEY` at web build time. With the
+  (public, `0x4AAAAAAGnjNHTmOXKcVncG`) is in
+  `apps/web/src/features/landing/turnstile-key.ts` and is chosen by hostname at
+  runtime, so a web build without env cannot ship the test key (it did once:
+  `check:bundle-secrets` rebuilds the web export). `NEXT_PUBLIC_TURNSTILE_SITE_KEY`
+  still overrides it. With the
   secret set to `off` the web demo answers 503; locally `.dev.vars` may hold
   Cloudflare's always-pass test secret `1x0000000000000000000000000000000AA`,
   which only `APP_ENV=development` accepts (M8, security L-2).

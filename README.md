@@ -244,9 +244,12 @@ CodeQL runs as its own workflow.
 In Expo Go, SQLCipher, the biometric lock, background tasks and remote push
 are unavailable. The app detects this and still works.
 
-**Android** is store-ready but not published. The signed APK release (M7.5),
-the checks on both phones and the Maestro flows are scheduled after M9, by
-the author's decision.
+**Android** is store-ready but not published on Google Play. The first APK
+is on GitHub: [v0.1.0-preview.1](https://github.com/bohdan-herman/zdravka/releases/tag/v0.1.0-preview.1)
+(147 MB, universal; it talks to the preview server). To install it, open the
+APK on the phone and allow your browser to *install unknown apps*; the
+SHA-256 is in the release notes. The full checks on both phones and the
+Maestro flows are scheduled after M9, by the author's decision.
 
 **M9 (optional)** ships to TestFlight, but only if the Apple account is
 bought.

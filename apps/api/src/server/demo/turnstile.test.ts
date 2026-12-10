@@ -40,4 +40,23 @@ describe('Turnstile siteverify (M7.2b, T-42)', () => {
       await verifyTurnstile({ ...input, strict: false }, answer({ success: true, hostname: 'example.com' })),
     ).toBe(true);
   });
+
+  it('logs why a check failed, with Cloudflare error codes and never the token or secret', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const secretInput = { ...input, secret: 'secret-value-123', token: 'token-value-456' };
+    await verifyTurnstile(secretInput, answer({ success: false, 'error-codes': ['invalid-input-response'] }));
+    await verifyTurnstile(
+      secretInput,
+      answer({ success: true, hostname: 'other.example', action: TURNSTILE_ACTION }),
+    );
+    const lines = warn.mock.calls.map((call) => String(call[0]));
+    warn.mockRestore();
+    expect(lines[0]).toContain('turnstile_failed');
+    expect(lines[0]).toContain('invalid-input-response');
+    expect(lines[1]).toContain('mismatch');
+    for (const line of lines) {
+      expect(line).not.toContain('secret-value-123');
+      expect(line).not.toContain('token-value-456');
+    }
+  });
 });

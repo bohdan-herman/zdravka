@@ -1,5 +1,13 @@
 import { DemoPanel } from '../features/landing/DemoPanel.tsx';
-import { APK_URL, REPO_URL, VIDEO_URL, adrUrl } from '../features/landing/links.ts';
+import {
+  APK_RELEASE_URL,
+  APK_SHA256,
+  APK_SIZE,
+  APK_URL,
+  DEMO_ANCHOR,
+  REPO_URL,
+  adrUrl,
+} from '../features/landing/links.ts';
 import { Wordmark } from '../ui/icon.tsx';
 import { SiteFooter } from '../ui/site.tsx';
 
@@ -96,15 +104,20 @@ export default function HomePage() {
               Stáhnout pro Android
             </a>
             <a
-              href="#rodice"
+              href={`#${DEMO_ANCHOR}`}
               className="inline-flex min-h-14 items-center justify-center whitespace-nowrap rounded-md border-(length:--zd-border-control) border-border-strong px-5 text-body font-semibold text-fg hover:bg-control-hover"
             >
               Vyzkoušet formulář rodiče
             </a>
           </div>
           <p className="text-footnote text-fg-secondary">
-            APK s otiskem SHA-256 v poznámkách k vydání. iPhone: video z reálného telefonu (aplikace běží v
-            Expo Go). Ukázkový projekt — všechna data jsou smyšlená.
+            APK pro Android, {APK_SIZE}. Před instalací povolte prohlížeči „Instalace neznámých aplikací“.
+            Otisk SHA-256 je v{' '}
+            <a className="underline" href={APK_RELEASE_URL}>
+              poznámkách k vydání
+            </a>
+            : <span className="break-all font-mono">{APK_SHA256}</span>. iPhone: aplikace běží jen v Expo Go.
+            Ukázkový projekt — všechna data jsou smyšlená.
           </p>
         </section>
 
@@ -127,16 +140,18 @@ export default function HomePage() {
                   </a>
                 </li>
                 <li>
-                  <a className={`${link} flex min-h-12 items-center`} href="#rodice">
+                  <a className={`${link} flex min-h-12 items-center`} href={`#${DEMO_ANCHOR}`}>
                     Try the parent form in this browser — nothing to install
                   </a>
                 </li>
-                <li>
-                  <a className={`${link} flex min-h-12 items-center`} href={VIDEO_URL}>
-                    Watch the iPhone video (the app runs in Expo Go)
-                  </a>
-                </li>
               </ul>
+              <p className="text-footnote text-fg-secondary">
+                Android APK, {APK_SIZE}; allow your browser to install unknown apps. SHA-256 in the{' '}
+                <a className="underline" href={APK_RELEASE_URL}>
+                  release notes
+                </a>
+                . On iPhone the app runs in Expo Go only.
+              </p>
               <p className="text-footnote text-fg-secondary">
                 A portfolio project. Demo data · not legal or medical advice.
               </p>

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { log } from '../../http/logger.ts';
 
 const SITEVERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 /** The widget's `data-action` on the landing page; checked on the answer. */
@@ -8,7 +9,14 @@ const SiteverifyResponse = z.object({
   success: z.boolean(),
   hostname: z.string().optional(),
   action: z.string().optional(),
+  'error-codes': z.array(z.string()).optional(),
 });
+
+/** Why a check failed, for the log: Cloudflare's error codes, never the token or secret. */
+function fail(reason: string, extra: Readonly<Record<string, string | boolean>> = {}): false {
+  log('warn', { event: 'turnstile_failed', reason, ...extra });
+  return false;
+}
 
 /**
  * Server-side Turnstile check (M7.2b, T-42). Tokens are single-use and
@@ -33,11 +41,17 @@ export async function verifyTurnstile(
       }),
     });
   } catch {
-    return false;
+    return fail('siteverify_unreachable');
   }
-  if (!response.ok) return false;
+  if (!response.ok) return fail('siteverify_http', { status: String(response.status) });
   const parsed = SiteverifyResponse.safeParse(await response.json().catch(() => null));
-  if (!parsed.success || !parsed.data.success) return false;
+  if (!parsed.success) return fail('siteverify_malformed');
+  if (!parsed.data.success) {
+    return fail('rejected', { errorCodes: (parsed.data['error-codes'] ?? []).join(',') || 'none' });
+  }
   if (!input.strict) return true;
-  return parsed.data.hostname === input.expectedHostname && parsed.data.action === TURNSTILE_ACTION;
+  const hostnameOk = parsed.data.hostname === input.expectedHostname;
+  const actionOk = parsed.data.action === TURNSTILE_ACTION;
+  if (hostnameOk && actionOk) return true;
+  return fail('mismatch', { hostnameOk, actionOk });
 }

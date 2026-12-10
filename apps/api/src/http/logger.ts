@@ -18,6 +18,12 @@ const ALLOWED_FIELDS = new Set([
   'errorName',
   'errorCode',
   'count',
+  // Turnstile siteverify failures: a fixed reason, Cloudflare's error-code
+  // vocabulary and two booleans — never the token or the secret.
+  'reason',
+  'errorCodes',
+  'hostnameOk',
+  'actionOk',
 ]);
 const MAX_STRING = 120;
 

@@ -3,14 +3,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button, Callout, DemoNotice } from '../../ui/form.tsx';
 import { DEMO_FAILURE_COPY, DemoError, createDemoParentLink, type DemoFailure } from './demo-api.ts';
-import { VIDEO_URL } from './links.ts';
+import { APK_URL, DEMO_ANCHOR } from './links.ts';
+import { siteKeyFor } from './turnstile-key.ts';
 
-/** Public site key; Cloudflare's always-pass test key when none is configured (local and e2e). */
-const CONFIGURED_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
-const SITE_KEY =
-  CONFIGURED_SITE_KEY !== undefined && CONFIGURED_SITE_KEY !== ''
-    ? CONFIGURED_SITE_KEY
-    : '1x00000000000000000000AA';
 const SCRIPT_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 
 type Turnstile = {
@@ -20,9 +15,11 @@ type Turnstile = {
       sitekey: string;
       action: string;
       language: string;
+      appearance: 'always' | 'execute' | 'interaction-only';
       callback: (token: string) => void;
       'expired-callback': () => void;
       'error-callback': () => void;
+      'before-interactive-callback': () => void;
     },
   ) => string;
   reset: (widgetId: string) => void;
@@ -55,10 +52,24 @@ function loadTurnstile(): Promise<Turnstile> {
  * parent form in the same tab. The widget loads only on this page (CSP).
  */
 export function DemoPanel() {
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  // The landing links jump here (#vyzkouset); move focus to the card's
+  // heading so the jump is visible and screen readers land on the demo.
+  useEffect(() => {
+    const focusIfTarget = () => {
+      if (window.location.hash === `#${DEMO_ANCHOR}`) heading.current?.focus({ preventScroll: true });
+    };
+    focusIfTarget();
+    window.addEventListener('hashchange', focusIfTarget);
+    return () => window.removeEventListener('hashchange', focusIfTarget);
+  }, []);
   const container = useRef<HTMLDivElement>(null);
   const widget = useRef<{ api: Turnstile; id: string } | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  // Invisible unless Cloudflare needs the visitor (appearance: interaction-only).
+  const [interactive, setInteractive] = useState(false);
   const [failure, setFailure] = useState<DemoFailure | null>(null);
   const [load, setLoad] = useState(0);
 
@@ -69,9 +80,11 @@ export function DemoPanel() {
         if (!active || !container.current || widget.current) return;
         setFailure(null);
         const id = api.render(container.current, {
-          sitekey: SITE_KEY,
+          sitekey: siteKeyFor(window.location.hostname),
           action: 'demo_parent_link',
           language: 'cs',
+          appearance: 'interaction-only',
+          'before-interactive-callback': () => setInteractive(true),
           callback: (value) => setToken(value),
           'expired-callback': () => setToken(null),
           'error-callback': () => setFailure('turnstile'),
@@ -111,17 +124,32 @@ export function DemoPanel() {
   }
 
   return (
-    <div className="flex flex-col gap-4 rounded-lg border border-border-subtle bg-raised p-5">
+    <div
+      id={DEMO_ANCHOR}
+      className="flex scroll-mt-6 flex-col gap-4 rounded-lg border border-border-subtle bg-raised p-5"
+    >
       <div>
-        <h3 className="text-title-3 text-fg">Vyzkoušejte si formulář rodiče</h3>
+        <h3 ref={heading} tabIndex={-1} className="text-title-3 text-fg focus-visible:outline-none">
+          Vyzkoušejte si formulář rodiče
+        </h3>
         <p className="text-footnote text-fg-secondary">
           Vytvoříme smyšlený tábor a dítě na 24 hodin. Žádné jméno ani e-mail nezadáváte.
         </p>
       </div>
-      <div ref={container} role="group" aria-label="Ověření Cloudflare Turnstile" className="min-h-16" />
+      {/* Collapsed while Turnstile decides invisibly; opens smoothly to the
+          widget's 65 px only when it asks the visitor, so nothing jumps. */}
+      <div
+        ref={container}
+        role="group"
+        aria-label="Ověření Cloudflare Turnstile"
+        data-interactive={interactive}
+        className={`overflow-hidden transition-[max-height] duration-200 ease-out motion-reduce:transition-none ${
+          interactive ? 'max-h-24' : 'max-h-0'
+        }`}
+      />
       {!token && !failure && !off ? (
         <p className="text-footnote text-fg-secondary" role="status">
-          Ověřuji…
+          {interactive ? 'Potvrďte prosím, že nejste robot.' : 'Ověřuji…'}
         </p>
       ) : null}
       {creating ? (
@@ -135,8 +163,8 @@ export function DemoPanel() {
           {off ? (
             <>
               {' '}
-              <a href={VIDEO_URL} className="font-semibold underline">
-                Pustit video
+              <a href={APK_URL} className="font-semibold underline">
+                Stáhnout pro Android
               </a>
             </>
           ) : null}
