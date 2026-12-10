@@ -10,9 +10,20 @@ const FAKE_TURNSTILE = `
     reset() { this.pass(); },
   };`;
 
-async function stubTurnstile(page: Page) {
+/** A stub that first asks the visitor (as a real managed challenge can), then passes. */
+const FAKE_TURNSTILE_INTERACTIVE = `
+  window.turnstile = {
+    render(el, opts) {
+      this.opts = opts;
+      setTimeout(() => opts['before-interactive-callback'](), 20);
+      return 'w1';
+    },
+    reset() {},
+  };`;
+
+async function stubTurnstile(page: Page, body = FAKE_TURNSTILE) {
   await page.route('https://challenges.cloudflare.com/**', (route) =>
-    route.fulfill({ contentType: 'text/javascript', body: FAKE_TURNSTILE }),
+    route.fulfill({ contentType: 'text/javascript', body }),
   );
 }
 
@@ -149,4 +160,24 @@ test('the "try the parent form" links jump to the demo card and focus it', async
   await page.goto('/');
   await page.getByRole('link', { name: 'Vyzkoušet formulář rodiče' }).click();
   await expect(page.getByRole('heading', { name: 'Vyzkoušejte si formulář rodiče' })).toBeFocused();
+});
+
+test('Turnstile stays invisible unless Cloudflare needs the visitor', async ({ page }) => {
+  await stubTurnstile(page);
+  await page.goto('/#vyzkouset');
+  const box = page.getByRole('group', { name: 'Ověření Cloudflare Turnstile' });
+  await expect(page.getByRole('button', { name: 'Otevřít ukázkový formulář' })).toBeEnabled();
+  await expect(box).toHaveAttribute('data-interactive', 'false');
+  expect((await box.boundingBox())?.height ?? 0).toBe(0);
+});
+
+test('a challenge that needs the visitor opens the widget and keeps the button disabled', async ({
+  page,
+}) => {
+  await stubTurnstile(page, FAKE_TURNSTILE_INTERACTIVE);
+  await page.goto('/#vyzkouset');
+  const box = page.getByRole('group', { name: 'Ověření Cloudflare Turnstile' });
+  await expect(box).toHaveAttribute('data-interactive', 'true');
+  await expect(page.getByRole('status')).toContainText('Potvrďte prosím, že nejste robot.');
+  await expect(page.getByRole('button', { name: 'Otevřít ukázkový formulář' })).toBeDisabled();
 });

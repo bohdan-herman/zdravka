@@ -15,9 +15,11 @@ type Turnstile = {
       sitekey: string;
       action: string;
       language: string;
+      appearance: 'always' | 'execute' | 'interaction-only';
       callback: (token: string) => void;
       'expired-callback': () => void;
       'error-callback': () => void;
+      'before-interactive-callback': () => void;
     },
   ) => string;
   reset: (widgetId: string) => void;
@@ -66,6 +68,8 @@ export function DemoPanel() {
   const widget = useRef<{ api: Turnstile; id: string } | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  // Invisible unless Cloudflare needs the visitor (appearance: interaction-only).
+  const [interactive, setInteractive] = useState(false);
   const [failure, setFailure] = useState<DemoFailure | null>(null);
   const [load, setLoad] = useState(0);
 
@@ -79,6 +83,8 @@ export function DemoPanel() {
           sitekey: siteKeyFor(window.location.hostname),
           action: 'demo_parent_link',
           language: 'cs',
+          appearance: 'interaction-only',
+          'before-interactive-callback': () => setInteractive(true),
           callback: (value) => setToken(value),
           'expired-callback': () => setToken(null),
           'error-callback': () => setFailure('turnstile'),
@@ -130,10 +136,20 @@ export function DemoPanel() {
           Vytvoříme smyšlený tábor a dítě na 24 hodin. Žádné jméno ani e-mail nezadáváte.
         </p>
       </div>
-      <div ref={container} role="group" aria-label="Ověření Cloudflare Turnstile" className="min-h-16" />
+      {/* Collapsed while Turnstile decides invisibly; opens smoothly to the
+          widget's 65 px only when it asks the visitor, so nothing jumps. */}
+      <div
+        ref={container}
+        role="group"
+        aria-label="Ověření Cloudflare Turnstile"
+        data-interactive={interactive}
+        className={`overflow-hidden transition-[max-height] duration-200 ease-out motion-reduce:transition-none ${
+          interactive ? 'max-h-24' : 'max-h-0'
+        }`}
+      />
       {!token && !failure && !off ? (
         <p className="text-footnote text-fg-secondary" role="status">
-          Ověřuji…
+          {interactive ? 'Potvrďte prosím, že nejste robot.' : 'Ověřuji…'}
         </p>
       ) : null}
       {creating ? (
