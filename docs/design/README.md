@@ -13,9 +13,9 @@ children and health data shown here are fictional.
 | [`02-design-system.md`](02-design-system.md) | Colour roles and contrast table, type scale, space, radius, elevation, motion, icons, native theme, Tailwind 4 |
 | [`03-components.md`](03-components.md) | Every component with anatomy, variants, states, gestures, keyboard, accessibility, platform variant |
 | [`04-screens.md`](04-screens.md) | Every screen: purpose, hierarchy, layouts per width, all states, microinteractions, copy, edge content |
-| [`05-native-platforms.md`](05-native-platforms.md) | Expo Go module matrix, iOS vs Android adaptation, haptics vocabulary, Expo Go vs APK differences |
+| [`05-native-platforms.md`](05-native-platforms.md) | Expo Go module matrix, iOS vs Android adaptation, haptics vocabulary, Expo Go vs APK differences, app icon and splash (§ 6, files in [`assets/app-icon/`](assets/app-icon/)) |
 | [`contrast.md`](contrast.md) | Generated WCAG contrast report for light, dark and "more contrast" |
-| [`reviews/`](reviews/) | Design reviews of built milestones: issues with severity, screenshots and fixes ([M0](reviews/2026-12-08-m0.md)) |
+| [`reviews/`](reviews/) | Design reviews of built milestones: issues with severity, screenshots and fixes ([M0](reviews/2026-12-08-m0.md), [M1–M7](reviews/2026-12-09-m1-m7.md)) |
 
 Tokens: [`../../packages/tokens/src/styles/tokens.css`](../../packages/tokens/src/styles/tokens.css)
 (single source) → Tailwind 4 `@theme` for the web and, via

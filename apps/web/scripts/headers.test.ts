@@ -1,7 +1,14 @@
 import { createHash } from 'node:crypto';
 import { COMMON_SECURITY_HEADERS } from '@zdravka/contracts';
 import { describe, expect, it } from 'vitest';
-import { buildHeadersFile, inlineScriptHashes, MAX_LINE, pageCsp, routeForHtmlFile } from './headers.ts';
+import {
+  buildHeadersFile,
+  inlineScriptHashes,
+  MAX_LINE,
+  pageCsp,
+  routeForHtmlFile,
+  TURNSTILE_ORIGIN,
+} from './headers.ts';
 
 const sha = (body: string) => `'sha256-${createHash('sha256').update(body, 'utf8').digest('base64')}'`;
 
@@ -78,5 +85,22 @@ describe('buildHeadersFile', () => {
   it('refuses a line over the Cloudflare limit', () => {
     const many = Array.from({ length: 60 }, (_, i) => `'sha256-${'x'.repeat(40)}${i}'`);
     expect(() => buildHeadersFile([], many)).toThrow(String(MAX_LINE));
+  });
+});
+
+describe('third-party origins (M7.2b)', () => {
+  it('lets only the landing page load Turnstile, as script and frame', () => {
+    const file = buildHeadersFile(
+      [
+        { route: '/', scriptHashes: [], thirdParty: [TURNSTILE_ORIGIN] },
+        { route: '/f', scriptHashes: [] },
+      ],
+      [],
+    );
+    expect(pageCsp([], [TURNSTILE_ORIGIN])).toContain(`script-src 'self' ${TURNSTILE_ORIGIN}`);
+    expect(pageCsp([], [TURNSTILE_ORIGIN])).toContain(`frame-src ${TURNSTILE_ORIGIN}`);
+    const formRule = file.split(/\n(?=\S)/).find((rule) => rule.startsWith('/f\n')) ?? '';
+    expect(formRule).not.toContain(TURNSTILE_ORIGIN);
+    expect(pageCsp([])).not.toContain('frame-src');
   });
 });

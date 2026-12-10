@@ -111,8 +111,13 @@ below is done automatically.
    and `localhost`; site key → `apps/web/.env`; secret →
    `npx wrangler secret put TURNSTILE_SECRET_KEY` (and `--env preview`).
 6. **Secrets** per environment: `BETTER_AUTH_SECRET` (32+ random bytes),
-   `LOG_HASH_SALT`, `EXPO_ACCESS_TOKEN` — typed into the `wrangler secret put`
-   prompt, never into chat.
+   `TURNSTILE_SECRET_KEY`, `EXPO_ACCESS_TOKEN` — typed into the `wrangler
+   secret put` prompt, never into chat. All three are in `secrets.required`
+   (top level and `env.preview`), so a deploy fails until each is set. The two
+   switchable ones take the value `off` to switch their feature off on purpose
+   (M8, security M-3). `TURNSTILE_SECRET_KEY` must be a real widget secret:
+   Cloudflare's test secrets are refused outside development (security L-2),
+   and the Worker then answers every request with a configuration error.
 7. **CI token**: a Cloudflare API token limited to this account with *Workers
    Scripts: Edit* and *Hyperdrive: Edit* only, stored as the GitHub secret
    `CLOUDFLARE_API_TOKEN`; `CLOUDFLARE_ACCOUNT_ID` as a GitHub variable.
@@ -132,8 +137,20 @@ returns `{"ok":true,…}`.
   `http://0.0.0.0:8787` (static pages + API, reachable from phones on the LAN).
   `apps/api/.dev.vars` (from `.dev.vars.example`) sets `APP_ENV=development`,
   the localhost URLs and `BETTER_AUTH_SECRET`.
-- `wrangler dev --test-scheduled` and `curl "http://localhost:8787/__scheduled?cron=0+2+*+*+*"`
-  to run the cron locally (from M6.5, when the scheduled handler exists).
+- Running the cron locally: `wrangler dev --test-scheduled` and
+  `curl "http://localhost:8787/__scheduled?cron=0+2+*+*+*"`. With the project
+  config, `/__scheduled` is answered by the static-assets 404 page (only `/api/*`
+  runs the Worker first), so the M8 check used a scratch copy of the config
+  without `assets` (outside the repo). Verified 2026-12-09: a due camp is purged
+  files first (R2 prefix, then rows and a `purge_log` row), a camp that is not due
+  stays, a second run purges nothing.
+- Switchable secrets locally (M8, security M-3): `secrets.required` lists
+  `BETTER_AUTH_SECRET`, `TURNSTILE_SECRET_KEY` and `EXPO_ACCESS_TOKEN`, so
+  `wrangler dev` loads all three from `.dev.vars` (a key missing from
+  `secrets.required` would be dropped silently). `.dev.vars.example` sets the
+  two switchable ones to `off`; put Cloudflare's always-pass test secret
+  `1x0000000000000000000000000000000AA` into `TURNSTILE_SECRET_KEY` to try the
+  web demo locally.
 - The Android dev client and Expo Go on the iPhone point
   `EXPO_PUBLIC_API_BASE_URL` at the Mac's LAN IP.
 
@@ -148,6 +165,28 @@ returns `{"ok":true,…}`.
   `RL_PARENT` in M5.4, `RL_DEMO` and `DEMO_DAILY_CAP` in M7.1, the Cron
   Trigger in M6.5, `LOG_HASH_SALT` with its first use. So the first preview
   deploy needs no R2 bucket.
+- **M5 (written 2026-12-09, not deployed):** `RL_PARENT` (namespace 3004 /
+  3014, 30 per 60 s, keyed by IP and by a prefix of the link hash) and `FILES`
+  (R2 `zdravka-files` / `zdravka-files-preview`, jurisdiction `eu`) moved
+  forward from M6.1 because parent uploads need `PUT /files/{id}`. **The next
+  deploy fails until the author creates both buckets** (§ 4 step 3).
+  `EXPO_ACCESS_TOKEN` switches remote push: `off` sends none (M8: required, see § 4 step 6).
+- **M6 (written 2026-12-09, not deployed):** the Cron Trigger `0 2 * * *` on
+  `zdravka` only (`"crons": []` on preview); its `scheduled` handler purges
+  camps due under the retention rule (R2 prefix first, then
+  `app.purge_camp`) and runs `app.housekeeping`. On preview run it by hand
+  with `wrangler dev --test-scheduled` (§ above).
+- **M7 (written 2026-12-09, not deployed):** `RL_DEMO` (namespace 3005 /
+  3015, 3 per 60 s, per network — IPv4 address or IPv6 /64 — and per user)
+  and `DEMO_DAILY_CAP` (300 / 100).
+  The web demo needs a Turnstile widget (dashboard → Turnstile → add widget,
+  hostnames `zdravka.bohdan-herman.workers.dev` and
+  `zdravka-preview.bohdan-herman.workers.dev`, mode *Managed*): its secret goes
+  to `wrangler secret put TURNSTILE_SECRET_KEY [--env preview]`, its site key
+  (public) to `NEXT_PUBLIC_TURNSTILE_SITE_KEY` at web build time. With the
+  secret set to `off` the web demo answers 503; locally `.dev.vars` may hold
+  Cloudflare's always-pass test secret `1x0000000000000000000000000000000AA`,
+  which only `APP_ENV=development` accepts (M8, security L-2).
 - The Hyperdrive ids in `wrangler.jsonc` are zero placeholders until the author
   creates the configs; a deploy with them fails at upload.
 - Before every deploy CI runs `pnpm check:bundle-secrets` (`wrangler deploy

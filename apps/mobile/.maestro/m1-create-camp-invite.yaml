@@ -1,0 +1,37 @@
+# M1 journey on the Android build (roadmap M1 tests): create a camp, open the
+# team, create a leader invite and see its QR code. Joining needs a second
+# phone's camera, which Maestro cannot drive; redemption is covered by
+# apps/api/src/routes/camps.integration.test.ts.
+#
+# Run (Android emulator or phone with the APK installed; deferred to after M9):
+#   maestro test apps/mobile/.maestro/m1-create-camp-invite.yaml
+# The phone needs a screen lock, otherwise the app asks for one first.
+appId: io.github.bohdanherman.zdravka
+name: M1 — create camp, invite a leader
+---
+- clearState
+- launchApp
+- runFlow:
+    when:
+      visible: Odemknout
+    commands:
+      - tapOn: Odemknout
+- tapOn: Založit tábor
+- tapOn: Vaše jméno
+- inputText: Tereza
+- tapOn: Název tábora
+- inputText: Bobří řeka 2026
+- hideKeyboard
+- tapOn: Založit
+- extendedWaitUntil:
+    visible: Tábor
+    timeout: 15000
+- tapOn: Pozvat do týmu
+- tapOn: Vedoucí
+- tapOn: Vytvořit pozvánku
+- extendedWaitUntil:
+    visible: Pozvánka pro vedoucího
+    timeout: 15000
+- assertVisible: 'QR kód pozvánky.*'
+- tapOn: Zrušit pozvánku
+- assertVisible: Pozvánka je zrušená. Kód už nefunguje.

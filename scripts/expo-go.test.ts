@@ -23,4 +23,10 @@ describe('expoGoViolations', () => {
       'expo-crypto: not versioned by the Expo SDK',
     ]);
   });
+
+  it('allows the build-only background task module, which the app loads behind a runtime check', () => {
+    expect(expoGoViolations([{ name: 'expo-background-task', native: true, versionedBySdk: true }])).toEqual(
+      [],
+    );
+  });
 });

@@ -11,13 +11,24 @@ offline-first mobile app.
 
 ## Status
 
-Stage: **M0 (foundation and spikes) built locally** on branch
-`feat/m0-foundation` (2026-12-08): workspace, CI, local Postgres 18 + first
-migration, Worker skeleton, Better Auth anonymous + bearer, static web export
-with CSP hashes, Expo app with runtime storage-mode detection. Waiting for the
-author: push, preview deploy (Worker secret, Hyperdrive), migrations on the
-Neon `preview` branch, EAS Android dev build, checks on both phones (roadmap
-M0.5–M0.8). Then M1.
+Stage: **M0 done** (merged to `main`, 2026-12-08): CI green, preview live at
+`zdravka-preview` with `/api/v1/health`, Neon `preview` migrated. The checks on
+both phones (EAS Android build, Expo Go on the iPhone, Maestro) are deferred to
+**after M9** by the author's decision.
+**Build-then-verify mode** (author's decision, 2026-12-09): M1–M7 are written
+in one go on branch `feat/build` — per milestone only `pnpm typecheck` and
+`pnpm lint`; tests are written but run in **M8**, together with CI, design
+review, security pass, migrations on Neon, deploy and load tests. Migrations
+reach only local Docker until then. Roadmap boxes mean "code written".
+Current: **M1–M7 written** (accounts, camps, RLS; sync; rounds and reminders;
+diary and body map; parent links, `/f` form, *Došlé*, departure board, Android
+push; documents, `/r` report, retention purge and device wipe; demo camps,
+landing with the Turnstile web demo, `/privacy`, store material).
+**M8 verification: tests green, review fixes applied** (design and security
+reviews of 2026-12-09, each with *Resolution* sections for parts 2 and 3:
+fixed and deferred, including the independent re-checks' findings).
+Still open in M8, each only with the author's yes: CI on GitHub, migrations on
+Neon `preview`, deploy, load tests.
 Release target: **store-ready, not published** — Android APK (GitHub Release)
 + an iPhone screen recording of the app in Expo Go. No TestFlight / Google Play (author's decision,
 2026-12-08). Optional M9 ships to TestFlight if the Apple account is bought.
@@ -80,6 +91,7 @@ pnpm dev:mobile                       # expo start (dev build); `pnpm --filter @
 pnpm lint && pnpm typecheck && pnpm format:check
 pnpm test                             # unit (Vitest, Node) + API in workerd + mobile (jest-expo)
 pnpm test:integration                 # API in workerd against Docker Postgres as zdravka_app (needs db:up + db:deploy)
+pnpm --filter @zdravka/web e2e        # Playwright (phone + desktop, axe, headers) against `pnpm dev:api`
 pnpm build                            # static export + Worker bundle (wrangler deploy --dry-run, nothing uploaded)
 pnpm check:bundle-secrets             # canary scan: no secret or env file in the Worker bundle or static assets
 pnpm check:expo-go                    # every native dependency of the app is part of Expo Go

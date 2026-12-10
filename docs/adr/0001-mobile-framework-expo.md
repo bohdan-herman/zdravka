@@ -135,6 +135,19 @@ native dependency is not in the allow-list of modules checked against React
 Native Directory's `expoGo` flag. Fonts (Atkinson Hyperlegible Next) are not
 loaded yet; the M0 diagnostics screen uses the system font.
 
+## M1 notes (2026-12-09)
+
+- The Expo Go allowlist in `scripts/expo-go.ts` now holds every native module
+  M1–M7 use, each checked against React Native Directory (`expoGo: true`) and
+  SDK 58's `bundledNativeModules.json`, plus `expo-symbols` for native tab
+  icons.
+- **One exception:** `expo-background-task` is not part of Expo Go. ADR-0009
+  already limits the background reminder window to the Android build, so it is
+  listed separately as build-only (`BUILD_ONLY_MODULES`); the app reaches it
+  through one module that checks `isRunningInExpoGo()` before a lazy
+  `require`, so Expo Go never loads it. The CI check still fails for any other
+  native module outside Expo Go.
+
 ## Links
 
 - [Expo SDK 58 changelog](https://expo.dev/changelog/sdk-58)

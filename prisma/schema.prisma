@@ -164,6 +164,7 @@ enum DoseStatus {
   refused
   absent // "not here": non-final, the slot stays open
   skipped // medic decided not to give it
+  undone // undo of a mistaken record: the slot is open again (latest record wins)
 
   @@map("dose_status")
   @@schema("public")
@@ -263,6 +264,7 @@ enum SyncAudience {
 
 enum AuditAction {
   document_read
+  document_uploaded
   report_viewed
   member_invited
   member_joined
@@ -270,6 +272,7 @@ enum AuditAction {
   member_revoked
   parent_link_created
   parent_link_revoked
+  report_birth_date_failed // wrong birth date at the report gate (H-2)
   session_revoked
   reports_published
   camp_closed
@@ -288,15 +291,15 @@ enum PurgeReason {
 
 /// Application profile; id equals auth.users.id. Created by a trigger on auth.users.
 model Profile {
-  id          String       @id @db.Uuid
-  user        User         @relation(fields: [id], references: [id], onDelete: Cascade)
-  displayName String       @default("") @map("display_name")
-  locale      String       @default("cs")
-  createdAt   DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt   DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
-  memberships CampMember[]
-  devices     Device[]
-  createdCamps Camp[]      @relation("CampCreatedBy")
+  id           String       @id @db.Uuid
+  user         User         @relation(fields: [id], references: [id], onDelete: Cascade)
+  displayName  String       @default("") @map("display_name")
+  locale       String       @default("cs")
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  memberships  CampMember[]
+  devices      Device[]
+  createdCamps Camp[]       @relation("CampCreatedBy")
 
   @@map("profiles")
   @@schema("public")
@@ -529,12 +532,19 @@ model ParentLink {
   childId     String    @map("child_id") @db.Uuid
   child       Child     @relation(fields: [campId, childId], references: [campId, id], onDelete: Cascade)
   tokenHash   Bytes     @unique @map("token_hash") // 32 bytes; never synced to devices
-  createdById String    @map("created_by_id") @db.Uuid
+  createdById String?   @map("created_by_id") @db.Uuid // null only for web-only demo links (M7)
   expiresAt   DateTime  @map("expires_at") @db.Timestamptz(6) // = camp purge date
   lastUsedAt  DateTime? @map("last_used_at") @db.Timestamptz(6)
   revokedAt   DateTime? @map("revoked_at") @db.Timestamptz(6)
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  // Report gate (H-2, N-3): written only by app.check_report_birth_date(); 5
+  // wrong birth dates within 24 h, or 10 in total, lock the report for good.
+  reportFailures      Int       @default(0) @map("report_failures")
+  reportFailuresSince DateTime? @map("report_failures_since") @db.Timestamptz(6)
+  reportFailuresTotal Int       @default(0) @map("report_failures_total")
+  reportLockedAt      DateTime? @map("report_locked_at") @db.Timestamptz(6)
 
   submissions ParentSubmission[]
   uploads     ChildDocument[]
@@ -685,6 +695,23 @@ model CampSyncCounter {
   seq    BigInt @default(0)
 
   @@map("camp_sync_counters")
+  @@schema("app")
+}
+
+/// Quota claims per network (security M-2, N-2): app and web demos, camp
+/// creations and anonymous sign-ups, counted per keyed hash of the caller's
+/// network (IPv4 address or IPv6 /64) over a rolling 24 h. Lives in schema
+/// app: only the SECURITY DEFINER app.claim_network_quota() reads and writes
+/// it, and it deletes rows older than 24 h. The raw IP is never stored.
+model NetworkClaim {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kind          String // 'demo' | 'camp' | 'sign_up' (CHECK in SQL)
+  requesterHash Bytes    @map("requester_hash") // HMAC-SHA-256(HKDF(secret), network), 32 bytes
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([kind, requesterHash, createdAt])
+  @@index([createdAt])
+  @@map("network_claims")
   @@schema("app")
 }
 

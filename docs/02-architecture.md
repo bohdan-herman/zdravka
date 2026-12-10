@@ -677,7 +677,7 @@ No server actions, no webhooks, no MCP server in this project.
 | Swipe lists (50 children, FlashList) | 60 fps, < 5 % dropped frames | Android GPU profiler / Perf Monitor |
 | Sync propagation, both apps foreground and online | ≤ 15 s p95 (≤ 5 s on Android with push hint) | Two-device scripted run |
 | Initial sync of the demo camp (~2,000 changes) | ≤ 5 s on Wi-Fi | Timer in dev build |
-| JS bundle (Hermes bytecode) | ≤ 5 MB | `expo export` size report in CI |
+| JS bundle (Hermes bytecode) | ≤ 6 MiB (raised from 5 MB in M8 by the author, see `docs/perf/m8-bundle.md`) | `expo export` size report in CI |
 | Universal APK | ≤ 80 MB | EAS artifact size |
 | Battery | No background polling; background task ≥ 15 min interval, OS-scheduled | Code review |
 | Offline coverage | Every medic and leader flow except: create camp, invite, parent link creation, document download not yet cached | Maestro airplane-mode flows |

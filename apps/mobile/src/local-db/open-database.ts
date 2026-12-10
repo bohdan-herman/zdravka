@@ -1,18 +1,21 @@
 import { drizzle, type ExpoSQLiteDatabase } from 'drizzle-orm/expo-sqlite';
 import { migrate } from 'drizzle-orm/expo-sqlite/migrator';
 import { isRunningInExpoGo } from 'expo';
-import { openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
-import { getOrCreateDatabaseKey } from './database-key';
+import { deleteDatabaseAsync, openDatabaseAsync, type SQLiteDatabase } from 'expo-sqlite';
+import { deleteDatabaseKey, getOrCreateDatabaseKey } from './database-key';
 import migrations from './migrations/migrations';
 import * as schema from './schema';
 import { decideStorageMode } from './storage-mode';
 
 export const DATABASE_NAME = 'zdravka.db';
 
+export type LocalDb = ExpoSQLiteDatabase<typeof schema>;
+
 export type LocalDatabase = {
   mode: 'encrypted' | 'demo-unencrypted';
   cipherVersion: string | null;
-  db: ExpoSQLiteDatabase<typeof schema>;
+  db: LocalDb;
+  sqlite: SQLiteDatabase;
 };
 
 export type OpenDatabaseResult = { status: 'ready'; database: LocalDatabase } | { status: 'blocked' };
@@ -31,7 +34,8 @@ async function readCipherVersion(sqlite: SQLiteDatabase): Promise<string | null>
  * fails here, not later). Then the Drizzle migrations run.
  */
 export async function openLocalDatabase(): Promise<OpenDatabaseResult> {
-  const sqlite = await openDatabaseAsync(DATABASE_NAME);
+  // The change listener lets screens re-render on local writes (`useLiveQuery`).
+  const sqlite = await openDatabaseAsync(DATABASE_NAME, { enableChangeListener: true });
   const cipherVersion = await readCipherVersion(sqlite);
   const mode = decideStorageMode({ cipherVersion, isExpoGo: isRunningInExpoGo() });
 
@@ -47,5 +51,15 @@ export async function openLocalDatabase(): Promise<OpenDatabaseResult> {
 
   const db = drizzle(sqlite, { schema });
   await migrate(db, migrations);
-  return { status: 'ready', database: { mode, cipherVersion, db } };
+  return { status: 'ready', database: { mode, cipherVersion, db, sqlite } };
+}
+
+/**
+ * Destroys everything health-related on the device (ADR-0012 § 8): the
+ * database file and its key. The caller removes the session token.
+ */
+export async function destroyLocalDatabase(database: LocalDatabase): Promise<void> {
+  await database.sqlite.closeAsync();
+  await deleteDatabaseAsync(DATABASE_NAME);
+  await deleteDatabaseKey();
 }

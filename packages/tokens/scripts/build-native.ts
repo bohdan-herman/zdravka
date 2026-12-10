@@ -209,6 +209,7 @@ const theme = {
   iconStroke: px(val('--zd-icon-stroke')),
   radius: pick(/^--zd-radius-(sm|md|lg|full)$/),
   borderWidth: {
+    container: px(val('--zd-border-container')),
     control: px(val('--zd-border-control')),
     focus: px(val('--zd-focus-width')),
     focusOffset: px(val('--zd-focus-offset')),

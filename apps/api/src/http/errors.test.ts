@@ -2,6 +2,7 @@ import { ApiErrorBody } from '@zdravka/contracts';
 import { createExecutionContext, env } from 'cloudflare:test';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Prisma } from '../generated/prisma/client.ts';
 import { ApiError, notFound, onError } from './errors.ts';
 import { requestId } from './request-id.ts';
 import type { AppEnv } from './types.ts';
@@ -46,5 +47,18 @@ describe('onError', () => {
     const line = logged.mock.calls.map((args) => String(args[0])).join('\n');
     expect(line).toContain('"errorCode":"23505"');
     expect(line).not.toContain('petra');
+  });
+
+  it('answers a timed-out transaction (P2028) with a retryable 503, not 500', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const error = new Prisma.PrismaClientKnownRequestError('Transaction already closed', {
+      code: 'P2028',
+      clientVersion: '7',
+    });
+
+    const { res, text } = await call(appThrowing(error));
+
+    expect(res.status).toBe(503);
+    expect(JSON.parse(text)).toEqual({ error: { code: 'unavailable', message: 'Try again shortly' } });
   });
 });

@@ -1,4 +1,5 @@
 import type { ExpoConfig } from 'expo/config';
+import { colorsFor } from '@zdravka/tokens/native';
 
 /**
  * iOS runs only in Expo Go (ADR-0001), where config plugins have no effect;
@@ -13,16 +14,52 @@ const config: ExpoConfig = {
   version: '0.1.0',
   orientation: 'portrait',
   userInterfaceStyle: 'automatic',
+  // App icon, splash and notification icon: docs/design/05-native-platforms.md § 6.
+  icon: './assets/icon.png',
   ios: {
     bundleIdentifier: 'io.github.bohdanherman.zdravka',
     supportsTablet: true,
   },
   android: {
     package: 'io.github.bohdanherman.zdravka',
+    adaptiveIcon: {
+      foregroundImage: './assets/adaptive-icon-foreground.png',
+      monochromeImage: './assets/adaptive-icon-monochrome.png',
+      backgroundColor: colorsFor('light').accentSolid,
+    },
     // Health data must not leave the device through Android backups (T-05).
     allowBackup: false,
+    // Dose reminders (ADR-0009): SCHEDULE_EXACT_ALARM is user-granted, never USE_EXACT_ALARM.
+    permissions: ['POST_NOTIFICATIONS', 'SCHEDULE_EXACT_ALARM'],
+    blockedPermissions: ['android.permission.USE_EXACT_ALARM'],
   },
-  plugins: ['expo-router', ['expo-sqlite', { useSQLCipher: true }]],
+  plugins: [
+    'expo-router',
+    ['expo-sqlite', { useSQLCipher: true }],
+    'expo-font',
+    [
+      'expo-splash-screen',
+      {
+        image: './assets/splash-icon.png',
+        backgroundColor: colorsFor('light').bgCanvas,
+        dark: { image: './assets/splash-icon-dark.png', backgroundColor: colorsFor('dark').bgCanvas },
+        imageWidth: 160,
+      },
+    ],
+    '@react-native-community/datetimepicker',
+    ['expo-notifications', { icon: './assets/notification-icon.png', color: colorsFor('light').accentSolid }],
+    [
+      'expo-camera',
+      {
+        cameraPermission: 'Zdravka používá fotoaparát ke skenování pozvánky do týmu a k focení dokladů.',
+        recordAudioAndroid: false,
+      },
+    ],
+    [
+      'expo-local-authentication',
+      { faceIDPermission: 'Zdravka se odemyká obličejem, aby zdravotní údaje dětí neviděl nikdo cizí.' },
+    ],
+  ],
   extra: {
     // EAS project (Android builds); not a secret.
     eas: { projectId: '1f342a2b-5dcd-48a2-a7d9-379f9a1b782b' },

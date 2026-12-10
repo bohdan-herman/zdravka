@@ -1,0 +1,1 @@
+ALTER TABLE `parent_links` ADD `report_locked_at` text;

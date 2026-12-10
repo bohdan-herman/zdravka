@@ -1,11 +1,9 @@
-import { Stack } from 'expo-router';
-import { DiagnosticsScreen } from '../src/features/diagnostics/DiagnosticsScreen';
+import { Redirect } from 'expo-router';
+import { useCurrentCamp } from '../src/features/camp/useCurrentCamp';
 
+/** Onboarding until the device holds a camp, then the tabs. */
 export default function Index() {
-  return (
-    <>
-      <Stack.Screen options={{ title: 'Diagnostika' }} />
-      <DiagnosticsScreen />
-    </>
-  );
+  const { camp, loaded } = useCurrentCamp();
+  if (!loaded) return null;
+  return <Redirect href={camp ? '/today' : '/welcome'} />;
 }

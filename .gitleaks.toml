@@ -1,0 +1,30 @@
+# gitleaks configuration: the default rules, plus narrow exceptions to the
+# generic-api-key rule for test fixtures it mistakes for secrets. Each entry
+# allows one exact value in named test files only (condition AND): the rule
+# still applies everywhere else, and to any other value in these files.
+# (A top-level [[allowlists]] entry with paths skips whole files whatever its
+# condition, so the exceptions live on the rule.)
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "generic-api-key"
+
+[[rules.allowlists]]
+description = "Fictional HMAC secret of the network-key unit tests; never deployed (the real one is BETTER_AUTH_SECRET in .dev.vars / wrangler secret)"
+condition = "AND"
+regexTarget = "secret"
+regexes = ['''^test-secret-that-is-long-enough-1234567890$''']
+paths = [
+  '''(^|/)apps/api/src/server/security/network-key\.test\.ts$''',
+  # Removed in 54b4427; still in the history the CI scan reads.
+  '''(^|/)apps/api/src/server/demo/requester\.test\.ts$''',
+]
+
+[[rules.allowlists]]
+description = "R2 object key of another camp in the purge unit test's fake bucket: a path, not a credential"
+condition = "AND"
+regexTarget = "secret"
+regexes = ['''^camps/b/children/c/1$''']
+paths = ['''(^|/)apps/api/src/server/retention/purge\.test\.ts$''']

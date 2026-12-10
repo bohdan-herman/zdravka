@@ -5,12 +5,48 @@ import { z } from 'zod';
  * nowhere else; a missing or weak secret fails the request with a generic 500
  * instead of running with a default.
  */
-const RuntimeConfig = z.object({
-  APP_ENV: z.enum(['development', 'preview', 'production']),
-  PUBLIC_BASE_URL: z.url({ protocol: /^https?$/ }),
-  BETTER_AUTH_URL: z.url({ protocol: /^https?$/ }),
-  BETTER_AUTH_SECRET: z.string().min(32),
-});
+/**
+ * A secret that may switch its feature off. Deployed Workers must set it
+ * (`secrets.required`, M-3), so "off" is a decision: the value `off` or an
+ * empty value means the feature is off.
+ */
+const switchableSecret = z.preprocess(
+  (value) => (value === '' || value === 'off' ? undefined : value),
+  z.string().min(20).optional(),
+);
+
+/**
+ * Cloudflare's published Turnstile test secrets (`1x…AA` always passes,
+ * `2x…AA` always fails, `3x…AA` "token spent"). Matched by shape, so the
+ * values themselves never sit in the bundle the canary scan checks.
+ */
+const TURNSTILE_TEST_SECRET = /^[123]x0{31}AA$/;
+
+export function isTurnstileTestSecret(secret: string): boolean {
+  return TURNSTILE_TEST_SECRET.test(secret);
+}
+
+const RuntimeConfig = z
+  .object({
+    APP_ENV: z.enum(['development', 'preview', 'production']),
+    PUBLIC_BASE_URL: z.url({ protocol: /^https?$/ }),
+    BETTER_AUTH_URL: z.url({ protocol: /^https?$/ }),
+    BETTER_AUTH_SECRET: z.string().min(32),
+    /** ADR-0009: Expo Push "enhanced security" token; `off` switches Android push off. */
+    EXPO_ACCESS_TOKEN: switchableSecret,
+    /** M7.2b: `off` switches the web demo off (`POST /public/demo-parent-link` answers 503). */
+    TURNSTILE_SECRET_KEY: switchableSecret,
+    /** Demo camps per rolling 24 h (T-42). */
+    DEMO_DAILY_CAP: z.coerce.number().int().min(0).max(10_000).default(300),
+  })
+  // L-2: a test secret makes Turnstile pass for anyone, so a deployed Worker refuses it.
+  .refine(
+    (config) =>
+      config.APP_ENV === 'development' ||
+      config.TURNSTILE_SECRET_KEY === undefined ||
+      !isTurnstileTestSecret(config.TURNSTILE_SECRET_KEY),
+    { path: ['TURNSTILE_SECRET_KEY'], message: 'a Turnstile test secret outside development' },
+  );
 export type RuntimeConfig = z.infer<typeof RuntimeConfig>;
 
 export class ConfigError extends Error {

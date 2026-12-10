@@ -16,6 +16,7 @@
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "@zdravka/contracts": "workspace:*",
+    "@zdravka/domain": "workspace:*",
     "better-auth": "1.7.30",
     "hono": "4.13.23",
     "pg": "8.23.1",
@@ -24,6 +25,7 @@
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.10.4",
     "@types/pg": "8.23.1",
+    "fast-check": "4.11.0",
     "wrangler": "4.171.1"
   }
 }

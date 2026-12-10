@@ -4,9 +4,12 @@
 -- section into Prisma migrations (`prisma migrate dev --create-only`, ADR-0005),
 -- tests every policy, then archives this file.
 --
--- STATUS (M0): §§ 1–2 are migrated in prisma/migrations/20261208144919_init
--- (app.camp_sync_counters is now a Prisma model in schema "app"). §§ 3–8 move
--- into migrations in M1.2; this file is then archived.
+-- STATUS (M1, 2026-12-09): §§ 1–2 are migrated in 20261208144919_init
+-- (app.camp_sync_counters is a Prisma model in schema "app"); §§ 3–5, 7a and 8
+-- in 20261209090000_m1_rls_baseline (camps_creator_ck dropped, see ADR-0004 §
+-- M1 outcome). Still to move: § 6 change capture (M2.2), § 7b
+-- resolve_parent_link (M5.4), §§ 7c–e purge and housekeeping (M6.5), § 7f
+-- provision_demo_camp (M7.1). The file is archived once all are migrated.
 --
 -- Target: Neon Postgres 18. Nothing here depends on 18-only features: it uses
 -- gen_random_uuid() (core since 13), num_nonnulls(), cardinality(), SECURITY

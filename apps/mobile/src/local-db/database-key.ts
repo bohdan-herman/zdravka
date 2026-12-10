@@ -25,3 +25,8 @@ export async function getOrCreateDatabaseKey(): Promise<string> {
   await SecureStore.setItemAsync(KEY_NAME, key, DATABASE_KEY_OPTIONS);
   return key;
 }
+
+/** *Odhlásit* / *Smazat účet*: without the key the old database file is unreadable (ADR-0012 § 8). */
+export function deleteDatabaseKey(): Promise<void> {
+  return SecureStore.deleteItemAsync(KEY_NAME, DATABASE_KEY_OPTIONS);
+}

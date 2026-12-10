@@ -167,6 +167,60 @@ Consequences:
 
 The spike route was removed after this measurement.
 
+## M1 outcome (2026-12-09, code phase)
+
+Written in the build-then-verify mode (roadmap note): the code and its tests
+exist; the tests run in M8.
+
+- **RLS baseline migration** `20261209090000_m1_rls_baseline`: the helper
+  functions of `db/rls.sql` §3–5 (`app.current_user_id`, `member_camp_ids`,
+  `medic_camp_ids`, `parent_scope`, `visible_profile_ids`, all `SECURITY
+  DEFINER` with `search_path = ''`), the profile triggers, append-only and
+  same-camp triggers, `app.create_camp` and `app.redeem_invite` (§7a), and
+  ENABLE + FORCE with every policy of §8 on all 17 `public` tables. Deferred
+  to their milestones: change capture §6 (M2.2), `resolve_parent_link` §7b
+  (M5.4), purge and housekeeping §7c–e (M6.5), demo provisioning §7f (M7.1).
+- `camps_creator_ck` was dropped: `created_by_id` is `ON DELETE SET NULL`, so
+  the check made account deletion (US-22) impossible for any camp creator.
+- Prisma's global `omit` hides `camp_invites.token_hash` and
+  `parent_links.token_hash` from every query result.
+- **Policies first, RLS second:** `server/auth/policies.ts` is a deny-by-default
+  action matrix per role; every camp route calls `authorize()` inside the
+  request transaction and answers 403 alike for "not a member", "revoked" and
+  "no such camp" (no existence oracle).
+- **CPU:** see [`../perf/m1-cpu.md`](../perf/m1-cpu.md). The per-request cost
+  measured on the preview is the cold-isolate instantiation of the Prisma
+  query compiler, not Better Auth (0.25 ms to build and resolve a session), so
+  the Better Auth instance stays per request and is **not** cached per isolate
+  (this replaces the M0 note above).
+- **Batching (M2.3, binding):** `POST /sync/push` must not insert row by row.
+  Within the one push transaction, mutations are grouped per table and written
+  with one multi-row statement per table (`createMany` or a tagged
+  `INSERT … SELECT FROM unnest(…)`); per-mutation savepoints are used only for
+  versioned updates that can conflict. Target: ≤ 5 database round trips for a
+  push of 50 inserts (≈ 25 ms each on the preview).
+
+### M2 outcome (2026-12-09, code written; measured in M8)
+
+- **Round trips are constant, not ≤ 5.** The push as built takes a fixed
+  number of round trips regardless of batch size — ≈ 8–10 for any push up to
+  100 mutations: the actor `set_config`, the stored-results lookup in
+  `applied_mutations`, one `UNION` query for every referenced row, the
+  `push_group` savepoint, one statement per single-writer row
+  (`createMany … skipDuplicates` for new rows, `updateMany … WHERE version`
+  per edit), one `createManyAndReturn` per append-only table, and one
+  `createMany` for the results. At ≈ 25 ms each that is ≈ 200–250 ms of
+  database time, within the M2 budget (push of 50 ≤ 300 ms p95). The "≤ 5"
+  above assumed inserts only; versioned edits and idempotency need their own
+  statements. Each child or plan edit is one statement, so a push of many
+  edits grows by one round trip per edit — rare (medic edits), and bounded by
+  100.
+- **Poison mutations:** if the grouped fast path hits an unforeseen statement
+  error, the group savepoint is rolled back and the mutations are applied one
+  by one under `push_one` savepoints; the failing one is answered `invalid`
+  and logged without its payload, so one bad mutation never blocks a device's
+  outbox.
+
 ## Links
 
 - [Prisma v7 transactions](https://www.prisma.io/docs/orm/v7/prisma-client/queries/transactions)

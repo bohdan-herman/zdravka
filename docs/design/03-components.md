@@ -304,7 +304,7 @@ skeleton.
 | Action (online-only) | Toast with retry, the input kept | *Odkaz se nepodařilo vytvořit, telefon je offline. [Zkusit znovu]* |
 | Sync item | Entry in *Problémy se synchronizací* with what happened and what to do | *Úprava léku Zyrtec se nedala uložit — mezitím ho změnila Tereza. Vaše verze je uložená tady. [Použít znovu] [Zahodit]* |
 | Screen, recoverable | Empty-state layout with *Zkusit znovu* | *Zprávu se nepodařilo načíst. Zkontrolujte připojení a zkuste to znovu.* |
-| Screen, unrecoverable | Same layout, the way out instead of retry | *Tento tábor už neexistuje. Data se po 6 měsících podle zákona smazala.* |
+| Screen, unrecoverable | Same layout, the way out instead of retry; the icon is `text-secondary` (as in A17) — `accent-text` stays for empty states, where the icon invites an action | *Tento tábor už neexistuje. Data se po 6 měsících podle zákona smazala.* |
 Never *Něco se pokazilo* alone; always the cause in plain words and the next
 step [S46].
 
@@ -380,6 +380,7 @@ no paging. No numbered pagination anywhere.
 | Counts | ICU plural | `1 dítě`, `3 děti`, `46 dětí` |
 | Phone | `+420 777 123 456`, tabular | |
 | Big numbers | narrow no-break space | `1 234` |
+| Spacing inside dates and times | no-break space (U+00A0) between day, month and year, and between a date and its time, so `11. 7. 2026` never breaks across lines | `v sobotu 11. 7.` |
 All times are camp time zone (ADR-0008), labelled only when the device zone
 differs (*7:30 (čas tábora)*). Money does not occur.
 

@@ -1,0 +1,1 @@
+ALTER TABLE `camps` ADD `user_id` text;
