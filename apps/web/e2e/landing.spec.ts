@@ -181,3 +181,20 @@ test('a challenge that needs the visitor opens the widget and keeps the button d
   await expect(page.getByRole('status')).toContainText('Potvrďte prosím, že nejste robot.');
   await expect(page.getByRole('button', { name: 'Otevřít ukázkový formulář' })).toBeDisabled();
 });
+
+test('back from the demo form, the card starts over with a fresh token', async ({ page }) => {
+  await stubTurnstile(page);
+  let calls = 0;
+  await page.route('**/api/v1/public/demo-parent-link', () => {
+    calls += 1; // never answered: the page is "leaving" while it waits
+  });
+  await page.goto('/#vyzkouset');
+  const open = page.getByRole('button', { name: 'Otevřít ukázkový formulář' });
+  await open.click();
+  await expect(page.getByText('Připravuji smyšlený tábor…')).toBeVisible();
+  // What a back/forward-cache restore delivers to the page.
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+  await expect(page.getByText('Připravuji smyšlený tábor…')).toHaveCount(0);
+  await expect(open).toBeEnabled();
+  expect(calls).toBe(1);
+});

@@ -106,6 +106,21 @@ export function DemoPanel() {
     return () => window.removeEventListener('online', again);
   }, [failure]);
 
+  // Back from the demo form, the browser may restore this page from its
+  // back/forward cache, frozen mid-"Připravuji…" with a spent token. Start
+  // the card over: idle button, fresh Turnstile token for the next click.
+  useEffect(() => {
+    const restart = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      setCreating(false);
+      setFailure(null);
+      setToken(null);
+      if (widget.current) widget.current.api.reset(widget.current.id);
+    };
+    window.addEventListener('pageshow', restart);
+    return () => window.removeEventListener('pageshow', restart);
+  }, []);
+
   const off = failure === 'off';
 
   async function open() {
