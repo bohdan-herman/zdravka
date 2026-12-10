@@ -273,12 +273,18 @@ keys + axe.
 **Goal:** prove the claims with numbers and make the repository reviewable in
 five minutes.
 
-- [ ] M8.1 Security pass: every threat-model item verified, `docs/security/checklist.md` (ASVS 5.0 L2) complete, dependency audit, secrets scan of history
-- [ ] M8.2 k6 load test on preview (with the author's OK): 50 virtual devices + departure spike, 20 req/s for 10 min, p95 ≤ 300 ms, errors < 0.5 %; results in `docs/perf/load-test.md`; Neon CU-hours checked after
+- [x] M8.1 Security pass: every threat-model item verified, `docs/security/checklist.md` (ASVS 5.0 L2) complete, dependency audit, secrets scan of history
+  — *done 2026-12-09/10:* security review of M1–M7 with fixes and independent re-checks (`docs/security/reviews/2026-12-09-m1-m7.md`, *Resolution* parts 2 and 3); QA CRUD/RLS matrix and its 13 bugs fixed (`docs/qa/crud-and-filters.md`); gitleaks over the full history and `npm audit` in CI; CodeQL workflow.
+- [x] M8.2 k6 load test on preview (with the author's OK): 50 virtual devices + departure spike, 20 req/s for 10 min, p95 ≤ 300 ms, errors < 0.5 %; results in `docs/perf/load-test.md`; Neon CU-hours checked after
+  — *run 2026-12-10, results in `docs/perf/m8-load.md`:* 1,984 requests, 0 errors; server p95 pull 354 ms / push 531 ms and pull CPU p95 148 ms miss the targets (tuning open); 20 req/s not attempted from one network. Script: `load/zdravka.js` + `load/README.md` (k6 2.4.0 in Docker; 50 phones pulling every 15 s and pushing a round of 50 doses every 60 s, parent `/f` + context and `/r` + report, health). With the M8 rate limits and quotas left on, one machine (one network) stays under `RL_API` and `RL_PARENT`, so the 20 req/s target needs several networks; the run is 5 minutes. Results go to `docs/perf/m8-load.md`.
 - [ ] M8.3 Accessibility: axe on all web pages, Lighthouse CI budgets, manual VoiceOver (iPhone, Expo Go) and TalkBack pass on hero screens, dynamic type at 200 %, reduced motion
+  — *web part done:* axe in the Playwright suites of `/`, `/f` and `/r` (phone and desktop), design review of all web pages. **Deferred:** Lighthouse CI against the preview, and the VoiceOver / TalkBack / dynamic-type pass on the phones, which goes with the phone checks after M9 (author's decision).
 - [ ] M8.4 Mobile performance: cold start (10 runs), 60 fps checks, bundle and APK size, on the Android release build only (Expo Go numbers are not representative); results in `docs/perf/mobile.md`
+  — *bundle done:* Hermes bundle measured and budgeted in CI (`docs/perf/m8-bundle.md`, 6 MiB by the author's decision). **Deferred to after M9** with the APK (M7.5): cold start, frame rate and APK size.
 - [ ] M8.5 48 h airplane-mode reminder soak on Android (APK) + iPhone (Expo Go) (scheduled vs fired log)
-- [ ] M8.6 README: hero GIF, 90 s video, APK link, iPhone video, problem and solution, architecture diagram, key ADRs, security and performance sections with measured numbers, local setup in ≤ 5 commands, tests, "How this was built" (agent pipeline and human gates), "How this maps to AWS", what's next
+  — **deferred to after M9** with the phone checks and Maestro flows (author's decision).
+- [x] M8.6 README: hero GIF, 90 s video, APK link, iPhone video, problem and solution, architecture diagram, key ADRs, security and performance sections with measured numbers, local setup in ≤ 5 commands, tests, "How this was built" (agent pipeline and human gates), "How this maps to AWS", what's next
+  — *done 2026-12-10* without the parts that need the phones: the hero GIF, the videos and the APK link come with M7.5 after M9. The screenshots are the built web pages and the design prototype of *Dnes*.
 
 **Acceptance:** all NFR targets met or honestly reported; no open high findings;
 README complete.
