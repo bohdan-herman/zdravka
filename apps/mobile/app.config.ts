@@ -43,6 +43,21 @@ const config: ExpoConfig = {
   },
   plugins: [
     'expo-router',
+    [
+      'expo-build-properties',
+      {
+        android: {
+          // R8 in release builds removed the no-argument constructor of
+          // WorkManager's Room database (used by expo-background-task), which
+          // Room creates by reflection: the APK crashed at start with
+          // NoSuchMethodException WorkDatabase_Impl.<init>. Keep Room databases.
+          extraProguardRules: [
+            '-keep class * extends androidx.room.RoomDatabase { <init>(); }',
+            '-keep class androidx.work.impl.WorkDatabase_Impl { *; }',
+          ].join('\n'),
+        },
+      },
+    ],
     ['expo-sqlite', { useSQLCipher: true }],
     'expo-font',
     [
